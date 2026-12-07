@@ -9,6 +9,40 @@ const WINDOW_SIZE: Record<LumiWindowMode, { width: number; height: number }> = {
   pet: { width: 280, height: 285 },
   panel: { width: 1000, height: 690 }
 }
+
+const EXTENDED_SCAN_CODES: Record<number, string> = {
+  0x1c: 'NumpadEnter', 0x1d: 'ControlRight', 0x35: 'NumpadDivide', 0x37: 'PrintScreen',
+  0x38: 'AltRight', 0x47: 'Home', 0x48: 'ArrowUp', 0x49: 'PageUp',
+  0x4b: 'ArrowLeft', 0x4d: 'ArrowRight', 0x4f: 'End', 0x50: 'ArrowDown',
+  0x51: 'PageDown', 0x52: 'Insert', 0x53: 'Delete', 0x5b: 'MetaLeft',
+  0x5c: 'MetaRight', 0x5d: 'ContextMenu'
+}
+const SCAN_CODES: Record<number, string> = {
+  0x01: 'Escape', 0x0c: 'Minus', 0x0d: 'Equal', 0x0e: 'Backspace', 0x0f: 'Tab',
+  0x10: 'KeyQ', 0x11: 'KeyW', 0x12: 'KeyE', 0x13: 'KeyR', 0x14: 'KeyT',
+  0x15: 'KeyY', 0x16: 'KeyU', 0x17: 'KeyI', 0x18: 'KeyO', 0x19: 'KeyP',
+  0x1a: 'BracketLeft', 0x1b: 'BracketRight', 0x1c: 'Enter', 0x1d: 'ControlLeft',
+  0x1e: 'KeyA', 0x1f: 'KeyS', 0x20: 'KeyD', 0x21: 'KeyF', 0x22: 'KeyG',
+  0x23: 'KeyH', 0x24: 'KeyJ', 0x25: 'KeyK', 0x26: 'KeyL', 0x27: 'Semicolon',
+  0x28: 'Quote', 0x29: 'Backquote', 0x2a: 'ShiftLeft', 0x2b: 'Backslash',
+  0x2c: 'KeyZ', 0x2d: 'KeyX', 0x2e: 'KeyC', 0x2f: 'KeyV', 0x30: 'KeyB',
+  0x31: 'KeyN', 0x32: 'KeyM', 0x33: 'Comma', 0x34: 'Period', 0x35: 'Slash',
+  0x36: 'ShiftRight', 0x37: 'NumpadMultiply', 0x38: 'AltLeft', 0x39: 'Space',
+  0x3a: 'CapsLock', 0x45: 'NumLock', 0x46: 'ScrollLock', 0x47: 'Numpad7',
+  0x48: 'Numpad8', 0x49: 'Numpad9', 0x4a: 'NumpadSubtract', 0x4b: 'Numpad4',
+  0x4c: 'Numpad5', 0x4d: 'Numpad6', 0x4e: 'NumpadAdd', 0x4f: 'Numpad1',
+  0x50: 'Numpad2', 0x51: 'Numpad3', 0x52: 'Numpad0', 0x53: 'NumpadDecimal'
+}
+
+function windowsScanCodeToCode(scanCode: number, extended: boolean): string {
+  if (extended) return EXTENDED_SCAN_CODES[scanCode] ?? `ScanCode${scanCode}`
+  if (scanCode >= 0x02 && scanCode <= 0x0b) return `Digit${'1234567890'[scanCode - 0x02]}`
+  if (scanCode >= 0x3b && scanCode <= 0x44) return `F${scanCode - 0x3a}`
+  if (scanCode === 0x57) return 'F11'
+  if (scanCode === 0x58) return 'F12'
+  return SCAN_CODES[scanCode] ?? `ScanCode${scanCode}`
+}
+
 const windowModes = new WeakMap<BrowserWindow, LumiWindowMode>()
 const keyboardHooks = new WeakMap<BrowserWindow, ChildProcess>()
 
@@ -22,34 +56,34 @@ function stopGlobalKeyboardHook(window: BrowserWindow): void {
 function startGlobalKeyboardHook(window: BrowserWindow): void {
   if (process.platform !== 'win32' || keyboardHooks.has(window)) return
 
-  // The helper reports only generic key activity. It never forwards key codes or text.
+  // The helper forwards physical key codes for local animation, never typed text.
   const script = String.raw`
 $source = @'
 using System;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 public static class LumiKeyboardActivityHook {
   private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
   private static HookProc callback = Handle;
   private static IntPtr hook;
-  private static uint lastPulse;
-  private static bool hasLastPulse;
+  private static HashSet<int> pressedKeys = new HashSet<int>();
   [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
   [DllImport("user32.dll", SetLastError=true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr module, uint threadId);
   [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
   [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
   [DllImport("kernel32.dll", CharSet=CharSet.Auto)] private static extern IntPtr GetModuleHandle(string name);
   private static IntPtr Handle(int code, IntPtr message, IntPtr data) {
-    if (code >= 0 && (message.ToInt64() == 0x0100 || message.ToInt64() == 0x0104)) {
+    if (code >= 0) {
+      long kind = message.ToInt64();
       int key = Marshal.ReadInt32(data);
       bool modifier = key == 0x10 || key == 0x11 || key == 0x12 || key == 0x5B || key == 0x5C || key == 0x14 || key == 0x90 || key == 0x91;
-      uint now = unchecked((uint)Environment.TickCount);
-      if (!modifier && (!hasLastPulse || unchecked(now - lastPulse) >= 80)) {
-        lastPulse = now;
-        hasLastPulse = true;
-        Console.WriteLine("pulse");
-      }
+      int scanCode = Marshal.ReadInt32(data, 4);
+      bool extended = (Marshal.ReadInt32(data, 8) & 1) != 0;
+      int pressedKey = scanCode * 2 + (extended ? 1 : 0);
+      string eventKey = scanCode + ":" + (extended ? "1" : "0");
+      if ((kind == 0x0100 || kind == 0x0104) && !modifier && pressedKeys.Add(pressedKey)) Console.WriteLine("down:" + eventKey);
+      if ((kind == 0x0101 || kind == 0x0105) && pressedKeys.Remove(pressedKey)) Console.WriteLine("up:" + eventKey);
     }
     return CallNextHookEx(hook, code, message, data);
   }
@@ -86,8 +120,12 @@ Add-Type -TypeDefinition $source
     for (const line of lines) {
       if (line === 'hook-ready') console.info('LUMI global keyboard activity hook ready.')
       if (line.startsWith('hook-failed:')) console.error('LUMI global keyboard activity hook failed:', line)
-      if (line === 'pulse' && !window.isDestroyed() && windowModes.get(window) === 'pet') {
-        window.webContents.send('lumi:global-key-activity')
+      const match = /^(down|up):(\d+):([01])$/.exec(line)
+      if (match && !window.isDestroyed() && windowModes.get(window) === 'pet') {
+        const code = windowsScanCodeToCode(Number(match[2]), match[3] === '1')
+        if (match[1] === 'up' || !window.isFocused()) {
+          window.webContents.send('lumi:global-key-activity', { type: match[1], code })
+        }
       }
     }
   })

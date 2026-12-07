@@ -8,7 +8,8 @@ declare global {
     KuroWebPet?: {
       setPose: (pose: string) => void
       look: (x: number, y: number) => void
-      tapKeys: (count?: number) => void
+      keyDown: (code: string) => void
+      keyUp: (code: string) => void
     }
   }
 }
@@ -92,7 +93,10 @@ export function KuroCat({
 
   useEffect(() => {
     if (!enabled || mode !== 'pet' || !window.api?.onGlobalKeyActivity) return
-    return window.api.onGlobalKeyActivity(() => window.KuroWebPet?.tapKeys(1))
+    return window.api.onGlobalKeyActivity(({ type, code }) => {
+      if (type === 'down') window.KuroWebPet?.keyDown(code)
+      else window.KuroWebPet?.keyUp(code)
+    })
   }, [enabled, mode])
 
   useEffect(() => {

@@ -11,8 +11,8 @@ const api = {
     ipcRenderer.on('lumi:desktop-cursor', handler)
     return () => ipcRenderer.removeListener('lumi:desktop-cursor', handler)
   },
-  onGlobalKeyActivity: (listener: () => void): (() => void) => {
-    const handler = (): void => listener()
+  onGlobalKeyActivity: (listener: (event: { type: 'down' | 'up'; code: string }) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, activity: { type: 'down' | 'up'; code: string }): void => listener(activity)
     ipcRenderer.on('lumi:global-key-activity', handler)
     return () => ipcRenderer.removeListener('lumi:global-key-activity', handler)
   }

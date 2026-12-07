@@ -7,7 +7,7 @@ interface LumiDesktopAPI {
   onDesktopCursor: (
     listener: (position: { screenX: number; screenY: number; windowX: number; windowY: number }) => void
   ) => () => void
-  onGlobalKeyActivity: (listener: () => void) => () => void
+  onGlobalKeyActivity: (listener: (event: { type: 'down' | 'up'; code: string }) => void) => () => void
 }
 
 declare global {

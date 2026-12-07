@@ -372,26 +372,24 @@
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
+  function applyKeyboardDown(event, code) {
+    if (!activeSkin) return;
+    live.lastActivity = performance.now();
+    live.lastKeyTime = live.lastActivity;
+    if (forcedPose !== 'idle' && forcedPose !== 'typing' && forcedPose !== 'music') setForcedPose('idle');
+    var cap = Renderer.mapKeyboardEventToCap(event);
+    pressedCaps.set(code, cap);
+    Renderer.triggerKeyTap(state, activeSkin, cap);
+    totalKeys += 1;
+    updateKeyCounter();
+  }
+
   // Real physical keyboard listening anywhere on the page!
   window.addEventListener('keydown', function (e) {
-    if (!activeSkin) return;
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-    var now = performance.now();
-    live.lastActivity = now;
-    live.lastKeyTime = now;
-    if (forcedPose !== 'idle' && forcedPose !== 'typing' && forcedPose !== 'music') {
-      setForcedPose('idle');
-    }
-    var cap = Renderer.mapKeyboardEventToCap(e);
-    if (!e.repeat) {
-      pressedCaps.set(e.code || e.key, cap);
-      Renderer.triggerKeyTap(state, activeSkin, cap);
-      totalKeys += 1;
-      updateKeyCounter();
-    }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    applyKeyboardDown(e, e.code || e.key);
   });
 
   window.addEventListener('keyup', function (e) {
@@ -699,6 +697,8 @@
       live.lastActivity = live.lastKeyTime;
       updateKeyCounter();
     },
+    keyDown: function (code) { applyKeyboardDown({ code: code, key: '' }, code); },
+    keyUp: function (code) { pressedCaps.delete(code); },
     // Simulate held keys (e.g. 3 keys = hind foot, 4 keys = tail) for the scroll story.
     holdKeys: function (codes) {
       Array.from(pressedCaps.keys()).forEach(function (k) {
