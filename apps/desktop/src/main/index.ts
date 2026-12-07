@@ -33,7 +33,8 @@ public static class LumiKeyboardActivityHook {
   private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
   private static HookProc callback = Handle;
   private static IntPtr hook;
-  private static long lastPulse;
+  private static uint lastPulse;
+  private static bool hasLastPulse;
   [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
   [DllImport("user32.dll", SetLastError=true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr module, uint threadId);
   [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
@@ -43,8 +44,12 @@ public static class LumiKeyboardActivityHook {
     if (code >= 0 && (message.ToInt64() == 0x0100 || message.ToInt64() == 0x0104)) {
       int key = Marshal.ReadInt32(data);
       bool modifier = key == 0x10 || key == 0x11 || key == 0x12 || key == 0x5B || key == 0x5C || key == 0x14 || key == 0x90 || key == 0x91;
-      long now = Environment.TickCount64;
-      if (!modifier && now - lastPulse >= 80) { lastPulse = now; Console.WriteLine("pulse"); }
+      uint now = unchecked((uint)Environment.TickCount);
+      if (!modifier && (!hasLastPulse || unchecked(now - lastPulse) >= 80)) {
+        lastPulse = now;
+        hasLastPulse = true;
+        Console.WriteLine("pulse");
+      }
     }
     return CallNextHookEx(hook, code, message, data);
   }
@@ -64,13 +69,14 @@ Add-Type -TypeDefinition $source
   const encodedScript = Buffer.from(script, 'utf16le').toString('base64')
   const hook = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encodedScript], {
     windowsHide: true,
-    stdio: ['ignore', 'pipe', 'ignore']
+    stdio: ['ignore', 'pipe', 'pipe']
   })
   if (!hook.stdout) {
     hook.kill()
     return
   }
   keyboardHooks.set(window, hook)
+  console.info('Starting LUMI global keyboard activity hook.')
   let output = ''
   hook.stdout.setEncoding('utf8')
   hook.stdout.on('data', (chunk: string) => {
@@ -80,13 +86,20 @@ Add-Type -TypeDefinition $source
     for (const line of lines) {
       if (line === 'hook-ready') console.info('LUMI global keyboard activity hook ready.')
       if (line.startsWith('hook-failed:')) console.error('LUMI global keyboard activity hook failed:', line)
-      if (line === 'pulse' && !window.isDestroyed() && windowModes.get(window) === 'pet' && !window.isFocused()) {
+      if (line === 'pulse' && !window.isDestroyed() && windowModes.get(window) === 'pet') {
         window.webContents.send('lumi:global-key-activity')
       }
     }
   })
+  hook.stderr?.setEncoding('utf8')
+  hook.stderr?.on('data', (message: string) => {
+    console.error('LUMI global keyboard activity hook error:', message.trim())
+  })
   hook.once('error', (error) => console.error('LUMI global keyboard activity process failed to start.', error))
-  hook.once('exit', () => {
+  hook.once('exit', (code, signal) => {
+    if (code !== 0 && keyboardHooks.get(window) === hook) {
+      console.error('LUMI global keyboard activity process exited.', { code, signal })
+    }
     if (keyboardHooks.get(window) === hook) keyboardHooks.delete(window)
   })
 }
@@ -110,7 +123,7 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
 
   window.setBounds({ x, y, width, height })
   window.setHasShadow(mode === 'panel')
-  window.setAlwaysOnTop(mode === 'pet', 'floating')
+  window.setAlwaysOnTop(true, 'floating')
   windowModes.set(window, mode)
   if (mode === 'pet') startGlobalKeyboardHook(window)
   else stopGlobalKeyboardHook(window)
@@ -123,6 +136,7 @@ function createWindow(): void {
     frame: false,
     transparent: true,
     resizable: false,
+    alwaysOnTop: true,
     hasShadow: true,
     backgroundColor: '#00000000',
     autoHideMenuBar: true,
