@@ -101,4 +101,6 @@ The desktop application will manage conversations, tasks, local data, and reason
 
 **6 December 2026** - Integrated the original [chanke17/KuroCat](https://github.com/chanke17/KuroCat) Canvas renderer and Classic Black skin as LUMI's default desktop pet, while keeping the rabbit selectable. Added double-click workbench access, a manually demonstrable movie-watching pose, an ESP32 USB serial sensor/touch bridge, example ESP32 firmware, environment explanations, and third-party license attribution. See [desktop run and demo instructions](apps/desktop/README.md).
 
+**7 December 2026** - Kept the LUMI window above other windows in both desktop-pet and workbench modes. Updated the desktop pet's global keyboard activity hook so it can react while another application is focused, fixed compatibility with the .NET runtime bundled with Windows PowerShell, and added hook startup diagnostics. TypeScript checks and the Electron production build pass; global keyboard behavior still needs a manual runtime check. Next: repair and verify movie mode.
+
 [View desktop application source](apps/desktop).
