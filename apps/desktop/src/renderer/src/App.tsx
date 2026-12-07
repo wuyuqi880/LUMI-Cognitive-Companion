@@ -1,11 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { KuroCat } from './components/KuroCat'
 
 type Theme = 'sage' | 'lavender' | 'sky' | 'pink' | 'peach'
 type Mode = 'panel' | 'pet'
+type Character = 'rabbit' | 'kurocat'
 type Tab = 'chat' | 'tasks' | 'insights' | 'settings'
 type Mood = 'neutral' | 'happy' | 'thinking' | 'sleepy' | 'concerned' | 'alert'
 type Message = { id: number; role: 'user' | 'lumi'; text: string }
 type Task = { id: number; title: string; completed: boolean }
+type SensorReading = { temperatureC: number; humidityPct: number; lightLux: number }
+type SerialPortHandle = {
+  open: (options: { baudRate: number }) => Promise<void>
+  close: () => Promise<void>
+  readable: ReadableStream<Uint8Array> | null
+  writable: WritableStream<Uint8Array> | null
+}
+type SerialNavigator = Navigator & { serial?: { requestPort: () => Promise<SerialPortHandle> } }
 
 const themes: { id: Theme; name: string; color: string }[] = [
   { id: 'sage', name: 'Sage', color: '#9cafa0' },
@@ -33,23 +43,35 @@ function getSavedTheme(): Theme {
   return 'sage'
 }
 
+function getSavedCharacter(): Character {
+  try {
+    const saved = localStorage.getItem('lumi-character')
+    return saved === 'rabbit' ? 'rabbit' : 'kurocat'
+  } catch {
+    return 'kurocat'
+  }
+}
+
 function PetAvatar({
   mood,
   onPet,
-  compact = false
+  onOpenPanel
 }: {
   mood: Mood
   onPet: () => void
-  compact?: boolean
+  onOpenPanel?: () => void
 }): React.JSX.Element {
   const happy = mood === 'happy'
   return (
     <button
       type="button"
-      onClick={onPet}
-      className={'avatar-button no-drag' + (compact ? ' avatar-compact' : '')}
-      aria-label={'Pet LUMI — current expression: ' + mood + '. Click to change expression.'}
-      title="Click LUMI to change expression"
+      onClick={(event) => {
+        if (event.detail < 2) onPet()
+      }}
+      onDoubleClick={onOpenPanel}
+      className="avatar-button no-drag"
+      aria-label={onOpenPanel ? 'Pet LUMI or double-click to open the panel' : 'Pet LUMI. Current expression: ' + mood}
+      title={onOpenPanel ? 'Double-click to open LUMI' : 'Click LUMI to change expression'}
     >
       <svg
         className="lumi-character"
@@ -234,8 +256,11 @@ function PetAvatar({
 
 function App(): React.JSX.Element {
   const [theme, setTheme] = useState<Theme>(getSavedTheme)
+  const [character, setCharacter] = useState<Character>(getSavedCharacter)
   const [mode, setMode] = useState<Mode>('panel')
   const [mood, setMood] = useState<Mood>('happy')
+  const [movieMode, setMovieMode] = useState(false)
+  const [reactionSignal, setReactionSignal] = useState(0)
   const [tab, setTab] = useState<Tab>('chat')
   const [chatInput, setChatInput] = useState('')
   const [taskInput, setTaskInput] = useState('')
@@ -246,6 +271,22 @@ function App(): React.JSX.Element {
     { id: 1, title: 'Design the desktop companion', completed: false },
     { id: 2, title: 'Build the local task database', completed: false }
   ])
+  const [serialStatus, setSerialStatus] = useState('Not connected')
+  const [sensorReading, setSensorReading] = useState<SensorReading>({
+    temperatureC: 25.4,
+    humidityPct: 72,
+    lightLux: 140
+  })
+  const [sensorSource, setSensorSource] = useState<'demo' | 'esp32'>('demo')
+  const serialPort = useRef<SerialPortHandle | null>(null)
+  const serialReader = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      void serialReader.current?.cancel().catch(() => undefined)
+      void serialPort.current?.close().catch(() => undefined)
+    }
+  }, [])
 
   const changeTheme = (next: Theme): void => {
     setTheme(next)
@@ -256,9 +297,14 @@ function App(): React.JSX.Element {
     }
   }
 
-  const cycleTheme = (): void => {
-    const index = themes.findIndex((item) => item.id === theme)
-    changeTheme(themes[(index + 1) % themes.length].id)
+  const changeCharacter = (next: Character): void => {
+    if (next === character) return
+    setCharacter(next)
+    try {
+      localStorage.setItem('lumi-character', next)
+    } catch {
+      /* Optional preference. */
+    }
   }
 
   const changeMode = (next: Mode): void => {
@@ -303,59 +349,75 @@ function App(): React.JSX.Element {
     setTaskInput('')
   }
 
+  const ambientHint = sensorReading.humidityPct >= 70
+    ? `Humidity is high (${sensorReading.humidityPct.toFixed(0)}%). Airing out the room may make it more comfortable.`
+    : sensorReading.temperatureC >= 30
+      ? `It is warm (${sensorReading.temperatureC.toFixed(1)}°C). A fan or cooler room may help.`
+      : sensorReading.temperatureC <= 18
+        ? `It is cool (${sensorReading.temperatureC.toFixed(1)}°C). Consider warming the room.`
+        : sensorReading.lightLux < 100
+          ? `The room is dim (${sensorReading.lightLux.toFixed(0)} lux). More light can reduce eye strain.`
+          : `The room readings look comfortable: ${sensorReading.temperatureC.toFixed(1)}°C, ${sensorReading.humidityPct.toFixed(0)}% humidity.`
+
+  const connectEsp32 = async (): Promise<void> => {
+    const serial = (navigator as SerialNavigator).serial
+    if (!serial) {
+      setSerialStatus('Web Serial unavailable — run the desktop build on Windows 10/11.')
+      return
+    }
+    try {
+      const port = await serial.requestPort()
+      await port.open({ baudRate: 115200 })
+      serialPort.current = port
+      if (!port.readable) throw new Error('The selected serial port cannot be read.')
+      const reader = port.readable.getReader()
+      serialReader.current = reader
+      const decoder = new TextDecoder()
+      let pending = ''
+      setSerialStatus('Connected · waiting for ESP32 data')
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        pending += decoder.decode(value, { stream: true })
+        const lines = pending.split(/\r?\n/)
+        pending = lines.pop() ?? ''
+        for (const line of lines) {
+          try {
+            const data = JSON.parse(line) as Record<string, unknown>
+            if (data.type === 'touch' || data.touch === true) {
+              setMood('happy')
+              setReactionSignal((current) => current + 1)
+              setMessages((current) => [...current, { id: Date.now(), role: 'lumi', text: 'I felt your touch! Thanks for saying hello. 🐾' }])
+            }
+            if (data.type === 'sensors' && typeof data.temperatureC === 'number' && typeof data.humidityPct === 'number' && typeof data.lightLux === 'number') {
+              setSensorReading({ temperatureC: data.temperatureC, humidityPct: data.humidityPct, lightLux: data.lightLux })
+              setSensorSource('esp32')
+              setSerialStatus('Connected · live sensor readings')
+            }
+          } catch {
+            // Ignore boot logs and partial/non-JSON serial lines.
+          }
+        }
+      }
+    } catch (error) {
+      setSerialStatus(error instanceof Error ? error.message : 'ESP32 connection failed')
+    }
+  }
+
   return (
     <div className={'lumi-app mode-' + mode} data-theme={theme}>
+      <KuroCat
+        mode={mode}
+        enabled={character === 'kurocat'}
+        movieMode={movieMode}
+        reactionSignal={reactionSignal}
+        onOpenPanel={() => changeMode('panel')}
+      />
       {mode === 'pet' ? (
         <div className="pet-window">
-          <div className="mini-drag">
-            <span className="mini-brand">✧ LUMI</span>
-            <div className="mini-actions no-drag">
-              <button
-                type="button"
-                className="mini-icon"
-                onClick={cycleTheme}
-                title="Next colour"
-                aria-label="Change colour"
-              >
-                ◈
-              </button>
-              <button
-                type="button"
-                className="mini-icon"
-                onClick={() => changeMode('panel')}
-                title="Open companion panel"
-                aria-label="Open companion panel"
-              >
-                ↗
-              </button>
-              <button
-                type="button"
-                className="mini-icon"
-                onClick={() => window.api?.closeWindow()}
-                title="Quit LUMI"
-                aria-label="Quit LUMI"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          <div className="mini-stage">
-            <PetAvatar mood={mood} onPet={petLumi} compact />
-            <span className="sparkle sparkle-left">✦</span>
-            <span className="sparkle sparkle-right">✧</span>
-          </div>
-          <div className="mini-bottom">
-            <span>
-              {mood === 'happy' ? 'A little hello ♡' : mood.charAt(0).toUpperCase() + mood.slice(1)}
-            </span>
-            <button
-              type="button"
-              className="open-panel no-drag"
-              onClick={() => changeMode('panel')}
-            >
-              Open LUMI ↗
-            </button>
-          </div>
+          {character === 'rabbit' && (
+            <PetAvatar mood={mood} onPet={petLumi} onOpenPanel={() => changeMode('panel')} />
+          )}
         </div>
       ) : (
         <div className="companion-window">
@@ -369,6 +431,15 @@ function App(): React.JSX.Element {
             <div className="header-actions no-drag">
               <button type="button" className="header-pill" onClick={() => changeMode('pet')}>
                 ✧ &nbsp; Desktop pet
+              </button>
+              <button
+                type="button"
+                className={'header-pill' + (movieMode ? ' movie-active' : '')}
+                onClick={() => setMovieMode((current) => !current)}
+                aria-pressed={movieMode}
+                title="Manually switch the cat into movie-watching mode"
+              >
+                {movieMode ? '◉ &nbsp; Movie mode on' : '◉ &nbsp; Movie mode'}
               </button>
               <button
                 type="button"
@@ -398,14 +469,18 @@ function App(): React.JSX.Element {
                 </h1>
               </div>
               <div className="side-pet">
-                <PetAvatar mood={mood} onPet={petLumi} />
+                {character === 'rabbit' && <PetAvatar mood={mood} onPet={petLumi} />}
                 <span className="side-sparkle side-sparkle-a">✦</span>
                 <span className="side-sparkle side-sparkle-b">✧</span>
               </div>
-              <p className="side-expression">
-                {mood.charAt(0).toUpperCase() + mood.slice(1)}{' '}
-                <span>· Click to change expression</span>
-              </p>
+              {character === 'rabbit' ? (
+                <p className="side-expression">
+                  {mood.charAt(0).toUpperCase() + mood.slice(1)}{' '}
+                  <span>· Click to change expression</span>
+                </p>
+              ) : (
+                <p className="side-expression">KuroCat · Classic Black</p>
+              )}
               <div className="quick-themes">
                 <div className="theme-title">Make LUMI yours</div>
                 <div className="theme-picks" role="group" aria-label="LUMI colour theme">
@@ -554,6 +629,25 @@ function App(): React.JSX.Element {
                     <div className="content-heading">
                       <h2>Appearance & connections</h2>
                     </div>
+                    <h3>Character</h3>
+                    <div className="palette-list" role="group" aria-label="Desktop pet character">
+                      <button
+                        type="button"
+                        className={'palette-option' + (character === 'rabbit' ? ' chosen' : '')}
+                        onClick={() => changeCharacter('rabbit')}
+                        aria-pressed={character === 'rabbit'}
+                      >
+                        Rabbit
+                      </button>
+                      <button
+                        type="button"
+                        className={'palette-option' + (character === 'kurocat' ? ' chosen' : '')}
+                        onClick={() => changeCharacter('kurocat')}
+                        aria-pressed={character === 'kurocat'}
+                      >
+                        Classic Black · KuroCat
+                      </button>
+                    </div>
                     <h3>Colour collection</h3>
                     <div className="palette-list">
                       {themes.map((item) => (
@@ -581,7 +675,17 @@ function App(): React.JSX.Element {
                     </div>
                     <div className="connection-row">
                       <span>ESP32 pet</span>
-                      <span>Not connected</span>
+                      <span>{serialStatus}</span>
+                    </div>
+                    <div className="sensor-grid" aria-label="Room environment readings">
+                      <div><span>Temperature</span><strong>{sensorReading.temperatureC.toFixed(1)} °C</strong></div>
+                      <div><span>Humidity</span><strong>{sensorReading.humidityPct.toFixed(0)} %</strong></div>
+                      <div><span>Light</span><strong>{sensorReading.lightLux.toFixed(0)} lux</strong></div>
+                    </div>
+                    <p className="environment-hint"><strong>Environment note · {sensorSource === 'demo' ? 'demo readings' : 'ESP32'}</strong><br />{ambientHint}</p>
+                    <div className="serial-actions">
+                      <button type="button" className="palette-option" onClick={() => void connectEsp32()}>Connect ESP32</button>
+                      <button type="button" className="palette-option" onClick={() => setMovieMode((current) => !current)}>{movieMode ? 'Turn off movie mode' : 'Try movie mode'}</button>
                     </div>
                     <p className="muted-note">Colour preferences are saved on this computer.</p>
                   </section>

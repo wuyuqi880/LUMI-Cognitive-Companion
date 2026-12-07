@@ -99,4 +99,6 @@ The desktop application will manage conversations, tasks, local data, and reason
 
 **24 November 2026** - Built the initial Electron desktop prototype with an interactive 2D LUMI character, six expressions, five colour themes, and Chat, Tasks, Reasoning, and Style interfaces. Added a desktop pet view and locally saved theme preferences.
 
+**6 December 2026** - Integrated the original [chanke17/KuroCat](https://github.com/chanke17/KuroCat) Canvas renderer and Classic Black skin as LUMI's default desktop pet, while keeping the rabbit selectable. Added double-click workbench access, a manually demonstrable movie-watching pose, an ESP32 USB serial sensor/touch bridge, example ESP32 firmware, environment explanations, and third-party license attribution. See [desktop run and demo instructions](apps/desktop/README.md).
+
 [View desktop application source](apps/desktop).
