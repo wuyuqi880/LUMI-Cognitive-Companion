@@ -8,6 +8,9 @@ interface LumiDesktopAPI {
   cognitiveConfirm: (previewId: string) => Promise<unknown>
   cognitiveCancel: (previewId: string) => Promise<void>
   cognitiveListTasks: () => Promise<unknown>
+  cognitiveComplete: (id: string, completed: boolean) => Promise<unknown>
+  cognitiveDelete: (id: string) => Promise<void>
+  cognitiveReminder: (id: string, minutes: number) => Promise<unknown>
   cognitiveListTraces: (taskId: string) => Promise<unknown>
   onDesktopCursor: (
     listener: (position: { screenX: number; screenY: number; windowX: number; windowY: number }) => void

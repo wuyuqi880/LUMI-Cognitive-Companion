@@ -10,6 +10,9 @@ const api = {
   cognitiveConfirm: (previewId: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:confirm', previewId),
   cognitiveCancel: (previewId: string): Promise<void> => ipcRenderer.invoke('lumi:cognitive:cancel', previewId),
   cognitiveListTasks: (): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:list'),
+  cognitiveComplete: (id: string, completed: boolean): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:complete', id, completed),
+  cognitiveDelete: (id: string): Promise<void> => ipcRenderer.invoke('lumi:cognitive:delete', id),
+  cognitiveReminder: (id: string, minutes: number): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:reminder', id, minutes),
   cognitiveListTraces: (taskId: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:traces', taskId),
   onDesktopCursor: (listener: (position: { screenX: number; screenY: number; windowX: number; windowY: number }) => void): (() => void) => {
     const handler = (_event: Electron.IpcRendererEvent, position: { screenX: number; screenY: number; windowX: number; windowY: number }): void => listener(position)

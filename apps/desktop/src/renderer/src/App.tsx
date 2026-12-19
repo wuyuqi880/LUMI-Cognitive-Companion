@@ -52,7 +52,7 @@ function getSavedCharacter(): Character {
   }
 }
 
-function PetAvatar({
+export function PetAvatar({
   mood,
   onPet,
   onOpenPanel

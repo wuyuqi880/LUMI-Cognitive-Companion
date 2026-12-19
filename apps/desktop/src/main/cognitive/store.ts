@@ -12,6 +12,8 @@ export type TaskRecord = TaskDraft & {
   id: string
   status: 'pending' | 'completed'
   createdAt: string
+  remindMinutes: number
+  priority?: string
 }
 export type RecordedDecision = {
   id: string
@@ -28,6 +30,8 @@ type TaskRow = {
   workload_hours: number
   status: 'pending' | 'completed'
   created_at: string
+  remind_minutes: number
+  priority?: string
 }
 const fromRow = (row: TaskRow): TaskRecord => ({
   id: row.id,
@@ -36,7 +40,9 @@ const fromRow = (row: TaskRow): TaskRecord => ({
   importance: row.importance,
   workloadHours: row.workload_hours,
   status: row.status,
-  createdAt: row.created_at
+  createdAt: row.created_at,
+  remindMinutes: row.remind_minutes,
+  priority: row.priority
 })
 
 export class CognitiveStore {
@@ -66,12 +72,19 @@ export class CognitiveStore {
         created_at TEXT NOT NULL
       );
     `)
+    const columns = this.db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]
+    if (!columns.some((column) => column.name === 'remind_minutes')) {
+      this.db.exec('ALTER TABLE tasks ADD COLUMN remind_minutes INTEGER NOT NULL DEFAULT 60')
+    }
+    if (!columns.some((column) => column.name === 'reminded_at')) {
+      this.db.exec('ALTER TABLE tasks ADD COLUMN reminded_at TEXT')
+    }
   }
 
   listTasks(): TaskRecord[] {
-    return (this.db.prepare('SELECT * FROM tasks ORDER BY due_at ASC').all() as TaskRow[]).map(
-      fromRow
-    )
+    return (this.db.prepare(`SELECT tasks.*,
+      (SELECT priority FROM decision_traces WHERE task_id = tasks.id ORDER BY created_at DESC LIMIT 1) AS priority
+      FROM tasks ORDER BY due_at ASC`).all() as TaskRow[]).map(fromRow)
   }
 
   listDecisionTraces(taskId: string): RecordedDecision[] {
@@ -132,8 +145,48 @@ export class CognitiveStore {
       id: taskId,
       ...preview.draft,
       status: 'pending',
-      createdAt
+      createdAt,
+      remindMinutes: 60,
+      priority: preview.decision.priority
     }
+  }
+
+  setCompleted(taskId: string, completed: boolean): TaskRecord {
+    const result = this.db.prepare("UPDATE tasks SET status = ? WHERE id = ?")
+      .run(completed ? 'completed' : 'pending', taskId)
+    if (result.changes !== 1) throw new Error('Task not found.')
+    const row = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow
+    return fromRow(row)
+  }
+
+  removeTask(taskId: string): void {
+    const result = this.db.prepare('DELETE FROM tasks WHERE id = ?').run(taskId)
+    if (result.changes !== 1) throw new Error('Task not found.')
+  }
+
+  setReminder(taskId: string, minutes: number): TaskRecord {
+    if (![0, 10, 30, 60, 180, 1440].includes(minutes)) {
+      throw new Error('Unsupported reminder setting.')
+    }
+    const result = this.db.prepare('UPDATE tasks SET remind_minutes = ?, reminded_at = NULL WHERE id = ?')
+      .run(minutes, taskId)
+    if (result.changes !== 1) throw new Error('Task not found.')
+    return fromRow(this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow)
+  }
+
+  /** Only pending future tasks; at most one local notification per task and schedule. */
+  dueReminders(now: Date = new Date()): TaskRecord[] {
+    const current = now.getTime()
+    const rows = this.db.prepare("SELECT * FROM tasks WHERE status = 'pending' AND remind_minutes > 0 AND reminded_at IS NULL").all() as TaskRow[]
+    return rows.map(fromRow).filter((task) => {
+      const due = Date.parse(task.dueAt)
+      return current >= due - task.remindMinutes * 60_000 && current < due
+    })
+  }
+
+  markReminded(taskId: string, now: Date = new Date()): void {
+    this.db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL')
+      .run(now.toISOString(), taskId)
   }
 
   close(): void {

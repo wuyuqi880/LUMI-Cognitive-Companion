@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, screen, dialog } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification } from 'electron'
 import { join } from 'path'
 import { spawn, type ChildProcess } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -8,7 +8,7 @@ import { CognitiveService } from './cognitive/store.ts'
 type LumiWindowMode = 'pet' | 'panel'
 const WINDOW_SIZE: Record<LumiWindowMode, { width: number; height: number }> = {
   pet: { width: 280, height: 285 },
-  panel: { width: 1000, height: 690 }
+  panel: { width: 1440, height: 950 }
 }
 
 const EXTENDED_SCAN_CODES: Record<number, string> = {
@@ -162,7 +162,8 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
 
   window.setBounds({ x, y, width, height })
   window.setHasShadow(mode === 'panel')
-  window.setAlwaysOnTop(true, 'floating')
+  window.setResizable(mode === 'panel')
+  window.setAlwaysOnTop(mode === 'pet', 'floating')
   windowModes.set(window, mode)
   if (mode === 'pet') startGlobalKeyboardHook(window)
   else stopGlobalKeyboardHook(window)
@@ -170,12 +171,13 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    ...WINDOW_SIZE.panel,
+    width: Math.min(WINDOW_SIZE.panel.width, screen.getPrimaryDisplay().workArea.width - 24),
+    height: Math.min(WINDOW_SIZE.panel.height, screen.getPrimaryDisplay().workArea.height - 24),
     show: false,
     frame: false,
     transparent: true,
-    resizable: false,
-    alwaysOnTop: true,
+    resizable: true,
+    alwaysOnTop: false,
     hasShadow: true,
     backgroundColor: '#00000000',
     autoHideMenuBar: true,
@@ -267,6 +269,31 @@ app.whenReady().then(() => {
     cognitive.cancel(previewId)
   })
   ipcMain.handle('lumi:cognitive:list', () => cognitive.store.listTasks())
+  ipcMain.handle('lumi:cognitive:complete', (_event, id: unknown, value: unknown) => {
+    if (typeof id !== 'string' || typeof value !== 'boolean') throw new Error('Invalid status request.')
+    return cognitive.store.setCompleted(id, value)
+  })
+  ipcMain.handle('lumi:cognitive:delete', (_event, id: unknown) => {
+    if (typeof id !== 'string') throw new Error('Invalid task ID.')
+    cognitive.store.removeTask(id)
+  })
+  ipcMain.handle('lumi:cognitive:reminder', (_event, id: unknown, minutes: unknown) => {
+    if (typeof id !== 'string' || typeof minutes !== 'number') throw new Error('Invalid reminder setting.')
+    return cognitive.store.setReminder(id, minutes)
+  })
+  // Local reminders are delivered while the desktop application is running.
+  const reminderTimer = setInterval(() => {
+    try {
+      for (const task of cognitive.store.dueReminders()) {
+        if (Notification.isSupported()) {
+          const notice = new Notification({ title: 'LUMI · Upcoming task', body: task.title })
+          notice.show()
+        }
+        cognitive.store.markReminded(task.id)
+      }
+    } catch (error) { console.error('LUMI reminder check:', error) }
+  }, 30_000)
+  app.once('before-quit', () => clearInterval(reminderTimer))
   ipcMain.handle('lumi:cognitive:traces', (_event, taskId: unknown) =>
     typeof taskId === 'string' ? cognitive.store.listDecisionTraces(taskId) : []
   )

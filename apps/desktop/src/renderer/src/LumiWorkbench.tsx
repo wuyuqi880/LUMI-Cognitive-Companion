@@ -1,0 +1,556 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { KuroCat } from './components/KuroCat'
+import { PetAvatar } from './App'
+import './assets/lumi-workbench.css'
+
+type Page = 'home' | 'calendar' | 'tasks' | 'reasoning' | 'chat' | 'characters' | 'style'
+type Character = 'rabbit' | 'kurocat' | 'cloud'
+type Theme = 'lavender' | 'sky' | 'pink' | 'peach' | 'sage'
+type Mode = 'panel' | 'pet'
+type MonthView = 'month' | 'week' | 'agenda'
+type Priority = 'Low' | 'Medium' | 'High' | 'Very High'
+type TaskRecord = {
+  id: string; title: string; dueAt: string; importance: number; workloadHours: number
+  status: 'pending' | 'completed'; createdAt: string; remindMinutes: number
+  demo?: boolean
+  priority?: Priority
+}
+type Decision = {
+  priority: Priority; score: number; explanation: string
+  activatedRules: { ruleId: string; strength: number; consequent: Priority }[]
+  inputs: { deadline: Record<string, number>; importance: Record<string, number>; workload: Record<string, number> }
+}
+type Preview = { ok: true; previewId: string; preview: { decision: Decision; draft: TaskDraft } } | { ok: false; issues: { ruleId: string; message: string }[] }
+type TaskDraft = { title: string; dueAt: string; importance: number; workloadHours: number }
+type Message = { id: number; who: 'user' | 'lumi'; text: string }
+
+const pages: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { id: 'tasks', label: 'Tasks', icon: 'check' },
+  { id: 'reasoning', label: 'Reasoning', icon: 'sparkle' },
+  { id: 'chat', label: 'Chat', icon: 'chat' },
+  { id: 'characters', label: 'Characters', icon: 'bunny' },
+  { id: 'style', label: 'Style', icon: 'palette' }
+]
+const themes: { id: Theme; label: string; color: string }[] = [
+  { id: 'lavender', label: 'Lavender', color: '#bda1fa' },
+  { id: 'sky', label: 'Periwinkle', color: '#b8d0ff' },
+  { id: 'pink', label: 'Blush Pink', color: '#ffd1e3' },
+  { id: 'peach', label: 'Peach', color: '#ffe2b1' },
+  { id: 'sage', label: 'Mint', color: '#b9e3d2' }
+]
+const characterNames: Record<Character, string> = {
+  rabbit: 'LUMI · Rabbit', kurocat: 'KuroCat · Classic Black', cloud: 'Mochi · Cloud'
+}
+type IconName = 'home' | 'calendar' | 'check' | 'sparkle' | 'palette' | 'bunny' | 'chat' | 'bell' |
+  'star' | 'chevron-left' | 'chevron-right' | 'plus' | 'clock' | 'bulb' | 'trash' | 'settings' | 'play' |
+  'monitor' | 'refresh' | 'close' | 'send' | 'edit' | 'info' | 'moon' | 'list' | 'flag'
+
+function Icon({ name, size = 19, strokeWidth = 2.1 }: { name: IconName; size?: number; strokeWidth?: number }): React.JSX.Element {
+  const shared = { fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  const paths: Record<IconName, ReactNode> = {
+    home: <><path d="m3 11 9-8 9 8v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-8h6v8"/></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="M8 14h2v2H8zM14 14h2v2h-2z"/></>,
+    check: <><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></>,
+    sparkle: <><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></>,
+    palette: <><path d="M12 3C6 3 2 7 2 12s4 9 9 9h2a2 2 0 0 0 1.5-3.3c-.7-.9-.1-2.3 1-2.3h2.2C21 15.4 22 13.8 22 11c0-4-4-8-10-8Z"/><circle cx="7" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/><circle cx="18" cy="11" r="1"/></>,
+    bunny: <><path d="M7 10c-1-2-3-8 0-8 2 0 3 3 5 7 2-4 3-7 5-7 3 0 1 6 0 8 2 1 4 3 4 6 0 4-4 6-9 6s-9-2-9-6c0-3 2-5 4-6Z"/><path d="M9 15h.1M15 15h.1M11 18q1 1 2 0"/></>,
+    chat: <><path d="M4 5h16v12H9l-5 4v-4H4z"/><path d="M8 10h8M8 13h5"/></>,
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10ZM10 21h4"/></>,
+    star: <><path d="m12 2 3 6.6 7 .8-5.2 5 1.4 7L12 18l-6.2 3.4 1.4-7L2 9.4l7-.8z"/></>,
+    'chevron-left': <path d="m15 18-6-6 6-6"/>,
+    'chevron-right': <path d="m9 18 6-6-6-6"/>,
+    plus: <path d="M12 5v14M5 12h14"/>,
+    clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></>,
+    bulb: <><path d="M9 19h6M10 22h4M9 16c-3-2-4-4-4-7a7 7 0 0 1 14 0c0 3-1 5-4 7v1H9z"/></>,
+    trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></>,
+    settings: <><circle cx="12" cy="12" r="3"/><path d="m10 2-.5 2L7 5 5 4 3 7l1.6 1.5L4 11l-2 1 2 3 2-.2L8 17l-.2 3 4 2 1.2-2 2.8-.8 2.4 1.2L21 17l-1.8-2 .2-3L22 11l-2-3-2.6.5L16 6l.2-3L12 2z"/></>,
+    play: <path d="m7 4 12 8-12 8z"/>,
+    monitor: <><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></>,
+    refresh: <><path d="M20 7a8 8 0 0 0-14-2L3 8M3 4v4h4M4 17a8 8 0 0 0 14 2l3-3m0 4v-4h-4"/></>,
+    close: <path d="M5 5l14 14M19 5 5 19"/>,
+    send: <><path d="m3 11 18-8-8 18-3-8zM10 13l11-10"/></>,
+    edit: <><path d="M3 17v4h4L20 8l-4-4zM14 6l4 4"/></>,
+    info: <><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></>,
+    moon: <path d="M20 15A8 8 0 0 1 9 4 8 8 0 1 0 20 15z"/>,
+    list: <><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></>,
+    flag: <><path d="M5 22V3m0 1c7-4 8 4 16 0v11c-8 4-9-4-16 0"/></>
+  }
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...shared}>{paths[name]}</svg>
+}
+
+const dayKey = (date: Date): string => [
+  date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')
+].join('-')
+const dayOf = (iso: string): string => dayKey(new Date(iso))
+const localInput = (date: Date): string => dayKey(date) + 'T' +
+  String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+const prettyDay = (value: Date): string => value.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const prettyTime = (iso: string): string => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const errorText = (error: unknown): string => error instanceof Error ? error.message : 'Something went wrong.'
+const priorityOf = (task: TaskRecord): Priority =>
+  task.priority ?? (task.importance >= 5 ? 'Very High' : task.importance >= 4 ? 'High' : task.importance >= 3 ? 'Medium' : 'Low')
+
+function CloudCharacter(): React.JSX.Element {
+  return <svg className="l3-cloud-char" viewBox="0 0 280 250" role="img" aria-label="Mochi the soft cloud companion">
+    <ellipse cx="143" cy="224" rx="100" ry="14" fill="#bbb0e7" opacity=".35"/>
+    <path d="M65 165Q33 154 37 125Q38 97 71 93Q65 61 92 46Q117 29 140 51Q171 18 200 47Q216 65 211 88Q250 95 244 137Q256 160 232 181Q219 208 181 205Q149 230 113 204Q74 217 65 165Z" fill="#fffbfa" stroke="#7d70b9" strokeWidth="7" strokeLinejoin="round"/>
+    <path d="M53 145Q69 165 92 153M159 54Q189 46 199 70" stroke="#e9dbff" strokeWidth="12" strokeLinecap="round" fill="none"/>
+    <ellipse cx="93" cy="157" rx="15" ry="9" fill="#ffc1dd"/>
+    <ellipse cx="201" cy="157" rx="15" ry="9" fill="#ffc1dd"/>
+    <ellipse cx="112" cy="142" rx="7" ry="12" fill="#443866"/>
+    <ellipse cx="174" cy="142" rx="7" ry="12" fill="#443866"/>
+    <path d="M136 155q8 12 17 0" stroke="#443866" strokeWidth="6" strokeLinecap="round" fill="none"/>
+    <path d="m207 56 9-16 9 16 18 8-18 8-9 18-9-18-17-8z" fill="#ffe3a4" stroke="#8276bb" strokeWidth="4"/>
+  </svg>
+}
+function CatCharacter(): React.JSX.Element {
+  return <svg className="l3-cat-char" viewBox="0 0 300 280" role="img" aria-label="Black cat companion portrait">
+    <ellipse cx="153" cy="240" rx="128" ry="28" fill="#c0a5f4" stroke="#8070bb" strokeWidth="5"/>
+    <path d="M39 239q-8-38 45-43 18-23 56-16 30-24 62 0 57-4 59 39-6 34-111 33Q52 258 39 239Z" fill="#ddc5ff" stroke="#8273bc" strokeWidth="6"/>
+    <path d="M110 153Q82 94 104 42l40 32q41-10 79 2l37-35q17 68-8 113 18 44 2 72-62 26-133 0-26-23-11-73Z" fill="#33313f" stroke="#514568" strokeWidth="5"/>
+    <path d="m110 66 24 21-25 9zM242 65l-27 24 26 9z" fill="#efa5c0"/>
+    <path d="M218 175q50 4 45-30" fill="none" stroke="#34303e" strokeWidth="24" strokeLinecap="round"/>
+    <ellipse cx="141" cy="134" rx="10" ry="17" fill="#ffdf89"/><ellipse cx="209" cy="134" rx="10" ry="17" fill="#ffdf89"/>
+    <ellipse cx="143" cy="137" rx="4" ry="10" fill="#302e3e"/><ellipse cx="207" cy="137" rx="4" ry="10" fill="#302e3e"/>
+    <ellipse cx="114" cy="166" rx="16" ry="8" fill="#ca879f"/><ellipse cx="233" cy="166" rx="16" ry="8" fill="#ca879f"/>
+    <path d="m166 159 7 5 7-5m-7 5q-10 15-18 0m18 0q10 15 18 0" stroke="#ffc7d6" strokeWidth="4" strokeLinecap="round" fill="none"/>
+    <path d="M119 184q57 26 113 0" stroke="#ac8bf0" strokeWidth="9" fill="none" strokeLinecap="round"/>
+    <path d="m176 185 6 10 10 3-9 8-2 11-10-7-11 4 3-12-7-7 12-1z" fill="#ffe49c" stroke="#a387b7" strokeWidth="3"/>
+  </svg>
+}
+function Portrait({ character }: { character: Character }): React.JSX.Element {
+  if (character === 'cloud') return <CloudCharacter />
+  if (character === 'rabbit') return <PetAvatar mood="happy" onPet={() => undefined} />
+  return <CatCharacter />
+}
+
+function MiniTask({ task, onCheck, onWhy, compact = false }: {
+  task: TaskRecord; onCheck: (task: TaskRecord) => void; onWhy?: (task: TaskRecord) => void; compact?: boolean
+}): React.JSX.Element {
+  return <div className={'l3-task-row' + (task.status === 'completed' ? ' is-done' : '') + (compact ? ' compact' : '')}>
+    <button className={'l3-check' + (task.status === 'completed' ? ' checked' : '')} type="button" onClick={() => onCheck(task)}
+      aria-label={task.status === 'completed' ? 'Mark ' + task.title + ' incomplete' : 'Complete ' + task.title}>
+      {task.status === 'completed' && <Icon name="check" size={14}/>}
+    </button>
+    <div className="l3-task-info"><strong>{task.title}</strong><small>{prettyDay(new Date(task.dueAt))} · {prettyTime(task.dueAt)}{task.demo ? ' · Sample' : ''}</small></div>
+    <span className={'l3-priority p-' + priorityOf(task).toLowerCase().replace(' ', '-')}>{priorityOf(task)}</span>
+    {onWhy && !task.demo && <button type="button" className="l3-mini-icon" aria-label={'Explain ' + task.title} onClick={() => onWhy(task)}><Icon name="bulb" size={16}/></button>}
+  </div>
+}
+
+export default function LumiWorkbench(): React.JSX.Element {
+  const [mode, setMode] = useState<Mode>('panel')
+  const [page, setPage] = useState<Page>('home')
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('lumi-theme') as Theme) || 'lavender')
+  const [character, setCharacter] = useState<Character>(() => (localStorage.getItem('lumi-character') as Character) || 'kurocat')
+  const [movieMode, setMovieMode] = useState(false)
+  const [now, setNow] = useState(() => new Date())
+  const [tasks, setTasks] = useState<TaskRecord[]>([])
+  const [showExamples, setShowExamples] = useState(true)
+  const [selectedDay, setSelectedDay] = useState(dayKey(new Date()))
+  const [monthDate, setMonthDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [view, setView] = useState<MonthView>('month')
+  const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [draftTitle, setDraftTitle] = useState('')
+  const [draftDate, setDraftDate] = useState('')
+  const [draftImportance, setDraftImportance] = useState('3')
+  const [draftWorkload, setDraftWorkload] = useState('2')
+  const [draftReminder, setDraftReminder] = useState('60')
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [alert, setAlert] = useState('')
+  const [selectedReasoning, setSelectedReasoning] = useState<string | null>(null)
+  const [reason, setReason] = useState<Decision | null>(null)
+  const [chatInput, setChatInput] = useState('')
+  const [messages, setMessages] = useState<Message[]>([{ id: 1, who: 'lumi', text: "Hi! I'm LUMI. What would you like to work on today? ✨" }])
+
+  const refresh = async (): Promise<void> => {
+    if (!window.api?.cognitiveListTasks) return
+    try { setTasks(await window.api.cognitiveListTasks() as TaskRecord[]) }
+    catch (e) { setAlert('Could not read tasks: ' + errorText(e)) }
+  }
+  useEffect(() => {
+    if (!window.api?.cognitiveListTasks) return
+    void window.api.cognitiveListTasks().then(rows => setTasks(rows as TaskRecord[]))
+      .catch(error => setAlert('Could not read tasks: ' + errorText(error)))
+  }, [])
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  useEffect(() => { localStorage.setItem('lumi-theme', theme) }, [theme])
+  useEffect(() => { localStorage.setItem('lumi-character', character) }, [character])
+
+  const examples = useMemo<TaskRecord[]>(() => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0)
+    const make = (id: string, label: string, offset: number, h: number, importance: number): TaskRecord => ({
+      id, title: label, dueAt: new Date(date.getTime() + offset * 86_400_000 + h * 3_600_000).toISOString(),
+      importance, workloadHours: 2, status: 'pending', remindMinutes: 60, createdAt: '', demo: true
+    })
+    return [
+      make('sample1', 'Finish ML assignment', 0, 23, 5),
+      make('sample2', 'Team meeting', 0, 14, 3),
+      make('sample3', 'Revise for midterm', 1, 16, 4),
+      make('sample4', 'Project milestone', 3, 10, 4),
+      make('sample5', 'Quiz preparation', 8, 17, 3)
+    ]
+  }, [now.getFullYear(), now.getMonth(), now.getDate()])
+
+  const visibleTasks = useMemo(() => tasks.length === 0 && showExamples ? examples : tasks, [tasks, showExamples, examples])
+  const isExampleMode = tasks.length === 0 && showExamples
+  const sorted = useMemo(() => [...visibleTasks].sort((a,b) => a.dueAt.localeCompare(b.dueAt)), [visibleTasks])
+  const upcoming = sorted.filter(task => task.status === 'pending' && Date.parse(task.dueAt) >= now.getTime()).slice(0, 5)
+  const focus = sorted.filter(task => task.status === 'pending').slice(0, 4)
+  const dayTasks = sorted.filter(task => dayOf(task.dueAt) === selectedDay)
+  const calendarDays = useMemo(() => {
+    const start = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
+    start.setDate(start.getDate() - start.getDay())
+    return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+  }, [monthDate])
+  const weekDays = useMemo(() => {
+    const first = new Date(selectedDay + 'T12:00:00')
+    first.setDate(first.getDate() - first.getDay())
+    return Array.from({ length: 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i))
+  }, [selectedDay])
+  const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+  const changeMode = (target: Mode): void => {
+    setMode(target)
+    void window.api?.setWindowMode(target)
+  }
+  const showPage = (target: Page): void => { setPage(target); setAlert('') }
+
+  const openTask = (from: string = selectedDay, title = ''): void => {
+    let date = new Date(from + 'T18:00:00')
+    if (!Number.isFinite(date.getTime()) || date.getTime() < Date.now() + 60_000) date = new Date(Date.now() + 86_400_000)
+    setDraftTitle(title)
+    setDraftDate(localInput(date))
+    setDraftImportance('3')
+    setDraftWorkload('2')
+    setDraftReminder('60')
+    setPreview(null)
+    setAlert('')
+    setModalOpen(true)
+  }
+  const dismissModal = (): void => {
+    if (preview?.ok) void window.api?.cognitiveCancel(preview.previewId)
+    setPreview(null); setModalOpen(false)
+  }
+  const prepareTask = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault()
+    if (!window.api?.cognitivePreview) { setAlert('Open LUMI in Electron to save tasks.'); return }
+    setLoading(true)
+    try {
+      if (!draftDate || Number.isNaN(new Date(draftDate).getTime())) throw new Error('Choose a valid date and time.')
+      const raw: TaskDraft = {
+        title: draftTitle, dueAt: new Date(draftDate).toISOString(),
+        importance: Number(draftImportance), workloadHours: Number(draftWorkload)
+      }
+      const result = await window.api.cognitivePreview(raw) as Preview
+      setPreview(result)
+      setAlert(!result.ok ? result.issues.map(x => x.message).join(' ') : '')
+    } catch (e) { setAlert(errorText(e)) }
+    finally { setLoading(false) }
+  }
+  const confirmTask = async (): Promise<void> => {
+    if (!preview?.ok || !window.api?.cognitiveConfirm) return
+    setLoading(true)
+    try {
+      const created = await window.api.cognitiveConfirm(preview.previewId) as TaskRecord
+      await window.api.cognitiveReminder(created.id, Number(draftReminder))
+      setPreview(null); setModalOpen(false)
+      setShowExamples(false)
+      setSelectedDay(dayOf(created.dueAt))
+      setMonthDate(new Date(new Date(created.dueAt).getFullYear(), new Date(created.dueAt).getMonth(), 1))
+      await refresh()
+      setAlert('Task saved! Your calendar has been updated.')
+    } catch (e) { setAlert(errorText(e)) }
+    finally { setLoading(false) }
+  }
+  const toggleTask = async (task: TaskRecord): Promise<void> => {
+    if (task.demo) { openTask(dayOf(task.dueAt), task.title); return }
+    try {
+      await window.api?.cognitiveComplete(task.id, task.status !== 'completed')
+      await refresh()
+    } catch (e) { setAlert(errorText(e)) }
+  }
+  const removeTask = async (task: TaskRecord): Promise<void> => {
+    if (!window.confirm('Delete "' + task.title + '" and its reasoning history?')) return
+    try { await window.api?.cognitiveDelete(task.id); await refresh(); setAlert('Task deleted.') }
+    catch (e) { setAlert(errorText(e)) }
+  }
+  const changeReminder = async (task: TaskRecord, minutes: number): Promise<void> => {
+    if (task.demo) return
+    try { await window.api?.cognitiveReminder(task.id, minutes); await refresh(); setAlert('Reminder updated.') }
+    catch (e) { setAlert(errorText(e)) }
+  }
+  const openReasoning = async (task: TaskRecord): Promise<void> => {
+    setPage('reasoning')
+    if (task.demo) { setSelectedReasoning(null); setReason(null); return }
+    setSelectedReasoning(task.id)
+    try {
+      const traces = await window.api?.cognitiveListTraces(task.id) as { decision: Decision }[] | undefined
+      setReason(traces?.at(-1)?.decision ?? null)
+    } catch (e) { setAlert(errorText(e)) }
+  }
+  const sendChat = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    const text = chatInput.trim()
+    if (!text) return
+    const lower = text.toLowerCase()
+    let reply = "I'm your local companion preview. My AI conversation isn't connected yet, but I can show your saved tasks, calendar, and priority explanations."
+    if (lower.includes('task') || lower.includes('assignment') || lower.includes('deadline')) {
+      const real = tasks.filter(t => t.status === 'pending')
+      reply = real.length ? 'Your next saved tasks: ' + real.slice(0, 3).map(t => t.title + ' (' + prettyDay(new Date(t.dueAt)) + ')').join('; ') + '.'
+        : 'You have no saved tasks yet. Open Tasks or Calendar to add one.'
+    } else if (lower.includes('why') || lower.includes('priority')) {
+      reply = 'Open Reasoning and select a saved task to inspect the real fuzzy score, triggered rules, and decision trace.'
+      setPage('reasoning')
+    } else if (lower.includes('calendar') || lower.includes('schedule')) {
+      reply = 'Open Calendar to see your saved tasks on their dates. Click any date to view or create tasks.'
+    }
+    setMessages(current => [...current, {id: Date.now(), who: 'user', text}, {id: Date.now()+1, who:'lumi', text:reply}])
+    setChatInput('')
+  }
+  const shiftMonth = (step: number): void => setMonthDate(old => new Date(old.getFullYear(), old.getMonth() + step, 1))
+  const selectDate = (date: Date): void => { setSelectedDay(dayKey(date)); setMonthDate(new Date(date.getFullYear(), date.getMonth(), 1)) }
+
+  const companion = <aside className="l3-companion">
+    <div className="l3-character-portrait">
+      <span className="l3-star-deco deco-a">✦</span><span className="l3-star-deco deco-b">✧</span>
+      <Portrait character={character} />
+      <div className="l3-nameplate">✧ &nbsp; LUMI &nbsp; ✧</div>
+      <p>Your cognitive companion</p>
+    </div>
+    <section className="l3-switch-panel">
+      <div className="l3-section-inline"><h3>Switch Companion</h3><Icon name="refresh" size={18}/></div>
+      <div className="l3-characters">
+        {(['rabbit', 'kurocat', 'cloud'] as Character[]).map(char =>
+          <button type="button" key={char} title={characterNames[char]} aria-label={'Choose ' + characterNames[char]}
+            aria-pressed={character === char} className={'l3-character-choice' + (character === char ? ' selected' : '')}
+            onClick={() => setCharacter(char)}>
+            {char === 'rabbit' ? <span className="l3-mini-rabbit">🐰</span> : char === 'kurocat' ? <span className="l3-mini-cat">🐈‍⬛</span> : <span className="l3-mini-cloud">☁</span>}
+            {character === char && <span className="l3-choice-check">✓</span>}
+          </button>
+        )}
+      </div>
+    </section>
+    <section className="l3-theme-panel">
+      <div className="l3-section-inline"><h3><Icon name="palette" size={18}/> Theme Color</h3></div>
+      <div className="l3-theme-dots">{themes.map(item =>
+        <button type="button" key={item.id} title={item.label} aria-label={item.label} aria-pressed={theme === item.id}
+          className={'l3-theme-dot' + (theme === item.id ? ' active' : '')}
+          style={{background:item.color}} onClick={() => setTheme(item.id)}/>)}</div>
+      <small>{themes.find(t => t.id === theme)?.label}</small>
+    </section>
+  </aside>
+
+  const calendar = <div className="l3-cal-main">
+    <div className="l3-cal-toolbar">
+      <div className="l3-cal-month"><button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)}><Icon name="chevron-left"/></button>
+        <strong>{monthLabel}</strong>
+        <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}><Icon name="chevron-right"/></button>
+      </div>
+      <div className="l3-segments">{(['month','week','agenda'] as MonthView[]).map(v =>
+        <button type="button" key={v} onClick={() => setView(v)} className={view === v ? 'active' : ''}>{v[0].toUpperCase()+v.slice(1)}</button>)}</div>
+    </div>
+    {view !== 'agenda' ? <>
+      <div className="l3-cal-weekdays">{['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d => <span key={d}>{d}</span>)}</div>
+      <div className={'l3-cal-grid' + (view === 'week' ? ' week' : '')}>
+        {(view === 'week' ? weekDays : calendarDays).map(date => {
+          const key = dayKey(date)
+          const events = sorted.filter(t => dayOf(t.dueAt) === key)
+          return <button type="button" key={key} onClick={() => selectDate(date)}
+            className={'l3-day-cell' + (key === selectedDay ? ' chosen' : '') + (key === dayKey(now) ? ' today' : '') +
+              (date.getMonth() !== monthDate.getMonth() && view !== 'week' ? ' outside' : '')}>
+            <span className="l3-day-number">{date.getDate()}</span>
+            {events.slice(0, view === 'week' ? 5 : 2).map(event =>
+              <span className={'l3-event-chip importance-'+event.importance} key={event.id} title={event.title}>{event.title}</span>)}
+            {events.length > (view === 'week' ? 5 : 2) && <span className="l3-more">+{events.length-(view === 'week'?5:2)} more</span>}
+          </button>
+        })}
+      </div>
+    </> : <div className="l3-agenda-list">
+      {sorted.length ? sorted.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning}/>) :
+        <div className="l3-empty">No tasks yet. Add one from your calendar!</div>}
+    </div>}
+    <div className="l3-cal-foot"><Icon name="check" size={18}/> Tasks and reminders are linked to your local calendar.
+      <button type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={14}/> New task</button></div>
+  </div>
+
+  return <div className={'l3-app' + (mode === 'pet' ? ' is-pet' : '') + ' theme-' + theme}>
+    <KuroCat mode={mode} enabled={mode === 'pet' && character === 'kurocat'} movieMode={movieMode} reactionSignal={0} onOpenPanel={() => changeMode('panel')}/>
+    {mode === 'pet' ? <div className="l3-pet-viewport" onDoubleClick={() => changeMode('panel')}>
+      {character === 'rabbit' && <PetAvatar mood="happy" onPet={() => undefined} onOpenPanel={() => changeMode('panel')}/>}
+      {character === 'cloud' && <button type="button" className="l3-cloud-floating" onClick={() => changeMode('panel')}><CloudCharacter/><span>Open LUMI</span></button>}
+    </div> : <div className="l3-window">
+      <header className="l3-header">
+        <div className="l3-brand drag-handle"><span className="l3-brand-icon"><Icon name="sparkle" size={26}/></span><b>LUMI</b><small>cognitive companion</small><span className="l3-header-glitter">✦</span></div>
+        <div className="l3-header-actions">
+          <button type="button" onClick={() => changeMode('pet')}><Icon name="monitor" size={18}/> Desktop pet</button>
+          <button type="button" onClick={() => setMovieMode(v => !v)} aria-pressed={movieMode}><Icon name="play" size={17}/> {movieMode ? 'Movie mode on' : 'Movie mode'}</button>
+          <button type="button" aria-label="Minimize" onClick={() => window.api?.minimizeWindow()} className="l3-window-small">−</button>
+          <button type="button" aria-label="Close LUMI" onClick={() => window.api?.closeWindow()} className="l3-window-small"><Icon name="close" size={20}/></button>
+        </div>
+      </header>
+      <div className="l3-layout">
+        <nav className="l3-sidebar" aria-label="Main navigation">
+          <div className="l3-nav-items">{pages.map(item =>
+            <button type="button" key={item.id} className={'l3-nav-btn' + (page === item.id ? ' active' : '')}
+              aria-current={page === item.id ? 'page' : undefined} onClick={() => showPage(item.id)}>
+              <Icon name={item.icon} size={23}/><span>{item.label}</span>
+            </button>)}</div>
+          <div className="l3-side-cloud">✦ <span>☁</span></div>
+        </nav>
+        <main className={'l3-main l3-page-'+page}>
+          {alert && <div className="l3-toast" role="status">{alert}<button type="button" onClick={() => setAlert('')} aria-label="Dismiss"><Icon name="close" size={15}/></button></div>}
+          {isExampleMode && (page === 'home' || page === 'calendar' || page === 'tasks') &&
+            <div className="l3-sample-strip"><Icon name="info" size={14}/> Sample schedule shown for illustration — not saved.
+              <button type="button" onClick={() => setShowExamples(false)}>Hide samples</button></div>}
+          {page === 'home' && <div className="l3-home">
+            <div className="l3-home-top">
+              <section className="l3-card l3-focus">
+                <div className="l3-card-heading cloud"><Icon name="star" size={22}/><h2>Today&apos;s Focus</h2><span>{prettyDay(now)}</span></div>
+                <div className="l3-card-content">
+                  {focus.length ? focus.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning}/>) :
+                    <div className="l3-empty">A fresh start! Add your first task to plan your day. ✨</div>}
+                </div>
+                <div className="l3-card-foot"><button type="button" onClick={() => showPage('tasks')}>View all tasks <Icon name="chevron-right" size={15}/></button><button type="button" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={14}/> Add task</button></div>
+              </section>
+              <section className="l3-card l3-upcoming">
+                <div className="l3-card-heading pink"><Icon name="bell" size={22}/><h2>Upcoming</h2></div>
+                <div className="l3-upcoming-items">{upcoming.length ? upcoming.slice(0,4).map(t =>
+                  <button type="button" key={t.id} className="l3-upcoming-item" onClick={() => { selectDate(new Date(t.dueAt)); showPage('calendar') }}>
+                    <span className="l3-upcoming-dot"/><small>{prettyTime(t.dueAt)}</small><strong>{t.title}</strong>
+                  </button>) : <div className="l3-empty">Nothing coming up yet.</div>}</div>
+                <button type="button" className="l3-underline-action" onClick={() => showPage('calendar')}>Open calendar <Icon name="chevron-right" size={16}/></button>
+              </section>
+            </div>
+            <div className="l3-home-bottom">
+              <section className="l3-card l3-chat-preview">
+                <div className="l3-card-heading compact"><Icon name="chat"/><h2>Chat</h2><button type="button" onClick={() => showPage('chat')}>Open Chat →</button></div>
+                <div className="l3-chat-teaser"><span className="l3-chat-star">✦</span><p>Hi! I&apos;m LUMI.<br/>How can I help you today? ✨</p></div>
+                <p className="l3-chat-hint">Ask about your tasks, schedule, or priority decisions.</p>
+              </section>
+              <section className="l3-card l3-insight">
+                <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => showPage('reasoning')}>Why this? ⓘ</button></div>
+                <div className="l3-insight-body"><span className="l3-insight-art">✧<Icon name="check" size={50}/></span>
+                  <div><strong>{tasks.length ? 'Your plan is taking shape!' : 'Plan a smarter day!'}</strong>
+                  <p>{tasks.length ? 'LUMI can show the fuzzy rules behind your task priorities. View Reasoning to understand each recommendation.'
+                    : 'Create a task to get a real, explainable priority recommendation from LUMI.'}</p></div></div>
+                <div className="l3-insight-tags"><span>✓ Explainable priorities</span><span>♡ Your choice</span></div>
+              </section>
+            </div>
+          </div>}
+          {page === 'calendar' && <div className="l3-calendar-page">
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="calendar" size={23}/><h1>My Schedule</h1></div><p>Your calendar, tasks, and reminders in one place. ♡</p></div>
+            <div className="l3-calendar-layout">{calendar}
+              <div className="l3-calendar-details">
+                <section className="l3-card l3-day-details"><div className="l3-card-heading pink"><Icon name="calendar" size={20}/><h2>{prettyDay(new Date(selectedDay+'T12:00:00'))}</h2></div>
+                  <div className="l3-day-list">{dayTasks.length ? dayTasks.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning} compact/>) :
+                    <div className="l3-empty">No tasks for this day.</div>}</div>
+                  <button className="l3-outline-action" type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={16}/> Add to this day</button>
+                </section>
+                <section className="l3-card l3-reminders"><div className="l3-card-heading compact"><Icon name="bell" size={20}/><h2>Upcoming Reminders</h2></div>
+                  {upcoming.length ? upcoming.slice(0,3).map(t => <button type="button" className="l3-reminder-row" key={t.id}
+                    onClick={() => { selectDate(new Date(t.dueAt)); }}>
+                    <Icon name="flag" size={17}/><div><strong>{t.title}</strong><small>{prettyDay(new Date(t.dueAt))} · {prettyTime(t.dueAt)}</small></div></button>) :
+                    <div className="l3-empty">Reminders appear after you add tasks.</div>}</section>
+                <section className="l3-card l3-why"><div className="l3-card-heading compact"><Icon name="bulb" size={20}/><h2>Why this reminder?</h2></div>
+                  <p>{dayTasks.length ? 'This task is scheduled on the selected date. Open its reasoning record to see the priority calculation and triggered rules.'
+                  : 'LUMI recommends reminders based on your confirmed task deadlines and priorities.'}</p>
+                  <button type="button" className="l3-underline-action" onClick={() => showPage('reasoning')}>Explore reasoning →</button>
+                </section>
+              </div>
+            </div>
+          </div>}
+          {page === 'tasks' && <section className="l3-page-box">
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="check" size={23}/><h1>My Tasks</h1></div><button type="button" className="l3-primary-btn" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={18}/> New Task</button></div>
+            <p className="l3-page-subtitle">Every task is saved locally, and automatically appears on your calendar.</p>
+            <div className="l3-task-filters">{(['all','pending','completed'] as const).map(f => <button type="button" key={f}
+              onClick={() => setFilter(f)} className={filter === f ? 'active' : ''}>{f[0].toUpperCase()+f.slice(1)}</button>)}</div>
+            <div className="l3-task-list">{sorted.filter(t => filter === 'all' || (filter==='pending' ? t.status==='pending' : t.status==='completed')).length ?
+              sorted.filter(t => filter === 'all' || (filter==='pending' ? t.status==='pending' : t.status==='completed')).map(t =>
+                <div className="l3-task-management" key={t.id}><MiniTask task={t} onCheck={toggleTask} onWhy={openReasoning}/>{!t.demo && <div className="l3-task-actions">
+                  <label><Icon name="bell" size={15}/>
+                    <select aria-label={'Reminder for '+t.title} value={t.remindMinutes} onChange={e => void changeReminder(t,Number(e.target.value))}>
+                      <option value="0">Off</option><option value="10">10 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="180">3 hours</option><option value="1440">1 day</option>
+                    </select></label>
+                  <button type="button" onClick={() => void removeTask(t)} aria-label={'Delete '+t.title}><Icon name="trash" size={17}/></button>
+                </div>}</div>) : <div className="l3-empty large">No tasks to show. Start by creating one! ✨</div>}</div>
+            <p className="l3-page-subtitle">Local reminders are delivered while LUMI is running. Pending tasks stay in SQLite after restart.</p>
+          </section>}
+          {page === 'reasoning' && <section className="l3-page-box">
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="sparkle" size={23}/><h1>Reasoning</h1></div><span className="l3-soft-badge">Rule-Based + Fuzzy Logic</span></div>
+            <p className="l3-page-subtitle">Understand why LUMI suggests each task priority — with real calculation traces.</p>
+            <div className="l3-reason-layout"><div className="l3-reason-tasks">
+              <h3>Your saved tasks</h3>
+              {tasks.length ? tasks.map(t => <button type="button" key={t.id} className={'l3-reason-pick'+(selectedReasoning===t.id?' active':'')}
+                onClick={() => void openReasoning(t)}><Icon name="flag" size={17}/><span>{t.title}</span><Icon name="chevron-right" size={15}/></button>) :
+                <div className="l3-empty">Create a task first to generate a decision trace.</div>}
+            </div><div className="l3-decision-box">
+              {reason ? <><div className="l3-decision-score"><div><span>Suggested priority</span><strong>{reason.priority}</strong></div><b>{reason.score.toFixed(1)}<small>/100</small></b></div>
+                <h3>Why this priority?</h3><p>{reason.explanation}</p><h4>Activated fuzzy rules</h4>
+                <div className="l3-rule-list">{reason.activatedRules.slice().sort((a,b)=>b.strength-a.strength).slice(0,5).map(rule =>
+                  <div key={rule.ruleId}><code>{rule.ruleId}</code><span>{Math.round(rule.strength*100)}% → {rule.consequent}</span></div>)}</div>
+                <p className="l3-page-subtitle">This recommendation is advisory; LUMI does not alter your calendar without confirmation.</p></> :
+                <div className="l3-empty large"><Icon name="bulb" size={40}/> Select a saved task to inspect the genuine priority decision.</div>}
+            </div></div>
+          </section>}
+          {page === 'chat' && <section className="l3-page-box l3-chat-page">
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="chat" size={23}/><h1>Chat with LUMI</h1></div><span className="l3-soft-badge">Local preview</span></div>
+            <div className="l3-chat-feed" aria-live="polite">{messages.map(m => <div className={'l3-message '+m.who} key={m.id}>
+              {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}<p>{m.text}</p></div>)}</div>
+            <form className="l3-chat-form" onSubmit={sendChat}><input value={chatInput} onChange={e=>setChatInput(e.target.value)}
+              placeholder="Ask about tasks, your schedule, or reasoning..." aria-label="Message LUMI"/><button type="submit" aria-label="Send message"><Icon name="send"/></button></form>
+            <p className="l3-page-subtitle">AI conversation is not connected yet. Responses here are local, transparent helper commands.</p>
+          </section>}
+          {page === 'characters' && <section className="l3-page-box">
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="bunny" size={23}/><h1>Companion Collection</h1></div></div>
+            <p className="l3-page-subtitle">Your companion stays with you in the desktop-pet mode. Select a character to customize LUMI.</p>
+            <div className="l3-character-gallery">{(['rabbit','kurocat','cloud'] as Character[]).map(char =>
+              <button key={char} type="button" onClick={() => setCharacter(char)} className={'l3-character-card'+(character===char?' selected':'')}>
+                <div className="l3-gallery-picture"><Portrait character={char}/></div><strong>{characterNames[char]}</strong><span>{char==='rabbit' ? 'Original rabbit robot' : char==='kurocat' ? 'Existing open-source cat option' : 'Original fluffy cloud companion'}</span>
+                {character===char && <em>Selected ✓</em>}</button>)}</div>
+            <button type="button" className="l3-primary-btn" onClick={() => changeMode('pet')}><Icon name="monitor" size={18}/> Try desktop pet</button>
+          </section>}
+          {page === 'style' && <section className="l3-page-box">
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="palette" size={23}/><h1>Style & Settings</h1></div></div>
+            <h3 className="l3-setting-label">Theme color</h3><div className="l3-style-grid">{themes.map(item =>
+              <button type="button" key={item.id} className={'l3-style-choice'+(theme===item.id?' selected':'')} onClick={()=>setTheme(item.id)}>
+                <span style={{background:item.color}}/><strong>{item.label}</strong>{theme===item.id&&<small>✓</small>}</button>)}</div>
+            <h3 className="l3-setting-label">Connections</h3>
+            <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Connected locally</span></div>
+              <div><Icon name="chat"/> AI Conversation <span>Not connected</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
+              <div><Icon name="bell"/> Notifications <span>While LUMI is running</span></div></div>
+            <p className="l3-page-subtitle">No grid background. All five color choices keep the same rounded retro design.</p>
+          </section>}
+        </main>
+        {companion}
+      </div>
+    </div>}
+    {modalOpen && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label="Create task">
+      <div className="l3-modal-heading"><div><Icon name="star" size={22}/><h2>New Task</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>
+      {!preview?.ok ? <form onSubmit={prepareTask} className="l3-modal-form">
+        <label>Task name<input required value={draftTitle} maxLength={120} onChange={e=>setDraftTitle(e.target.value)} placeholder="Finish Cognitive Computing assignment"/></label>
+        <label>Deadline<input required type="datetime-local" value={draftDate} onChange={e=>setDraftDate(e.target.value)}/></label>
+        <div className="l3-field-row"><label>Importance (1–5)<select value={draftImportance} onChange={e=>setDraftImportance(e.target.value)}>
+          {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} — {n===5?'Very important':n===1?'Low':n===3?'Medium':'Priority'}</option>)}</select></label>
+        <label>Estimated workload (hours)<input required type="number" min=".5" max="40" step=".5" value={draftWorkload} onChange={e=>setDraftWorkload(e.target.value)}/></label></div>
+        <label>Remind me<select value={draftReminder} onChange={e=>setDraftReminder(e.target.value)}>
+          <option value="0">No reminder</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option>
+          <option value="60">1 hour before</option><option value="180">3 hours before</option><option value="1440">1 day before</option></select></label>
+        {alert && <p className="l3-validation" role="alert">{alert}</p>}
+        <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':'Review priority & save'}</button>
+      </form> : <div className="l3-modal-review">
+        <div className="l3-preview-result"><span>Suggested Priority</span><strong>{preview.preview.decision.priority}</strong><b>{preview.preview.decision.score.toFixed(1)} / 100</b></div>
+        <p>{preview.preview.decision.explanation}</p>
+        <div className="l3-modal-actions"><button type="button" onClick={dismissModal}>Cancel</button>
+          <button type="button" className="l3-primary-btn" disabled={loading} onClick={()=>void confirmTask()}><Icon name="check" size={17}/>{loading?'Saving...':'Confirm & save'}</button></div>
+      </div>}
+    </div></div>}
+  </div>
+}
