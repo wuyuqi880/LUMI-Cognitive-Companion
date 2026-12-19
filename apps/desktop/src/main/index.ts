@@ -8,7 +8,7 @@ import { CognitiveService } from './cognitive/store.ts'
 type LumiWindowMode = 'pet' | 'panel'
 const WINDOW_SIZE: Record<LumiWindowMode, { width: number; height: number }> = {
   pet: { width: 280, height: 285 },
-  panel: { width: 1440, height: 950 }
+  panel: { width: 1240, height: 830 }
 }
 
 const EXTENDED_SCAN_CODES: Record<number, string> = {
@@ -45,6 +45,7 @@ function windowsScanCodeToCode(scanCode: number, extended: boolean): string {
 }
 
 const windowModes = new WeakMap<BrowserWindow, LumiWindowMode>()
+const panelRestoreBounds = new WeakMap<BrowserWindow, Electron.Rectangle>()
 const keyboardHooks = new WeakMap<BrowserWindow, ChildProcess>()
 
 function stopGlobalKeyboardHook(window: BrowserWindow): void {
@@ -144,6 +145,9 @@ Add-Type -TypeDefinition $source
 }
 
 function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
+  if (window.isMaximized()) window.unmaximize()
+  if (window.isFullScreen()) window.setFullScreen(false)
+  panelRestoreBounds.delete(window)
   const oldBounds = window.getBounds()
   const workArea = screen.getDisplayMatching(oldBounds).workArea
   const desired = WINDOW_SIZE[mode]
@@ -306,6 +310,21 @@ app.whenReady().then(() => {
     if (value !== 'pet' && value !== 'panel') return
     const window = BrowserWindow.fromWebContents(event.sender)
     if (window && !window.isDestroyed()) setWindowMode(window, value)
+  })
+
+  // A transparent frameless window uses explicit work-area bounds for reliable Windows maximize/restore.
+  ipcMain.handle('lumi:toggle-maximize', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || windowModes.get(win) !== 'panel') return false
+    const previous = panelRestoreBounds.get(win)
+    if (previous) {
+      panelRestoreBounds.delete(win)
+      win.setBounds(previous)
+      return false
+    }
+    panelRestoreBounds.set(win, win.getBounds())
+    win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea)
+    return true
   })
 
   ipcMain.on('lumi:minimize-window', (event) => {

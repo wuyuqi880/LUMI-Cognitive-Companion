@@ -3,6 +3,7 @@ import { ElectronAPI } from '@electron-toolkit/preload'
 interface LumiDesktopAPI {
   setWindowMode: (mode: 'pet' | 'panel') => Promise<void>
   minimizeWindow: () => void
+  toggleMaximize: () => Promise<boolean>
   closeWindow: () => void
   cognitivePreview: (draft: { title: string; dueAt: string; importance: number; workloadHours: number }) => Promise<unknown>
   cognitiveConfirm: (previewId: string) => Promise<unknown>

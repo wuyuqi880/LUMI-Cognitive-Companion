@@ -106,20 +106,30 @@ function CloudCharacter(): React.JSX.Element {
   </svg>
 }
 function CatCharacter(): React.JSX.Element {
-  return <svg className="l3-cat-char" viewBox="0 0 300 280" role="img" aria-label="Black cat companion portrait">
-    <ellipse cx="153" cy="240" rx="128" ry="28" fill="#c0a5f4" stroke="#8070bb" strokeWidth="5"/>
-    <path d="M39 239q-8-38 45-43 18-23 56-16 30-24 62 0 57-4 59 39-6 34-111 33Q52 258 39 239Z" fill="#ddc5ff" stroke="#8273bc" strokeWidth="6"/>
-    <path d="M110 153Q82 94 104 42l40 32q41-10 79 2l37-35q17 68-8 113 18 44 2 72-62 26-133 0-26-23-11-73Z" fill="#33313f" stroke="#514568" strokeWidth="5"/>
-    <path d="m110 66 24 21-25 9zM242 65l-27 24 26 9z" fill="#efa5c0"/>
-    <path d="M218 175q50 4 45-30" fill="none" stroke="#34303e" strokeWidth="24" strokeLinecap="round"/>
-    <ellipse cx="141" cy="134" rx="10" ry="17" fill="#ffdf89"/><ellipse cx="209" cy="134" rx="10" ry="17" fill="#ffdf89"/>
-    <ellipse cx="143" cy="137" rx="4" ry="10" fill="#302e3e"/><ellipse cx="207" cy="137" rx="4" ry="10" fill="#302e3e"/>
-    <ellipse cx="114" cy="166" rx="16" ry="8" fill="#ca879f"/><ellipse cx="233" cy="166" rx="16" ry="8" fill="#ca879f"/>
-    <path d="m166 159 7 5 7-5m-7 5q-10 15-18 0m18 0q10 15 18 0" stroke="#ffc7d6" strokeWidth="4" strokeLinecap="round" fill="none"/>
-    <path d="M119 184q57 26 113 0" stroke="#ac8bf0" strokeWidth="9" fill="none" strokeLinecap="round"/>
-    <path d="m176 185 6 10 10 3-9 8-2 11-10-7-11 4 3-12-7-7 12-1z" fill="#ffe49c" stroke="#a387b7" strokeWidth="3"/>
+  return <svg className="l3-cat-char" viewBox="0 0 350 330" role="img" aria-label="Black cat companion portrait">
+    <defs>
+      <linearGradient id="cat-fur-v3" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#41404d"/><stop offset="1" stopColor="#292732"/></linearGradient>
+      <linearGradient id="cat-pillow-v3" x1="0" y1="0" x2=".4" y2="1"><stop stopColor="#f0dfff"/><stop offset=".55" stopColor="#d6bbfb"/><stop offset="1" stopColor="#b2a0ee"/></linearGradient>
+      <linearGradient id="cat-ear-v3" x2=".3" y2="1"><stop stopColor="#fbd2e0"/><stop offset="1" stopColor="#df92b5"/></linearGradient>
+    </defs>
+    <path d="M19 262C25 242 48 238 68 235C76 216 96 213 116 220C130 203 161 211 180 215C205 204 229 213 242 230C274 225 299 239 309 255C333 272 328 295 299 303C242 317 92 319 42 304C19 297 5 279 19 262Z" fill="url(#cat-pillow-v3)" stroke="#8370c5" strokeWidth="4" strokeLinejoin="round"/>
+    <path d="M29 276Q65 290 99 278Q130 297 163 287Q201 301 232 283Q270 300 313 277" fill="none" stroke="#c2a8f0" strokeWidth="8" strokeLinecap="round" opacity=".65"/>
+    <path d="M235 254Q275 257 291 221Q306 194 313 178Q325 154 312 143Q299 132 283 148Q269 167 260 191Q252 217 225 222" fill="url(#cat-fur-v3)" stroke="#35303e" strokeWidth="4" strokeLinejoin="round"/>
+    <path d="M109 180Q96 210 104 242Q98 268 116 277Q133 286 151 269Q165 289 184 277Q204 288 224 272Q240 269 248 247Q254 213 229 182Z" fill="url(#cat-fur-v3)" stroke="#36323f" strokeWidth="4" strokeLinejoin="round"/>
+    <path d="M139 218Q131 248 139 272M191 216Q195 246 188 273M220 227Q220 251 210 273" fill="none" stroke="#262632" strokeWidth="4" strokeLinecap="round"/>
+    <path d="M88 112Q85 74 101 25Q106 10 119 24L155 62Q181 55 213 65L247 34Q263 20 267 42Q278 85 265 117Q282 148 263 174Q243 202 184 201Q124 202 96 177Q69 154 88 112Z" fill="url(#cat-fur-v3)" stroke="#34303e" strokeWidth="5" strokeLinejoin="round"/>
+    <path d="M103 88Q104 57 112 36L145 68Z" fill="url(#cat-ear-v3)"/><path d="M225 72L255 45Q261 66 259 99Z" fill="url(#cat-ear-v3)"/>
+    <path d="M108 106Q113 97 124 96M235 97Q246 99 251 111" fill="none" stroke="#625965" strokeWidth="3" opacity=".5" strokeLinecap="round"/>
+    <path d="M144 118Q128 131 140 151Q147 157 149 149Q141 137 150 121Z" fill="#ffe49a"/><path d="M218 120Q234 135 222 153Q215 158 212 150Q221 136 212 122Z" fill="#ffe49a"/>
+    <path d="M171 151Q173 157 178 154Q182 148 185 154Q190 160 194 152" stroke="#f5b1d0" strokeWidth="4" strokeLinecap="round" fill="none"/>
+    <path d="M105 144l16 4m-20 8 18 1m119-9 16-5m-16 13 16 1" stroke="#f4b3cc" strokeWidth="3.8" strokeLinecap="round"/>
+    <path d="M139 193Q180 207 220 193" stroke="#b39af5" strokeWidth="9" fill="none" strokeLinecap="round"/>
+    <path d="m180 197 5 10 12 2-8 8 1 11-10-5-10 5 2-11-9-8 12-2Z" fill="#ffe9a6" stroke="#ae91c9" strokeWidth="2.7" strokeLinejoin="round"/>
+    <path d="m47 115 4 11 12 4-12 4-4 12-4-12-11-4 11-4Z M297 56l4 10 10 4-10 4-4 11-4-11-11-4 11-4Z" fill="#ffe8ae" stroke="#b09ad6" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="m61 57 14 16m-22 1 15 10m-19 6 15 3" fill="none" stroke="#f7d373" strokeWidth="5" strokeLinecap="round"/>
   </svg>
 }
+
 function Portrait({ character }: { character: Character }): React.JSX.Element {
   if (character === 'cloud') return <CloudCharacter />
   if (character === 'rabbit') return <PetAvatar mood="happy" onPet={() => undefined} />
@@ -142,6 +152,7 @@ function MiniTask({ task, onCheck, onWhy, compact = false }: {
 
 export default function LumiWorkbench(): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('panel')
+  const [maximized, setMaximized] = useState(false)
   const [page, setPage] = useState<Page>('home')
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('lumi-theme') as Theme) || 'lavender')
   const [character, setCharacter] = useState<Character>(() => (localStorage.getItem('lumi-character') as Character) || 'kurocat')
@@ -208,7 +219,10 @@ export default function LumiWorkbench(): React.JSX.Element {
   const calendarDays = useMemo(() => {
     const start = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
     start.setDate(start.getDate() - start.getDay())
-    return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+    const first = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
+    const days = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate()
+    const count = Math.ceil((first.getDay() + days) / 7) * 7
+    return Array.from({ length: count }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
   }, [monthDate])
   const weekDays = useMemo(() => {
     const first = new Date(selectedDay + 'T12:00:00')
@@ -217,7 +231,11 @@ export default function LumiWorkbench(): React.JSX.Element {
   }, [selectedDay])
   const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
+  const toggleMaximize = async (): Promise<void> => {
+    if (window.api?.toggleMaximize) setMaximized(await window.api.toggleMaximize())
+  }
   const changeMode = (target: Mode): void => {
+    setMaximized(false)
     setMode(target)
     void window.api?.setWindowMode(target)
   }
@@ -332,7 +350,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           <button type="button" key={char} title={characterNames[char]} aria-label={'Choose ' + characterNames[char]}
             aria-pressed={character === char} className={'l3-character-choice' + (character === char ? ' selected' : '')}
             onClick={() => setCharacter(char)}>
-            {char === 'rabbit' ? <span className="l3-mini-rabbit">🐰</span> : char === 'kurocat' ? <span className="l3-mini-cat">🐈‍⬛</span> : <span className="l3-mini-cloud">☁</span>}
+            <div className="l3-mini-portrait">{char === 'rabbit' ? <svg viewBox="0 0 110 110" aria-hidden="true"><path d="M32 44Q17 11 32 7Q44 3 49 38M61 38Q65 3 78 7Q93 11 78 44" fill="#fffdf7" stroke="#6a59af" strokeWidth="4" strokeLinecap="round"/><path d="M32 15l10 23M78 15L68 38" stroke="#f8c8d9" strokeWidth="5" strokeLinecap="round"/><rect x="25" y="75" width="60" height="31" rx="15" fill="#fdfbf7" stroke="#6555aa" strokeWidth="3"/><rect x="17" y="36" width="76" height="51" rx="23" fill="#fffdf8" stroke="#6253a9" strokeWidth="4"/><circle cx="16" cy="62" r="11" fill="#a5caff" stroke="#6253a9" strokeWidth="3"/><circle cx="94" cy="62" r="11" fill="#a5caff" stroke="#6253a9" strokeWidth="3"/><rect x="29" y="46" width="52" height="32" rx="15" fill="#302d4c"/><rect x="42" y="54" width="5" height="13" rx="3" fill="#bdeeff"/><rect x="64" y="54" width="5" height="13" rx="3" fill="#bdeeff"/><path d="M50 88l5-7 5 7-5 9Z" fill="#ffe4a4"/></svg> : <Portrait character={char}/>}</div>
             {character === char && <span className="l3-choice-check">✓</span>}
           </button>
         )}
@@ -359,7 +377,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     </div>
     {view !== 'agenda' ? <>
       <div className="l3-cal-weekdays">{['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d => <span key={d}>{d}</span>)}</div>
-      <div className={'l3-cal-grid' + (view === 'week' ? ' week' : '')}>
+      <div className={'l3-cal-grid' + (view === 'week' ? ' week' : '')} style={view === 'month' ? {gridTemplateRows: 'repeat(' + calendarDays.length / 7 + ', minmax(0, 1fr))'} : undefined}>
         {(view === 'week' ? weekDays : calendarDays).map(date => {
           const key = dayKey(date)
           const events = sorted.filter(t => dayOf(t.dueAt) === key)
@@ -381,18 +399,19 @@ export default function LumiWorkbench(): React.JSX.Element {
       <button type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={14}/> New task</button></div>
   </div>
 
-  return <div className={'l3-app' + (mode === 'pet' ? ' is-pet' : '') + ' theme-' + theme}>
+  return <div className={'l3-app' + (mode === 'pet' ? ' is-pet' : '') + (maximized ? ' is-maximized' : '') + ' theme-' + theme}>
     <KuroCat mode={mode} enabled={mode === 'pet' && character === 'kurocat'} movieMode={movieMode} reactionSignal={0} onOpenPanel={() => changeMode('panel')}/>
     {mode === 'pet' ? <div className="l3-pet-viewport" onDoubleClick={() => changeMode('panel')}>
       {character === 'rabbit' && <PetAvatar mood="happy" onPet={() => undefined} onOpenPanel={() => changeMode('panel')}/>}
       {character === 'cloud' && <button type="button" className="l3-cloud-floating" onClick={() => changeMode('panel')}><CloudCharacter/><span>Open LUMI</span></button>}
     </div> : <div className="l3-window">
       <header className="l3-header">
-        <div className="l3-brand drag-handle"><span className="l3-brand-icon"><Icon name="sparkle" size={26}/></span><b>LUMI</b><small>cognitive companion</small><span className="l3-header-glitter">✦</span></div>
+        <div className="l3-brand drag-handle" onDoubleClick={() => void toggleMaximize()}><span className="l3-brand-icon"><Icon name="sparkle" size={26}/></span><b>LUMI</b><small>cognitive companion</small><span className="l3-header-glitter">✦</span></div>
         <div className="l3-header-actions">
           <button type="button" onClick={() => changeMode('pet')}><Icon name="monitor" size={18}/> Desktop pet</button>
           <button type="button" onClick={() => setMovieMode(v => !v)} aria-pressed={movieMode}><Icon name="play" size={17}/> {movieMode ? 'Movie mode on' : 'Movie mode'}</button>
           <button type="button" aria-label="Minimize" onClick={() => window.api?.minimizeWindow()} className="l3-window-small">−</button>
+          <button type="button" aria-label={maximized ? 'Restore window' : 'Maximize window'} title={maximized ? 'Restore window' : 'Maximize window'} className="l3-window-small l3-maximize" onClick={() => void toggleMaximize()}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">{maximized ? <><path d="M8 5h11v11h-4"/><rect x="5" y="9" width="10" height="10" rx="1"/></> : <rect x="5" y="5" width="14" height="14" rx="1"/>}</svg></button>
           <button type="button" aria-label="Close LUMI" onClick={() => window.api?.closeWindow()} className="l3-window-small"><Icon name="close" size={20}/></button>
         </div>
       </header>
@@ -403,7 +422,7 @@ export default function LumiWorkbench(): React.JSX.Element {
               aria-current={page === item.id ? 'page' : undefined} onClick={() => showPage(item.id)}>
               <Icon name={item.icon} size={23}/><span>{item.label}</span>
             </button>)}</div>
-          <div className="l3-side-cloud">✦ <span>☁</span></div>
+          <div className="l3-side-cloud" aria-hidden="true"><svg viewBox="0 0 210 145" preserveAspectRatio="xMinYMax meet"><path d="M-8 130Q-4 103 17 111Q13 84 37 82Q43 61 67 77Q79 45 108 58Q135 49 145 88Q165 78 177 104Q199 100 213 145H-8Z" fill="#fff8de" stroke="#8174c8" strokeWidth="3"/><path d="M-10 145V120Q6 106 25 127Q36 100 58 124Q80 100 100 128Q118 115 138 136Q159 117 183 145Z" fill="#d9c6ff"/><path d="m48 26 5 13 13 5-13 5-5 13-5-13-13-5 13-5Z" fill="#ffe69c" stroke="#8370c8" strokeWidth="2.5"/><path d="m82 54 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#fff1b7" stroke="#8370c8" strokeWidth="2"/></svg></div>
         </nav>
         <main className={'l3-main l3-page-'+page}>
           {alert && <div className="l3-toast" role="status">{alert}<button type="button" onClick={() => setAlert('')} aria-label="Dismiss"><Icon name="close" size={15}/></button></div>}
@@ -437,7 +456,7 @@ export default function LumiWorkbench(): React.JSX.Element {
               </section>
               <section className="l3-card l3-insight">
                 <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => showPage('reasoning')}>Why this? ⓘ</button></div>
-                <div className="l3-insight-body"><span className="l3-insight-art">✧<Icon name="check" size={50}/></span>
+                <div className="l3-insight-body"><span className="l3-insight-art" aria-hidden="true"><svg viewBox="0 0 110 120"><g transform="rotate(-9 55 60)"><rect x="20" y="14" width="75" height="96" rx="8" fill="#fffdfa" stroke="#7562bd" strokeWidth="4"/><path d="M38 25h36" stroke="#b39cf1" strokeWidth="9" strokeLinecap="round"/><path d="m33 46 6 6 9-13m-15 31 6 6 9-13m-15 30 6 6 9-13" stroke="#7c9ce9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none"/><path d="M57 46h24M57 70h24M57 93h24" stroke="#bcaaef" strokeWidth="6" strokeLinecap="round"/></g><path d="m8 19 4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#ffe2a0" stroke="#ad83ca" strokeWidth="2"/><path d="m95 9-4 13m11-5-6 9" stroke="#ef9bc4" strokeWidth="5" strokeLinecap="round"/></svg></span>
                   <div><strong>{tasks.length ? 'Your plan is taking shape!' : 'Plan a smarter day!'}</strong>
                   <p>{tasks.length ? 'LUMI can show the fuzzy rules behind your task priorities. View Reasoning to understand each recommendation.'
                     : 'Create a task to get a real, explainable priority recommendation from LUMI.'}</p></div></div>
