@@ -84,7 +84,7 @@ function Icon({ name, size = 19, strokeWidth = 2.1 }: { name: IconName; size?: n
     coffee: <><path d="M4 7h14v8a6 6 0 0 1-12 0V7ZM18 9h2a3 3 0 0 1 0 6h-2M3 21h17"/></>,
     ellipsis: <><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="2" fill="currentColor" stroke="none"/></>
   }
-  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...shared}>{paths[name]}</svg>
+  return <svg className={'l3-icon l3-icon-'+name} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...shared}>{paths[name]}</svg>
 }
 
 const dayKey = (date: Date): string => [
@@ -270,28 +270,28 @@ export default function LumiWorkbench(): React.JSX.Element {
   }, [selectedDay])
   const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
-  const beginResize = (event: ReactPointerEvent<HTMLButtonElement>): void => {
-    if (maximized || !window.api?.resizePanel) return
+  // Eight border hit targets share the same main-process resize session.
+  // Screen coordinates prevent a moving left/top border from producing relative-position jitter.
+  const resizeStart = (event: ReactPointerEvent<HTMLDivElement>, edge: string): void => {
+    if (maximized || !window.api?.resizeEdgeStart) return
+    if (event.button !== 0) return
     event.preventDefault()
-    const handle = event.currentTarget
-    const pointerId = event.pointerId
-    const originX = event.screenX
-    const originY = event.screenY
-    const initialWidth = window.outerWidth
-    const initialHeight = window.outerHeight
-    handle.setPointerCapture(pointerId)
-    const onMove = (move: PointerEvent): void => {
-      window.api.resizePanel(initialWidth + move.screenX - originX, initialHeight + move.screenY - originY)
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    window.api.resizeEdgeStart(edge, event.screenX, event.screenY)
+  }
+  const resizeMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!window.api?.resizeEdgeMove || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+    if (event.buttons === 0) {
+      window.api.resizeEdgeEnd()
+      event.currentTarget.releasePointerCapture(event.pointerId)
+      return
     }
-    const onEnd = (): void => {
-      handle.removeEventListener('pointermove', onMove)
-      handle.removeEventListener('pointerup', onEnd)
-      handle.removeEventListener('pointercancel', onEnd)
-      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
-    }
-    handle.addEventListener('pointermove', onMove)
-    handle.addEventListener('pointerup', onEnd)
-    handle.addEventListener('pointercancel', onEnd)
+    window.api.resizeEdgeMove(event.screenX, event.screenY)
+  }
+  const resizeEnd = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    window.api?.resizeEdgeEnd()
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
   const toggleMaximize = async (): Promise<void> => {
@@ -481,7 +481,7 @@ export default function LumiWorkbench(): React.JSX.Element {
       <div className="l3-layout">
         <nav className="l3-sidebar" aria-label="Main navigation">
           <div className="l3-nav-items">{pages.map(item =>
-            <button type="button" key={item.id} className={'l3-nav-btn' + (page === item.id ? ' active' : '')}
+            <button type="button" key={item.id} className={'l3-nav-btn' + (page === item.id ? ' active' : '')} title={item.label}
               aria-current={page === item.id ? 'page' : undefined} onClick={() => showPage(item.id)}>
               <Icon name={item.icon} size={23}/><span>{item.label}</span>
             </button>)}</div>
@@ -617,7 +617,14 @@ export default function LumiWorkbench(): React.JSX.Element {
         </main>
         {companion}
       </div>
-      {!maximized && <button type="button" className="l3-resize-grip" onPointerDown={beginResize} title="Drag to resize window" aria-label="Drag to resize window"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M20 9 9 20m11-4-4 4m4-11-11 11" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg></button>}
+      {!maximized && <div className="l3-resize-system" aria-hidden="true">
+        {(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const).map(edge =>
+          <div key={edge} className={'l3-resize-zone l3-resize-'+edge}
+            onPointerDown={event => resizeStart(event, edge)}
+            onPointerMove={resizeMove} onPointerUp={resizeEnd}
+            onPointerCancel={resizeEnd} onLostPointerCapture={() => window.api?.resizeEdgeEnd()}/>
+        )}
+      </div>}
     </div>}
     {modalOpen && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label="Create task">
       <div className="l3-modal-heading"><div><Icon name="star" size={22}/><h2>New Task</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>

@@ -6,6 +6,12 @@ import icon from '../../resources/icon.png?asset'
 import { CognitiveService } from './cognitive/store.ts'
 
 type LumiWindowMode = 'pet' | 'panel'
+const MIN_PANEL_SIZE = { width: 870, height: 590 }
+type ResizeEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+type ResizeSession = { edge: ResizeEdge; startX: number; startY: number; bounds: Electron.Rectangle }
+const panelResizeSessions = new WeakMap<BrowserWindow, ResizeSession>()
+const RESIZE_EDGES: ResizeEdge[] = ['n','s','e','w','ne','nw','se','sw']
+
 const WINDOW_SIZE: Record<LumiWindowMode, { width: number; height: number }> = {
   pet: { width: 280, height: 285 },
   panel: { width: 1120, height: 760 }
@@ -148,6 +154,7 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
   if (window.isMaximized()) window.unmaximize()
   if (window.isFullScreen()) window.setFullScreen(false)
   panelRestoreBounds.delete(window)
+  panelResizeSessions.delete(window)
   const oldBounds = window.getBounds()
   const workArea = screen.getDisplayMatching(oldBounds).workArea
   const desired = WINDOW_SIZE[mode]
@@ -166,7 +173,7 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
 
   window.setMinimumSize(1, 1)
   window.setBounds({ x, y, width, height })
-  if (mode === 'panel') window.setMinimumSize(Math.min(960, workArea.width - 20), Math.min(650, workArea.height - 20))
+  if (mode === 'panel') window.setMinimumSize(Math.min(MIN_PANEL_SIZE.width, workArea.width - 20), Math.min(MIN_PANEL_SIZE.height, workArea.height - 20))
   window.setHasShadow(mode === 'panel')
   window.setResizable(mode === 'panel')
   window.setAlwaysOnTop(mode === 'pet', 'floating')
@@ -183,8 +190,8 @@ function createWindow(): void {
     frame: false,
     transparent: true,
     resizable: true,
-    minWidth: Math.min(960, screen.getPrimaryDisplay().workArea.width - 20),
-    minHeight: Math.min(650, screen.getPrimaryDisplay().workArea.height - 20),
+    minWidth: Math.min(MIN_PANEL_SIZE.width, screen.getPrimaryDisplay().workArea.width - 20),
+    minHeight: Math.min(MIN_PANEL_SIZE.height, screen.getPrimaryDisplay().workArea.height - 20),
     alwaysOnTop: false,
     hasShadow: true,
     backgroundColor: '#00000000',
@@ -326,24 +333,53 @@ app.whenReady().then(() => {
       win.setBounds(previous)
       return false
     }
+    panelResizeSessions.delete(win)
     panelRestoreBounds.set(win, win.getBounds())
     win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea)
     return true
   })
 
-  // Frameless-window resize grip. Native Windows edge resizing remains enabled.
-  ipcMain.on('lumi:resize-panel', (event, requestedWidth: unknown, requestedHeight: unknown) => {
+  // All 8 borders of the frameless window support resizing. The first message captures
+  // window bounds; every subsequent movement is calculated from that original rectangle.
+  // This avoids cumulative rounding and jitter while dragging left/top edges.
+  ipcMain.on('lumi:resize-edge-start', (event, edge: unknown, startX: unknown, startY: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win || win.isDestroyed() || windowModes.get(win) !== 'panel' ||
         panelRestoreBounds.has(win) || !win.isResizable()) return
-    if (typeof requestedWidth !== 'number' || typeof requestedHeight !== 'number' ||
-        !Number.isFinite(requestedWidth) || !Number.isFinite(requestedHeight)) return
-    const workArea = screen.getDisplayMatching(win.getBounds()).workArea
-    const minWidth = Math.min(960, workArea.width - 20)
-    const minHeight = Math.min(650, workArea.height - 20)
-    const width = Math.max(minWidth, Math.min(Math.round(requestedWidth), workArea.width - 8))
-    const height = Math.max(minHeight, Math.min(Math.round(requestedHeight), workArea.height - 8))
-    win.setSize(width, height, false)
+    if (typeof edge !== 'string' || !RESIZE_EDGES.includes(edge as ResizeEdge) ||
+        typeof startX !== 'number' || typeof startY !== 'number' ||
+        !Number.isFinite(startX) || !Number.isFinite(startY)) return
+    panelResizeSessions.set(win, { edge: edge as ResizeEdge, startX, startY, bounds: win.getBounds() })
+  })
+  ipcMain.on('lumi:resize-edge-move', (event, cursorX: unknown, cursorY: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || panelRestoreBounds.has(win)) return
+    const drag = panelResizeSessions.get(win)
+    if (!drag || typeof cursorX !== 'number' || typeof cursorY !== 'number' ||
+        !Number.isFinite(cursorX) || !Number.isFinite(cursorY)) return
+    const { edge, bounds } = drag
+    const display = screen.getDisplayMatching(bounds).workArea
+    const minWidth = Math.min(MIN_PANEL_SIZE.width, display.width - 16)
+    const minHeight = Math.min(MIN_PANEL_SIZE.height, display.height - 16)
+    const maxRight = display.x + display.width - 3
+    const maxBottom = display.y + display.height - 3
+    const dx = Math.round(cursorX - drag.startX)
+    const dy = Math.round(cursorY - drag.startY)
+    let left = bounds.x, right = bounds.x + bounds.width
+    let top = bounds.y, bottom = bounds.y + bounds.height
+    if (edge.includes('w')) left = Math.max(display.x + 3, Math.min(right - minWidth, bounds.x + dx))
+    if (edge.includes('e')) right = Math.max(left + minWidth, Math.min(maxRight, bounds.x + bounds.width + dx))
+    if (edge.includes('n')) top = Math.max(display.y + 3, Math.min(bottom - minHeight, bounds.y + dy))
+    if (edge.includes('s')) bottom = Math.max(top + minHeight, Math.min(maxBottom, bounds.y + bounds.height + dy))
+    const newBounds = { x: left, y: top, width: right - left, height: bottom - top }
+    if (newBounds.width !== bounds.width || newBounds.height !== bounds.height ||
+        newBounds.x !== bounds.x || newBounds.y !== bounds.y) {
+      win.setBounds(newBounds, false)
+    }
+  })
+  ipcMain.on('lumi:resize-edge-end', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) panelResizeSessions.delete(win)
   })
 
   ipcMain.on('lumi:minimize-window', (event) => {

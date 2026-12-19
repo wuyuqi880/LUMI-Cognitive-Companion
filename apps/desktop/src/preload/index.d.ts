@@ -4,7 +4,9 @@ interface LumiDesktopAPI {
   setWindowMode: (mode: 'pet' | 'panel') => Promise<void>
   minimizeWindow: () => void
   toggleMaximize: () => Promise<boolean>
-  resizePanel: (width: number, height: number) => void
+  resizeEdgeStart: (edge: string, x: number, y: number) => void
+  resizeEdgeMove: (x: number, y: number) => void
+  resizeEdgeEnd: () => void
   closeWindow: () => void
   cognitivePreview: (draft: { title: string; dueAt: string; importance: number; workloadHours: number }) => Promise<unknown>
   cognitiveConfirm: (previewId: string) => Promise<unknown>
