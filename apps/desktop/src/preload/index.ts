@@ -6,6 +6,7 @@ const api = {
     ipcRenderer.invoke('lumi:set-window-mode', mode),
   minimizeWindow: (): void => ipcRenderer.send('lumi:minimize-window'),
   toggleMaximize: (): Promise<boolean> => ipcRenderer.invoke('lumi:toggle-maximize'),
+  resizePanel: (width: number, height: number): void => ipcRenderer.send('lumi:resize-panel', width, height),
   closeWindow: (): void => ipcRenderer.send('lumi:close-window'),
   cognitivePreview: (draft: unknown): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preview', draft),
   cognitiveConfirm: (previewId: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:confirm', previewId),

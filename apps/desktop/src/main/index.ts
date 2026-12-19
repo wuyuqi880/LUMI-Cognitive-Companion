@@ -8,7 +8,7 @@ import { CognitiveService } from './cognitive/store.ts'
 type LumiWindowMode = 'pet' | 'panel'
 const WINDOW_SIZE: Record<LumiWindowMode, { width: number; height: number }> = {
   pet: { width: 280, height: 285 },
-  panel: { width: 1240, height: 830 }
+  panel: { width: 1120, height: 760 }
 }
 
 const EXTENDED_SCAN_CODES: Record<number, string> = {
@@ -164,7 +164,9 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
     Math.min(oldBounds.y + oldBounds.height - height, workArea.y + workArea.height - height - 10)
   )
 
+  window.setMinimumSize(1, 1)
   window.setBounds({ x, y, width, height })
+  if (mode === 'panel') window.setMinimumSize(Math.min(960, workArea.width - 20), Math.min(650, workArea.height - 20))
   window.setHasShadow(mode === 'panel')
   window.setResizable(mode === 'panel')
   window.setAlwaysOnTop(mode === 'pet', 'floating')
@@ -181,6 +183,8 @@ function createWindow(): void {
     frame: false,
     transparent: true,
     resizable: true,
+    minWidth: Math.min(960, screen.getPrimaryDisplay().workArea.width - 20),
+    minHeight: Math.min(650, screen.getPrimaryDisplay().workArea.height - 20),
     alwaysOnTop: false,
     hasShadow: true,
     backgroundColor: '#00000000',
@@ -325,6 +329,21 @@ app.whenReady().then(() => {
     panelRestoreBounds.set(win, win.getBounds())
     win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea)
     return true
+  })
+
+  // Frameless-window resize grip. Native Windows edge resizing remains enabled.
+  ipcMain.on('lumi:resize-panel', (event, requestedWidth: unknown, requestedHeight: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || windowModes.get(win) !== 'panel' ||
+        panelRestoreBounds.has(win) || !win.isResizable()) return
+    if (typeof requestedWidth !== 'number' || typeof requestedHeight !== 'number' ||
+        !Number.isFinite(requestedWidth) || !Number.isFinite(requestedHeight)) return
+    const workArea = screen.getDisplayMatching(win.getBounds()).workArea
+    const minWidth = Math.min(960, workArea.width - 20)
+    const minHeight = Math.min(650, workArea.height - 20)
+    const width = Math.max(minWidth, Math.min(Math.round(requestedWidth), workArea.width - 8))
+    const height = Math.max(minHeight, Math.min(Math.round(requestedHeight), workArea.height - 8))
+    win.setSize(width, height, false)
   })
 
   ipcMain.on('lumi:minimize-window', (event) => {

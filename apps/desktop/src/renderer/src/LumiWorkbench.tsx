@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { KuroCat } from './components/KuroCat'
 import { PetAvatar } from './App'
+import './assets/lumi-layout.css'
+import './assets/lumi-reference.css'
 import './assets/lumi-workbench.css'
 
 type Page = 'home' | 'calendar' | 'tasks' | 'reasoning' | 'chat' | 'characters' | 'style'
@@ -43,7 +45,7 @@ const themes: { id: Theme; label: string; color: string }[] = [
 const characterNames: Record<Character, string> = {
   rabbit: 'LUMI · Rabbit', kurocat: 'KuroCat · Classic Black', cloud: 'Mochi · Cloud'
 }
-type IconName = 'home' | 'calendar' | 'check' | 'sparkle' | 'palette' | 'bunny' | 'chat' | 'bell' |
+type IconName = 'book' | 'droplet' | 'users' | 'coffee' | 'ellipsis' | 'home' | 'calendar' | 'check' | 'sparkle' | 'palette' | 'bunny' | 'chat' | 'bell' |
   'star' | 'chevron-left' | 'chevron-right' | 'plus' | 'clock' | 'bulb' | 'trash' | 'settings' | 'play' |
   'monitor' | 'refresh' | 'close' | 'send' | 'edit' | 'info' | 'moon' | 'list' | 'flag'
 
@@ -75,7 +77,12 @@ function Icon({ name, size = 19, strokeWidth = 2.1 }: { name: IconName; size?: n
     info: <><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></>,
     moon: <path d="M20 15A8 8 0 0 1 9 4 8 8 0 1 0 20 15z"/>,
     list: <><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></>,
-    flag: <><path d="M5 22V3m0 1c7-4 8 4 16 0v11c-8 4-9-4-16 0"/></>
+    flag: <><path d="M5 22V3m0 1c7-4 8 4 16 0v11c-8 4-9-4-16 0"/></>,
+    book: <><path d="M3 5.5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5.5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/></>,
+    droplet: <path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/>,
+    users: <><circle cx="9" cy="8" r="3"/><path d="M2 20v-3c0-3 3-5 7-5s7 2 7 5v3M17 5a3 3 0 0 1 0 6M18 13c3 .5 4 2 4 4v3"/></>,
+    coffee: <><path d="M4 7h14v8a6 6 0 0 1-12 0V7ZM18 9h2a3 3 0 0 1 0 6h-2M3 21h17"/></>,
+    ellipsis: <><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="2" fill="currentColor" stroke="none"/></>
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...shared}>{paths[name]}</svg>
 }
@@ -134,6 +141,37 @@ function Portrait({ character }: { character: Character }): React.JSX.Element {
   if (character === 'cloud') return <CloudCharacter />
   if (character === 'rabbit') return <PetAvatar mood="happy" onPet={() => undefined} />
   return <CatCharacter />
+}
+
+function FocusRow({ task, onCheck, onWhy }: {
+  task: TaskRecord; onCheck: (task: TaskRecord) => void; onWhy?: (task: TaskRecord) => void
+}): React.JSX.Element {
+  const label = task.title.toLowerCase()
+  const meeting = /meet|appointment|call|session/.test(label)
+  const water = /water|drink|hydrate/.test(label)
+  const learning = /revise|study|exam|midterm|quiz/.test(label)
+  const taskIcon: IconName = water ? 'droplet' : meeting ? 'users' : learning ? 'book' : 'calendar'
+  const priority = priorityOf(task)
+  const isToday = dayOf(task.dueAt) === dayKey(new Date())
+  return <div className={'l3-focus-row' + (task.status === 'completed' ? ' completed' : '')}>
+    <button type="button" className={'l3-focus-check' + (task.status === 'completed' ? ' checked' : '')}
+      aria-label={(task.status === 'completed' ? 'Mark incomplete: ' : 'Complete: ') + task.title} onClick={() => onCheck(task)}>
+      {task.status === 'completed' && <Icon name="check" size={17} strokeWidth={2.6}/>}
+    </button>
+    <div className="l3-focus-copy">
+      <strong>{task.title}</strong>
+      <span><Icon name={taskIcon} size={14}/>{water && task.demo ? 'Stay hydrated! · Sample' :
+        meeting ? (task.demo ? 'Project sync · Sample' : prettyDay(new Date(task.dueAt))) :
+        learning && task.demo ? 'Revision · Sample' :
+        (isToday ? 'Due today' : prettyDay(new Date(task.dueAt))) + ' · ' + prettyTime(task.dueAt) + (task.demo ? ' · Sample' : '')}</span>
+    </div>
+    <div className="l3-focus-actions">
+      {meeting ? <span className="l3-focus-schedule"><Icon name="clock" size={14}/>{prettyTime(task.dueAt)}</span> :
+        water && task.demo ? <span className="l3-focus-water"><Icon name="droplet" size={14}/> Reminder</span> :
+        <span className={'l3-priority p-' + priority.toLowerCase().replace(' ', '-')}>{priority}</span>}
+      {onWhy && !task.demo && <button className="l3-focus-why" type="button" onClick={() => onWhy(task)} title="Show reasoning" aria-label={'Explain '+task.title}><Icon name="bulb" size={16}/></button>}
+    </div>
+  </div>
 }
 
 function MiniTask({ task, onCheck, onWhy, compact = false }: {
@@ -205,8 +243,9 @@ export default function LumiWorkbench(): React.JSX.Element {
       make('sample1', 'Finish ML assignment', 0, 23, 5),
       make('sample2', 'Team meeting', 0, 14, 3),
       make('sample3', 'Revise for midterm', 1, 16, 4),
-      make('sample4', 'Project milestone', 3, 10, 4),
-      make('sample5', 'Quiz preparation', 8, 17, 3)
+      make('sample4', 'Drink water', 0, 21, 1),
+      make('sample5', 'Project milestone', 3, 10, 4),
+      make('sample6', 'Quiz preparation', 8, 17, 3)
     ]
   }, [now.getFullYear(), now.getMonth(), now.getDate()])
 
@@ -214,7 +253,7 @@ export default function LumiWorkbench(): React.JSX.Element {
   const isExampleMode = tasks.length === 0 && showExamples
   const sorted = useMemo(() => [...visibleTasks].sort((a,b) => a.dueAt.localeCompare(b.dueAt)), [visibleTasks])
   const upcoming = sorted.filter(task => task.status === 'pending' && Date.parse(task.dueAt) >= now.getTime()).slice(0, 5)
-  const focus = sorted.filter(task => task.status === 'pending').slice(0, 4)
+  const focus = (isExampleMode ? examples.slice(0, 4) : sorted.filter(task => task.status === 'pending')).slice(0, 4)
   const dayTasks = sorted.filter(task => dayOf(task.dueAt) === selectedDay)
   const calendarDays = useMemo(() => {
     const start = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
@@ -230,6 +269,30 @@ export default function LumiWorkbench(): React.JSX.Element {
     return Array.from({ length: 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i))
   }, [selectedDay])
   const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+  const beginResize = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (maximized || !window.api?.resizePanel) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    const pointerId = event.pointerId
+    const originX = event.screenX
+    const originY = event.screenY
+    const initialWidth = window.outerWidth
+    const initialHeight = window.outerHeight
+    handle.setPointerCapture(pointerId)
+    const onMove = (move: PointerEvent): void => {
+      window.api.resizePanel(initialWidth + move.screenX - originX, initialHeight + move.screenY - originY)
+    }
+    const onEnd = (): void => {
+      handle.removeEventListener('pointermove', onMove)
+      handle.removeEventListener('pointerup', onEnd)
+      handle.removeEventListener('pointercancel', onEnd)
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
+    }
+    handle.addEventListener('pointermove', onMove)
+    handle.addEventListener('pointerup', onEnd)
+    handle.addEventListener('pointercancel', onEnd)
+  }
 
   const toggleMaximize = async (): Promise<void> => {
     if (window.api?.toggleMaximize) setMaximized(await window.api.toggleMaximize())
@@ -434,7 +497,7 @@ export default function LumiWorkbench(): React.JSX.Element {
               <section className="l3-card l3-focus">
                 <div className="l3-card-heading cloud"><Icon name="star" size={22}/><h2>Today&apos;s Focus</h2><span>{prettyDay(now)}</span></div>
                 <div className="l3-card-content">
-                  {focus.length ? focus.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning}/>) :
+                  {focus.length ? focus.map(t => <FocusRow key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning}/>) :
                     <div className="l3-empty">A fresh start! Add your first task to plan your day. ✨</div>}
                 </div>
                 <div className="l3-card-foot"><button type="button" onClick={() => showPage('tasks')}>View all tasks <Icon name="chevron-right" size={15}/></button><button type="button" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={14}/> Add task</button></div>
@@ -451,8 +514,12 @@ export default function LumiWorkbench(): React.JSX.Element {
             <div className="l3-home-bottom">
               <section className="l3-card l3-chat-preview">
                 <div className="l3-card-heading compact"><Icon name="chat"/><h2>Chat</h2><button type="button" onClick={() => showPage('chat')}>Open Chat →</button></div>
-                <div className="l3-chat-teaser"><span className="l3-chat-star">✦</span><p>Hi! I&apos;m LUMI.<br/>How can I help you today? ✨</p></div>
-                <p className="l3-chat-hint">Ask about your tasks, schedule, or priority decisions.</p>
+                <div className="l3-chat-preview-thread" aria-label="Example conversation, not a live AI chat">
+                  <div className="l3-chat-demo-line lumi"><span className="l3-chat-star">✦</span><p>Hi! I&apos;m LUMI.<br/>How can I help you today? <span aria-hidden="true">✦</span></p></div>
+                  <div className="l3-chat-demo-line user"><p>Can you help me plan my revision for the midterm?</p><span className="l3-chat-avatar" aria-hidden="true">●</span></div>
+                  <div className="l3-chat-demo-line lumi"><span className="l3-chat-star">✦</span><span className="l3-demo-typing" aria-label="Illustrative typing indicator"><i/><i/><i/></span></div>
+                </div>
+                <p className="l3-chat-hint">Example conversation · AI chat is not connected yet.</p>
               </section>
               <section className="l3-card l3-insight">
                 <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => showPage('reasoning')}>Why this? ⓘ</button></div>
@@ -550,6 +617,7 @@ export default function LumiWorkbench(): React.JSX.Element {
         </main>
         {companion}
       </div>
+      {!maximized && <button type="button" className="l3-resize-grip" onPointerDown={beginResize} title="Drag to resize window" aria-label="Drag to resize window"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M20 9 9 20m11-4-4 4m4-11-11 11" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg></button>}
     </div>}
     {modalOpen && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label="Create task">
       <div className="l3-modal-heading"><div><Icon name="star" size={22}/><h2>New Task</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>
