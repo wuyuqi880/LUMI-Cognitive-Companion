@@ -4,6 +4,11 @@ interface LumiDesktopAPI {
   setWindowMode: (mode: 'pet' | 'panel') => Promise<void>
   minimizeWindow: () => void
   closeWindow: () => void
+  cognitivePreview: (draft: { title: string; dueAt: string; importance: number; workloadHours: number }) => Promise<unknown>
+  cognitiveConfirm: (previewId: string) => Promise<unknown>
+  cognitiveCancel: (previewId: string) => Promise<void>
+  cognitiveListTasks: () => Promise<unknown>
+  cognitiveListTraces: (taskId: string) => Promise<unknown>
   onDesktopCursor: (
     listener: (position: { screenX: number; screenY: number; windowX: number; windowY: number }) => void
   ) => () => void

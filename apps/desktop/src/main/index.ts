@@ -3,6 +3,7 @@ import { join } from 'path'
 import { spawn, type ChildProcess } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { CognitiveService } from './cognitive/store.ts'
 
 type LumiWindowMode = 'pet' | 'panel'
 const WINDOW_SIZE: Record<LumiWindowMode, { width: number; height: number }> = {
@@ -252,6 +253,23 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.lumi.cognitive-companion')
+
+  // Local-only task storage. No LLM output is allowed to write to it directly.
+  const cognitive = new CognitiveService(join(app.getPath('userData'), 'lumi-tasks.sqlite'))
+  app.once('before-quit', () => cognitive.close())
+  ipcMain.handle('lumi:cognitive:preview', (_event, draft: unknown) => cognitive.preview(draft))
+  ipcMain.handle('lumi:cognitive:confirm', (_event, previewId: unknown) => {
+    if (typeof previewId !== 'string') throw new Error('Invalid confirmation token.')
+    return cognitive.confirm(previewId)
+  })
+  ipcMain.handle('lumi:cognitive:cancel', (_event, previewId: unknown) => {
+    if (typeof previewId !== 'string') return
+    cognitive.cancel(previewId)
+  })
+  ipcMain.handle('lumi:cognitive:list', () => cognitive.store.listTasks())
+  ipcMain.handle('lumi:cognitive:traces', (_event, taskId: unknown) =>
+    typeof taskId === 'string' ? cognitive.store.listDecisionTraces(taskId) : []
+  )
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
