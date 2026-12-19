@@ -439,7 +439,7 @@ function App(): React.JSX.Element {
                 aria-pressed={movieMode}
                 title="Manually switch the cat into movie-watching mode"
               >
-                {movieMode ? '◉ &nbsp; Movie mode on' : '◉ &nbsp; Movie mode'}
+                {movieMode ? '◉ Movie mode on' : '◉ Movie mode'}
               </button>
               <button
                 type="button"
