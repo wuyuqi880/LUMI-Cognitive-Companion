@@ -19,6 +19,10 @@
 **/*.pfx
 **/.vscode/
 
+# Ephemeral local development and cognitive test data
+**/.lumi-test-temp/
+**/.lumi-local-dev/
+
 # Local UI working backups
 **/lumi-ui-v1-backup/
 

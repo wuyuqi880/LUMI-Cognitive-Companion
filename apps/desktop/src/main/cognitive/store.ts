@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { DEFAULT_PREFERENCES, validatePreferences, shouldDeliverReminder, type UserPreferences } from './preferences.ts'
 import { DatabaseSync } from 'node:sqlite'
 import {
   previewTask,
@@ -62,6 +63,11 @@ export class CognitiveStore {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS tasks_unique_title_due
         ON tasks (lower(title), due_at);
+      CREATE TABLE IF NOT EXISTS app_preferences (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        data_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS decision_traces (
         id TEXT PRIMARY KEY,
         task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -79,6 +85,27 @@ export class CognitiveStore {
     if (!columns.some((column) => column.name === 'reminded_at')) {
       this.db.exec('ALTER TABLE tasks ADD COLUMN reminded_at TEXT')
     }
+  }
+
+  getPreferences(): UserPreferences {
+    const row = this.db.prepare('SELECT data_json FROM app_preferences WHERE id = 1').get() as { data_json: string } | undefined
+    return row ? validatePreferences(JSON.parse(row.data_json)) : { ...DEFAULT_PREFERENCES }
+  }
+
+  savePreferences(input: unknown, now: Date = new Date()): UserPreferences {
+    const value = validatePreferences(input)
+    this.db.prepare(`INSERT INTO app_preferences (id, data_json, updated_at) VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
+      .run(JSON.stringify(value), now.toISOString())
+    return value
+  }
+
+  getTask(taskId: string): TaskRecord {
+    const row = this.db.prepare(`SELECT tasks.*,
+      (SELECT priority FROM decision_traces WHERE task_id = tasks.id ORDER BY created_at DESC LIMIT 1) AS priority
+      FROM tasks WHERE tasks.id = ?`).get(taskId) as TaskRow | undefined
+    if (!row) throw new Error('Task not found.')
+    return fromRow(row)
   }
 
   listTasks(): TaskRecord[] {
@@ -108,8 +135,8 @@ export class CognitiveStore {
       this.db
         .prepare(
           `
-        INSERT INTO tasks (id, title, due_at, importance, workload_hours, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks (id, title, due_at, importance, workload_hours, created_at, remind_minutes)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `
         )
         .run(
@@ -118,7 +145,8 @@ export class CognitiveStore {
           preview.draft.dueAt,
           preview.draft.importance,
           preview.draft.workloadHours,
-          createdAt
+          createdAt,
+          this.getPreferences().defaultReminderMinutes
         )
       this.db
         .prepare(
@@ -146,9 +174,36 @@ export class CognitiveStore {
       ...preview.draft,
       status: 'pending',
       createdAt,
-      remindMinutes: 60,
+      remindMinutes: this.getPreferences().defaultReminderMinutes,
       priority: preview.decision.priority
     }
+  }
+
+  /** Transactional update: preserve identity + status, reset the reminder receipt,
+   * and append a new explainable trace. The Preview/Confirm service controls access.
+   */
+  updateConfirmed(taskId: string, preview: TaskPreview, now: Date = new Date()): TaskRecord {
+    const previous = this.getTask(taskId)
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const updated = this.db.prepare(`UPDATE tasks
+        SET title = ?, due_at = ?, importance = ?, workload_hours = ?, reminded_at = NULL
+        WHERE id = ?`).run(preview.draft.title, preview.draft.dueAt,
+          preview.draft.importance, preview.draft.workloadHours, taskId)
+      if (updated.changes !== 1) throw new Error('Task not found.')
+      this.db.prepare(`INSERT INTO decision_traces
+        (id, task_id, score, priority, method, trace_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .run(randomUUID(), taskId, preview.decision.score, preview.decision.priority,
+          preview.decision.method, JSON.stringify(preview.decision), now.toISOString())
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    const saved = this.getTask(taskId)
+    if (saved.status !== previous.status) throw new Error('Task status changed unexpectedly.')
+    return saved
   }
 
   setCompleted(taskId: string, completed: boolean): TaskRecord {
@@ -176,12 +231,9 @@ export class CognitiveStore {
 
   /** Only pending future tasks; at most one local notification per task and schedule. */
   dueReminders(now: Date = new Date()): TaskRecord[] {
-    const current = now.getTime()
     const rows = this.db.prepare("SELECT * FROM tasks WHERE status = 'pending' AND remind_minutes > 0 AND reminded_at IS NULL").all() as TaskRow[]
-    return rows.map(fromRow).filter((task) => {
-      const due = Date.parse(task.dueAt)
-      return current >= due - task.remindMinutes * 60_000 && current < due
-    })
+    const preferences = this.getPreferences()
+    return rows.map(fromRow).filter((task) => shouldDeliverReminder(task, preferences, now))
   }
 
   markReminded(taskId: string, now: Date = new Date()): void {
@@ -197,7 +249,7 @@ export class CognitiveStore {
 export type PreparedPreview =
   { ok: false; issues: ValidationIssue[] } | { ok: true; previewId: string; preview: TaskPreview }
 
-type PendingTask = { preview: TaskPreview; issuedAt: number }
+type PendingTask = { preview: TaskPreview; issuedAt: number; editTaskId?: string; originalSnapshot?: string }
 export class CognitiveService {
   private readonly pending = new Map<string, PendingTask>()
   readonly store: CognitiveStore
@@ -219,6 +271,19 @@ export class CognitiveService {
     return { ok: true, previewId, preview: outcome.preview }
   }
 
+  previewEdit(taskId: string, input: unknown, now: Date = new Date()): PreparedPreview {
+    const original = this.store.getTask(taskId)
+    const existing = this.store.listTasks().filter(task => task.id !== taskId)
+    const outcome = previewTask(input, existing, now)
+    if (!outcome.ok) return outcome
+    const previewId = randomUUID()
+    this.pending.set(previewId, {
+      preview: outcome.preview, issuedAt: now.getTime(), editTaskId: taskId,
+      originalSnapshot: JSON.stringify([original.title, original.dueAt, original.importance, original.workloadHours])
+    })
+    return { ok: true, previewId, preview: outcome.preview }
+  }
+
   /** No task can be written without a live, explicit preview/confirmation token. */
   confirm(previewId: string, now: Date = new Date()): TaskRecord {
     const prepared = this.pending.get(previewId)
@@ -226,9 +291,17 @@ export class CognitiveService {
     this.pending.delete(previewId)
     if (now.getTime() - prepared.issuedAt > 15 * 60_000)
       throw new Error('Preview expired. Please preview again.')
-    const updated = previewTask(prepared.preview.draft, this.store.listTasks(), now)
+    if (prepared.editTaskId) {
+      const original = this.store.getTask(prepared.editTaskId)
+      const snapshot = JSON.stringify([original.title, original.dueAt, original.importance, original.workloadHours])
+      if (snapshot !== prepared.originalSnapshot) throw new Error('Task changed since preview. Review the updated task first.')
+    }
+    const existing = this.store.listTasks().filter(x => x.id !== prepared.editTaskId)
+    const updated = previewTask(prepared.preview.draft, existing, now)
     if (!updated.ok) throw new Error(updated.issues.map((x) => x.message).join(' '))
-    return this.store.saveConfirmed(updated.preview, now)
+    return prepared.editTaskId
+      ? this.store.updateConfirmed(prepared.editTaskId, updated.preview, now)
+      : this.store.saveConfirmed(updated.preview, now)
   }
 
   cancel(previewId: string): void {

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+const tempBase = join(process.cwd(), '.lumi-test-temp')
+mkdirSync(tempBase, { recursive: true })
 import { join } from 'node:path'
 import {
   inferPriority,
@@ -126,7 +127,7 @@ test('expired preview cannot be committed', () => {
 })
 
 test('data survives closing and reopening a real SQLite file', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'lumi-poc-'))
+  const directory = mkdtempSync(join(tempBase, 'lumi-poc-'))
   const filename = join(directory, 'lumi-test.sqlite')
   try {
     const first = new CognitiveService(filename)
@@ -142,7 +143,7 @@ test('data survives closing and reopening a real SQLite file', () => {
       second.close()
     }
   } finally {
-    rmSync(directory, { recursive: true, force: true })
+    rmSync(directory, { recursive: true, force: true, maxRetries: 8, retryDelay: 120 })
   }
 })
 

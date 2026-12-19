@@ -9,6 +9,9 @@ interface LumiDesktopAPI {
   resizeEdgeEnd: () => void
   closeWindow: () => void
   cognitivePreview: (draft: { title: string; dueAt: string; importance: number; workloadHours: number }) => Promise<unknown>
+  cognitivePreviewEdit: (taskId: string, draft: { title: string; dueAt: string; importance: number; workloadHours: number }) => Promise<unknown>
+  cognitiveGetPreferences: () => Promise<unknown>
+  cognitiveSavePreferences: (value: unknown) => Promise<unknown>
   cognitiveConfirm: (previewId: string) => Promise<unknown>
   cognitiveCancel: (previewId: string) => Promise<void>
   cognitiveListTasks: () => Promise<unknown>
@@ -16,6 +19,7 @@ interface LumiDesktopAPI {
   cognitiveDelete: (id: string) => Promise<void>
   cognitiveReminder: (id: string, minutes: number) => Promise<unknown>
   cognitiveListTraces: (taskId: string) => Promise<unknown>
+  onReminderFired: (listener: (task: { id: string; title: string; dueAt: string }) => void) => () => void
   onDesktopCursor: (
     listener: (position: { screenX: number; screenY: number; windowX: number; windowY: number }) => void
   ) => () => void

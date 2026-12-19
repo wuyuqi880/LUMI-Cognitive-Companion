@@ -24,6 +24,8 @@ type Decision = {
 }
 type Preview = { ok: true; previewId: string; preview: { decision: Decision; draft: TaskDraft } } | { ok: false; issues: { ruleId: string; message: string }[] }
 type TaskDraft = { title: string; dueAt: string; importance: number; workloadHours: number }
+type UserPreferences = { notificationsEnabled: boolean; quietHoursEnabled: boolean; quietHoursStart: string; quietHoursEnd: string; defaultReminderMinutes: number }
+const defaultPreferences: UserPreferences = { notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00', defaultReminderMinutes: 60 }
 type Message = { id: number; who: 'user' | 'lumi'; text: string }
 
 const pages: { id: Page; label: string; icon: IconName }[] = [
@@ -174,8 +176,8 @@ function FocusRow({ task, onCheck, onWhy }: {
   </div>
 }
 
-function MiniTask({ task, onCheck, onWhy, compact = false }: {
-  task: TaskRecord; onCheck: (task: TaskRecord) => void; onWhy?: (task: TaskRecord) => void; compact?: boolean
+function MiniTask({ task, onCheck, onWhy, onEdit, compact = false }: {
+  task: TaskRecord; onCheck: (task: TaskRecord) => void; onWhy?: (task: TaskRecord) => void; onEdit?: (task: TaskRecord) => void; compact?: boolean
 }): React.JSX.Element {
   return <div className={'l3-task-row' + (task.status === 'completed' ? ' is-done' : '') + (compact ? ' compact' : '')}>
     <button className={'l3-check' + (task.status === 'completed' ? ' checked' : '')} type="button" onClick={() => onCheck(task)}
@@ -184,6 +186,7 @@ function MiniTask({ task, onCheck, onWhy, compact = false }: {
     </button>
     <div className="l3-task-info"><strong>{task.title}</strong><small>{prettyDay(new Date(task.dueAt))} · {prettyTime(task.dueAt)}{task.demo ? ' · Sample' : ''}</small></div>
     <span className={'l3-priority p-' + priorityOf(task).toLowerCase().replace(' ', '-')}>{priorityOf(task)}</span>
+    {onEdit && !task.demo && <button type="button" className="l3-mini-icon" aria-label={'Edit '+task.title} title="Edit task" onClick={() => onEdit(task)}><Icon name="edit" size={16}/></button>}
     {onWhy && !task.demo && <button type="button" className="l3-mini-icon" aria-label={'Explain ' + task.title} onClick={() => onWhy(task)}><Icon name="bulb" size={16}/></button>}
   </div>
 }
@@ -202,6 +205,8 @@ export default function LumiWorkbench(): React.JSX.Element {
   const [monthDate, setMonthDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [view, setView] = useState<MonthView>('month')
   const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all')
+  const [taskSearch, setTaskSearch] = useState('')
+  const [taskSort, setTaskSort] = useState<'due' | 'priority' | 'created'>('due')
   const [modalOpen, setModalOpen] = useState(false)
   const [draftTitle, setDraftTitle] = useState('')
   const [draftDate, setDraftDate] = useState('')
@@ -209,6 +214,9 @@ export default function LumiWorkbench(): React.JSX.Element {
   const [draftWorkload, setDraftWorkload] = useState('2')
   const [draftReminder, setDraftReminder] = useState('60')
   const [preview, setPreview] = useState<Preview | null>(null)
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+  const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences)
+  const [savingPreferences, setSavingPreferences] = useState(false)
   const [loading, setLoading] = useState(false)
   const [alert, setAlert] = useState('')
   const [selectedReasoning, setSelectedReasoning] = useState<string | null>(null)
@@ -225,6 +233,16 @@ export default function LumiWorkbench(): React.JSX.Element {
     if (!window.api?.cognitiveListTasks) return
     void window.api.cognitiveListTasks().then(rows => setTasks(rows as TaskRecord[]))
       .catch(error => setAlert('Could not read tasks: ' + errorText(error)))
+  }, [])
+  useEffect(() => {
+    if (!window.api?.cognitiveGetPreferences) return
+    void window.api.cognitiveGetPreferences()
+      .then(value => setPreferences(value as UserPreferences))
+      .catch(error => setAlert('Could not load preferences: ' + errorText(error)))
+    return window.api.onReminderFired?.(task => {
+      setAlert('🔔 Reminder: ' + task.title)
+      void refresh()
+    })
   }, [])
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
@@ -255,6 +273,17 @@ export default function LumiWorkbench(): React.JSX.Element {
   const upcoming = sorted.filter(task => task.status === 'pending' && Date.parse(task.dueAt) >= now.getTime()).slice(0, 5)
   const focus = (isExampleMode ? examples.slice(0, 4) : sorted.filter(task => task.status === 'pending')).slice(0, 4)
   const dayTasks = sorted.filter(task => dayOf(task.dueAt) === selectedDay)
+  const taskList = useMemo(() => {
+    const text = taskSearch.trim().toLocaleLowerCase()
+    const result = sorted.filter(t => (filter === 'all' || t.status === filter) && t.title.toLocaleLowerCase().includes(text))
+    if (taskSort === 'priority') {
+      const priorityRank: Record<Priority, number> = { 'Very High': 4, High: 3, Medium: 2, Low: 1 }
+      result.sort((a,b) => priorityRank[priorityOf(b)] - priorityRank[priorityOf(a)] || a.dueAt.localeCompare(b.dueAt))
+    } else if (taskSort === 'created') {
+      result.sort((a,b) => b.createdAt.localeCompare(a.createdAt))
+    }
+    return result
+  }, [sorted, filter, taskSearch, taskSort])
   const calendarDays = useMemo(() => {
     const start = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
     start.setDate(start.getDate() - start.getDay())
@@ -311,7 +340,20 @@ export default function LumiWorkbench(): React.JSX.Element {
     setDraftDate(localInput(date))
     setDraftImportance('3')
     setDraftWorkload('2')
-    setDraftReminder('60')
+    setDraftReminder(String(preferences.defaultReminderMinutes))
+    setEditingTaskId(null)
+    setPreview(null)
+    setAlert('')
+    setModalOpen(true)
+  }
+  const openEditTask = (task: TaskRecord): void => {
+    if (task.demo) { openTask(dayOf(task.dueAt), task.title); return }
+    setEditingTaskId(task.id)
+    setDraftTitle(task.title)
+    setDraftDate(localInput(new Date(task.dueAt)))
+    setDraftImportance(String(task.importance))
+    setDraftWorkload(String(task.workloadHours))
+    setDraftReminder(String(task.remindMinutes))
     setPreview(null)
     setAlert('')
     setModalOpen(true)
@@ -330,7 +372,9 @@ export default function LumiWorkbench(): React.JSX.Element {
         title: draftTitle, dueAt: new Date(draftDate).toISOString(),
         importance: Number(draftImportance), workloadHours: Number(draftWorkload)
       }
-      const result = await window.api.cognitivePreview(raw) as Preview
+      const result = await (editingTaskId
+        ? window.api.cognitivePreviewEdit(editingTaskId, raw)
+        : window.api.cognitivePreview(raw)) as Preview
       setPreview(result)
       setAlert(!result.ok ? result.issues.map(x => x.message).join(' ') : '')
     } catch (e) { setAlert(errorText(e)) }
@@ -341,15 +385,27 @@ export default function LumiWorkbench(): React.JSX.Element {
     setLoading(true)
     try {
       const created = await window.api.cognitiveConfirm(preview.previewId) as TaskRecord
-      await window.api.cognitiveReminder(created.id, Number(draftReminder))
-      setPreview(null); setModalOpen(false)
+      let reminderWarning = ''
+      try { await window.api.cognitiveReminder(created.id, Number(draftReminder)) }
+      catch (error) { reminderWarning = ' Reminder setting failed: ' + errorText(error) }
+      setPreview(null); setModalOpen(false); setEditingTaskId(null)
       setShowExamples(false)
       setSelectedDay(dayOf(created.dueAt))
       setMonthDate(new Date(new Date(created.dueAt).getFullYear(), new Date(created.dueAt).getMonth(), 1))
       await refresh()
-      setAlert('Task saved! Your calendar has been updated.')
+      setAlert((editingTaskId ? 'Task updated' : 'Task created') + ' — calendar and reasoning updated.' + reminderWarning)
     } catch (e) { setAlert(errorText(e)) }
     finally { setLoading(false) }
+  }
+  const savePreferences = async (): Promise<void> => {
+    if (!window.api?.cognitiveSavePreferences) return
+    setSavingPreferences(true)
+    try {
+      const stored = await window.api.cognitiveSavePreferences(preferences) as UserPreferences
+      setPreferences(stored)
+      setAlert('Preferences saved locally in the LUMI Knowledge Base.')
+    } catch (error) { setAlert('Preferences not saved: ' + errorText(error)) }
+    finally { setSavingPreferences(false) }
   }
   const toggleTask = async (task: TaskRecord): Promise<void> => {
     if (task.demo) { openTask(dayOf(task.dueAt), task.title); return }
@@ -536,7 +592,7 @@ export default function LumiWorkbench(): React.JSX.Element {
             <div className="l3-calendar-layout">{calendar}
               <div className="l3-calendar-details">
                 <section className="l3-card l3-day-details"><div className="l3-card-heading pink"><Icon name="calendar" size={20}/><h2>{prettyDay(new Date(selectedDay+'T12:00:00'))}</h2></div>
-                  <div className="l3-day-list">{dayTasks.length ? dayTasks.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning} compact/>) :
+                  <div className="l3-day-list">{dayTasks.length ? dayTasks.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onEdit={openEditTask} onWhy={openReasoning} compact/>) :
                     <div className="l3-empty">No tasks for this day.</div>}</div>
                   <button className="l3-outline-action" type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={16}/> Add to this day</button>
                 </section>
@@ -558,14 +614,22 @@ export default function LumiWorkbench(): React.JSX.Element {
             <p className="l3-page-subtitle">Every task is saved locally, and automatically appears on your calendar.</p>
             <div className="l3-task-filters">{(['all','pending','completed'] as const).map(f => <button type="button" key={f}
               onClick={() => setFilter(f)} className={filter === f ? 'active' : ''}>{f[0].toUpperCase()+f.slice(1)}</button>)}</div>
-            <div className="l3-task-list">{sorted.filter(t => filter === 'all' || (filter==='pending' ? t.status==='pending' : t.status==='completed')).length ?
-              sorted.filter(t => filter === 'all' || (filter==='pending' ? t.status==='pending' : t.status==='completed')).map(t =>
+            <div className="l3-task-toolbar">
+              <label className="l3-task-search"><Icon name="chat" size={16}/><input type="search" value={taskSearch}
+                onChange={event => setTaskSearch(event.target.value)} placeholder="Search saved tasks" aria-label="Search tasks"/></label>
+              <label className="l3-task-sort">Sort by <select value={taskSort} onChange={event => setTaskSort(event.target.value as typeof taskSort)} aria-label="Sort tasks">
+                <option value="due">Deadline</option><option value="priority">Priority</option><option value="created">Newest added</option>
+              </select></label>
+            </div>
+            <div className="l3-task-list">{taskList.length ?
+              taskList.map(t =>
                 <div className="l3-task-management" key={t.id}><MiniTask task={t} onCheck={toggleTask} onWhy={openReasoning}/>{!t.demo && <div className="l3-task-actions">
                   <label><Icon name="bell" size={15}/>
                     <select aria-label={'Reminder for '+t.title} value={t.remindMinutes} onChange={e => void changeReminder(t,Number(e.target.value))}>
                       <option value="0">Off</option><option value="10">10 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="180">3 hours</option><option value="1440">1 day</option>
                     </select></label>
-                  <button type="button" onClick={() => void removeTask(t)} aria-label={'Delete '+t.title}><Icon name="trash" size={17}/></button>
+                  <button type="button" onClick={() => openEditTask(t)} aria-label={'Edit '+t.title} title="Edit task"><Icon name="edit" size={17}/></button>
+                  <button type="button" onClick={() => void removeTask(t)} aria-label={'Delete '+t.title} title="Delete task"><Icon name="trash" size={17}/></button>
                 </div>}</div>) : <div className="l3-empty large">No tasks to show. Start by creating one! ✨</div>}</div>
             <p className="l3-page-subtitle">Local reminders are delivered while LUMI is running. Pending tasks stay in SQLite after restart.</p>
           </section>}
@@ -608,6 +672,37 @@ export default function LumiWorkbench(): React.JSX.Element {
             <h3 className="l3-setting-label">Theme color</h3><div className="l3-style-grid">{themes.map(item =>
               <button type="button" key={item.id} className={'l3-style-choice'+(theme===item.id?' selected':'')} onClick={()=>setTheme(item.id)}>
                 <span style={{background:item.color}}/><strong>{item.label}</strong>{theme===item.id&&<small>✓</small>}</button>)}</div>
+            <h3 className="l3-setting-label">Knowledge Base · Reminders</h3>
+            <form className="l3-preferences" onSubmit={event => { event.preventDefault(); void savePreferences() }}>
+              <p className="l3-page-subtitle">Stored in SQLite on this computer. LUMI uses these preferences to decide when notifications are permitted.</p>
+              <label className="l3-pref-toggle">
+                <span><strong>Desktop notifications</strong><small>Show reminders for confirmed tasks.</small></span>
+                <input type="checkbox" checked={preferences.notificationsEnabled}
+                  onChange={event => setPreferences(old => ({...old, notificationsEnabled: event.target.checked}))}/>
+              </label>
+              <label className="l3-pref-toggle">
+                <span><strong>Quiet hours</strong><small>Defer notifications during this period.</small></span>
+                <input type="checkbox" checked={preferences.quietHoursEnabled}
+                  onChange={event => setPreferences(old => ({...old, quietHoursEnabled: event.target.checked}))}/>
+              </label>
+              <div className="l3-pref-fields">
+                <label>Quiet hours start <input type="time" value={preferences.quietHoursStart}
+                  disabled={!preferences.quietHoursEnabled}
+                  onChange={event => setPreferences(old => ({...old, quietHoursStart: event.target.value}))}/></label>
+                <label>Quiet hours end <input type="time" value={preferences.quietHoursEnd}
+                  disabled={!preferences.quietHoursEnabled}
+                  onChange={event => setPreferences(old => ({...old, quietHoursEnd: event.target.value}))}/></label>
+                <label>Default reminder <select value={preferences.defaultReminderMinutes}
+                  onChange={event => setPreferences(old => ({...old, defaultReminderMinutes: Number(event.target.value)}))}>
+                  <option value={0}>Off</option><option value={10}>10 minutes</option><option value={30}>30 minutes</option>
+                  <option value={60}>1 hour</option><option value={180}>3 hours</option><option value={1440}>1 day</option>
+                </select></label>
+              </div>
+              <p className="l3-pref-note">If LUMI was closed or in quiet hours, eligible missed reminders can appear after reopening, up to 12 hours after their deadline. Completed tasks never trigger notifications.</p>
+              <button type="submit" className="l3-primary-btn" disabled={savingPreferences}>
+                <Icon name="check" size={17}/>{savingPreferences ? 'Saving...' : 'Save preferences'}
+              </button>
+            </form>
             <h3 className="l3-setting-label">Connections</h3>
             <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Connected locally</span></div>
               <div><Icon name="chat"/> AI Conversation <span>Not connected</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
@@ -626,8 +721,8 @@ export default function LumiWorkbench(): React.JSX.Element {
         )}
       </div>}
     </div>}
-    {modalOpen && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label="Create task">
-      <div className="l3-modal-heading"><div><Icon name="star" size={22}/><h2>New Task</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>
+    {modalOpen && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label={editingTaskId ? 'Edit task' : 'Create task'}>
+      <div className="l3-modal-heading"><div><Icon name={editingTaskId ? 'edit' : 'star'} size={22}/><h2>{editingTaskId ? 'Edit Task' : 'New Task'}</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>
       {!preview?.ok ? <form onSubmit={prepareTask} className="l3-modal-form">
         <label>Task name<input required value={draftTitle} maxLength={120} onChange={e=>setDraftTitle(e.target.value)} placeholder="Finish Cognitive Computing assignment"/></label>
         <label>Deadline<input required type="datetime-local" value={draftDate} onChange={e=>setDraftDate(e.target.value)}/></label>
@@ -638,12 +733,12 @@ export default function LumiWorkbench(): React.JSX.Element {
           <option value="0">No reminder</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option>
           <option value="60">1 hour before</option><option value="180">3 hours before</option><option value="1440">1 day before</option></select></label>
         {alert && <p className="l3-validation" role="alert">{alert}</p>}
-        <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':'Review priority & save'}</button>
+        <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':editingTaskId ? 'Review task changes' : 'Review priority & save'}</button>
       </form> : <div className="l3-modal-review">
         <div className="l3-preview-result"><span>Suggested Priority</span><strong>{preview.preview.decision.priority}</strong><b>{preview.preview.decision.score.toFixed(1)} / 100</b></div>
         <p>{preview.preview.decision.explanation}</p>
         <div className="l3-modal-actions"><button type="button" onClick={dismissModal}>Cancel</button>
-          <button type="button" className="l3-primary-btn" disabled={loading} onClick={()=>void confirmTask()}><Icon name="check" size={17}/>{loading?'Saving...':'Confirm & save'}</button></div>
+          <button type="button" className="l3-primary-btn" disabled={loading} onClick={()=>void confirmTask()}><Icon name="check" size={17}/>{loading?'Saving...':editingTaskId ? 'Confirm update' : 'Confirm & save'}</button></div>
       </div>}
     </div></div>}
   </div>

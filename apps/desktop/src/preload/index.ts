@@ -11,6 +11,9 @@ const api = {
   resizeEdgeEnd: (): void => ipcRenderer.send('lumi:resize-edge-end'),
   closeWindow: (): void => ipcRenderer.send('lumi:close-window'),
   cognitivePreview: (draft: unknown): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preview', draft),
+  cognitivePreviewEdit: (taskId: string, draft: unknown): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preview-edit', taskId, draft),
+  cognitiveGetPreferences: (): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preferences:get'),
+  cognitiveSavePreferences: (value: unknown): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preferences:save', value),
   cognitiveConfirm: (previewId: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:confirm', previewId),
   cognitiveCancel: (previewId: string): Promise<void> => ipcRenderer.invoke('lumi:cognitive:cancel', previewId),
   cognitiveListTasks: (): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:list'),
@@ -18,6 +21,11 @@ const api = {
   cognitiveDelete: (id: string): Promise<void> => ipcRenderer.invoke('lumi:cognitive:delete', id),
   cognitiveReminder: (id: string, minutes: number): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:reminder', id, minutes),
   cognitiveListTraces: (taskId: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:traces', taskId),
+  onReminderFired: (listener: (task: { id: string; title: string; dueAt: string }) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, task: { id: string; title: string; dueAt: string }): void => listener(task)
+    ipcRenderer.on('lumi:reminder-fired', handler)
+    return () => ipcRenderer.removeListener('lumi:reminder-fired', handler)
+  },
   onDesktopCursor: (listener: (position: { screenX: number; screenY: number; windowX: number; windowY: number }) => void): (() => void) => {
     const handler = (_event: Electron.IpcRendererEvent, position: { screenX: number; screenY: number; windowX: number; windowY: number }): void => listener(position)
     ipcRenderer.on('lumi:desktop-cursor', handler)

@@ -1,5 +1,6 @@
 import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification } from 'electron'
-import { join } from 'path'
+import { join, resolve } from 'path'
+import { mkdirSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -268,6 +269,20 @@ function createWindow(): void {
   }
 }
 
+// Development data stays with the D-drive working copy when Windows C: is full.
+// The existing local SQLite file was copied once without changing the original.
+// Packaged builds retain Electron's standard per-user data directory; isolated
+// test runs with an explicit userData path are not redirected.
+if (!app.isPackaged && process.platform === 'win32') {
+  const current = resolve(app.getPath('userData')).toLowerCase()
+  const automatic = resolve(join(app.getPath('appData'), app.getName())).toLowerCase()
+  if (current === automatic && /^[D-Z]:\\/i.test(process.cwd())) {
+    const developmentDir = join(process.cwd(), '.lumi-local-dev')
+    mkdirSync(developmentDir, { recursive: true })
+    app.setPath('userData', developmentDir)
+  }
+}
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.lumi.cognitive-companion')
 
@@ -284,6 +299,12 @@ app.whenReady().then(() => {
     cognitive.cancel(previewId)
   })
   ipcMain.handle('lumi:cognitive:list', () => cognitive.store.listTasks())
+  ipcMain.handle('lumi:cognitive:preferences:get', () => cognitive.store.getPreferences())
+  ipcMain.handle('lumi:cognitive:preferences:save', (_event, value: unknown) => cognitive.store.savePreferences(value))
+  ipcMain.handle('lumi:cognitive:preview-edit', (_event, id: unknown, draft: unknown) => {
+    if (typeof id !== 'string') throw new Error('Invalid task ID.')
+    return cognitive.previewEdit(id, draft)
+  })
   ipcMain.handle('lumi:cognitive:complete', (_event, id: unknown, value: unknown) => {
     if (typeof id !== 'string' || typeof value !== 'boolean') throw new Error('Invalid status request.')
     return cognitive.store.setCompleted(id, value)
@@ -296,19 +317,34 @@ app.whenReady().then(() => {
     if (typeof id !== 'string' || typeof minutes !== 'number') throw new Error('Invalid reminder setting.')
     return cognitive.store.setReminder(id, minutes)
   })
-  // Local reminders are delivered while the desktop application is running.
-  const reminderTimer = setInterval(() => {
+  // Persistent local reminders are checked at launch and while running. Quiet hours
+  // defer delivery until an allowed time; the SQLite receipt prevents duplicates.
+  const checkReminders = (): void => {
     try {
-      for (const task of cognitive.store.dueReminders()) {
+      const timestamp = new Date()
+      for (const task of cognitive.store.dueReminders(timestamp)) {
+        const visible = BrowserWindow.getAllWindows().some(win => !win.isDestroyed() && win.isVisible())
+        if (!Notification.isSupported() && !visible) continue
         if (Notification.isSupported()) {
-          const notice = new Notification({ title: 'LUMI · Upcoming task', body: task.title })
+          const overdue = Date.parse(task.dueAt) < timestamp.getTime()
+          const notice = new Notification({
+            title: overdue ? 'LUMI · Missed task reminder' : 'LUMI · Upcoming task',
+            body: task.title
+          })
           notice.show()
         }
-        cognitive.store.markReminded(task.id)
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) win.webContents.send('lumi:reminder-fired', {
+            id: task.id, title: task.title, dueAt: task.dueAt
+          })
+        }
+        cognitive.store.markReminded(task.id, timestamp)
       }
     } catch (error) { console.error('LUMI reminder check:', error) }
-  }, 30_000)
-  app.once('before-quit', () => clearInterval(reminderTimer))
+  }
+  const startupReminder = setTimeout(checkReminders, 3000)
+  const reminderTimer = setInterval(checkReminders, 30_000)
+  app.once('before-quit', () => { clearTimeout(startupReminder); clearInterval(reminderTimer) })
   ipcMain.handle('lumi:cognitive:traces', (_event, taskId: unknown) =>
     typeof taskId === 'string' ? cognitive.store.listDecisionTraces(taskId) : []
   )
