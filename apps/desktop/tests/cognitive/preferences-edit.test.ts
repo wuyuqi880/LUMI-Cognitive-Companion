@@ -10,7 +10,7 @@ import {
 } from '../../src/main/cognitive/preferences.ts'
 
 const now = new Date('2026-12-19T01:00:00Z')
-const draft = (name: string, hours = 26, importance = 4) => ({
+const draft = (name: string, hours = 26, importance = 4): { title: string; dueAt: string; importance: number; workloadHours: number } => ({
   title: name,
   dueAt: new Date(now.getTime() + hours * 3_600_000).toISOString(),
   importance,
