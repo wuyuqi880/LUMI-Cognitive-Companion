@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { KuroCat } from './components/KuroCat'
 import { PetAvatar } from './App'
+import { startVoiceCapture, type VoiceSession } from './voice-capture'
+import type { ChatAnalysis, ChatReply, VoiceResult } from '../../shared/chat-types'
 import './assets/lumi-layout.css'
 import './assets/lumi-reference.css'
 import './assets/lumi-workbench.css'
@@ -24,9 +26,13 @@ type Decision = {
 }
 type Preview = { ok: true; previewId: string; preview: { decision: Decision; draft: TaskDraft } } | { ok: false; issues: { ruleId: string; message: string }[] }
 type TaskDraft = { title: string; dueAt: string; importance: number; workloadHours: number }
-type UserPreferences = { notificationsEnabled: boolean; quietHoursEnabled: boolean; quietHoursStart: string; quietHoursEnd: string; defaultReminderMinutes: number }
-const defaultPreferences: UserPreferences = { notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00', defaultReminderMinutes: 60 }
-type Message = { id: number; who: 'user' | 'lumi'; text: string }
+type UserPreferences = { notificationsEnabled: boolean; quietHoursEnabled: boolean; quietHoursStart: string; quietHoursEnd: string; defaultReminderMinutes: number; contextualReminders: boolean; focusUntil: string|null; autoCreateVoice: boolean; speakReplies: boolean }
+const defaultPreferences: UserPreferences = { notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00', defaultReminderMinutes: 60, contextualReminders: true, focusUntil: null, autoCreateVoice: true, speakReplies: false }
+type Message = { id: number; who: 'user' | 'lumi'; text: string; analysis?: ChatAnalysis[]; voice?: VoiceResult; model?: string }
+type PetActivity = 'Idle'|'Listening'|'Thinking'|'Speaking'|'Reminder'
+const reminderOptions = [-1,0,10,30,60,120,180,1440]
+const reminderLabel = (minutes:number):string => minutes===-1?'At scheduled time':minutes===0?'Off':minutes===60?'1 hour':minutes===120?'2 hours':minutes===180?'3 hours':minutes===1440?'1 day':minutes+' min'
+const valueOptions=(current:number):number[]=>reminderOptions.includes(current)?reminderOptions:[...reminderOptions,current].sort((a,b)=>a-b)
 
 const pages: { id: Page; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -49,7 +55,7 @@ const characterNames: Record<Character, string> = {
 }
 type IconName = 'book' | 'droplet' | 'users' | 'coffee' | 'ellipsis' | 'home' | 'calendar' | 'check' | 'sparkle' | 'palette' | 'bunny' | 'chat' | 'bell' |
   'star' | 'chevron-left' | 'chevron-right' | 'plus' | 'clock' | 'bulb' | 'trash' | 'settings' | 'play' |
-  'monitor' | 'refresh' | 'close' | 'send' | 'edit' | 'info' | 'moon' | 'list' | 'flag'
+  'monitor' | 'refresh' | 'close' | 'send' | 'edit' | 'info' | 'moon' | 'list' | 'flag' | 'mic' | 'stop' | 'volume'
 
 function Icon({ name, size = 19, strokeWidth = 2.1 }: { name: IconName; size?: number; strokeWidth?: number }): React.JSX.Element {
   const shared = { fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -74,6 +80,9 @@ function Icon({ name, size = 19, strokeWidth = 2.1 }: { name: IconName; size?: n
     monitor: <><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></>,
     refresh: <><path d="M20 7a8 8 0 0 0-14-2L3 8M3 4v4h4M4 17a8 8 0 0 0 14 2l3-3m0 4v-4h-4"/></>,
     close: <path d="M5 5l14 14M19 5 5 19"/>,
+    mic: <><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></>,
+    stop: <rect x="6" y="6" width="12" height="12" rx="2"/>,
+    volume: <><path d="m3 9 5 0 5-5v16l-5-5H3zM17 8q5 4 0 8"/></>,
     send: <><path d="m3 11 18-8-8 18-3-8zM10 13l11-10"/></>,
     edit: <><path d="M3 17v4h4L20 8l-4-4zM14 6l4 4"/></>,
     info: <><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></>,
@@ -139,9 +148,9 @@ function CatCharacter(): React.JSX.Element {
   </svg>
 }
 
-function Portrait({ character }: { character: Character }): React.JSX.Element {
+function Portrait({ character, mood = 'happy' }: { character: Character; mood?: 'happy'|'thinking'|'alert'|'neutral' }): React.JSX.Element {
   if (character === 'cloud') return <CloudCharacter />
-  if (character === 'rabbit') return <PetAvatar mood="happy" onPet={() => undefined} />
+  if (character === 'rabbit') return <PetAvatar mood={mood} onPet={() => undefined} />
   return <CatCharacter />
 }
 
@@ -221,9 +230,45 @@ export default function LumiWorkbench(): React.JSX.Element {
   const [alert, setAlert] = useState('')
   const [selectedReasoning, setSelectedReasoning] = useState<string | null>(null)
   const [reason, setReason] = useState<Decision | null>(null)
+  const [reminderContext,setReminderContext]=useState<{current:{action:string;rule:string;explanation:string};delivered:{context:{action:string;rule:string;explanation:string};at:string}[]}|null>(null)
   const [chatInput, setChatInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([{ id: 1, who: 'lumi', text: "Hi! I'm LUMI. What would you like to work on today? ✨" }])
 
+  const [chatBusy, setChatBusy] = useState(false)
+  const [chatPending, setChatPending] = useState(false)
+  const [chatConfirmable,setChatConfirmable]=useState(false)
+  const [undoAvailable, setUndoAvailable] = useState(false)
+  const [voiceState, setVoiceState] = useState<'idle'|'starting'|'listening'|'transcribing'>('idle')
+  const [voiceLevel,setVoiceLevel] = useState(0)
+  const [voiceLanguage,setVoiceLanguage] = useState<'auto'|'en'|'zh'>('auto')
+  const [voiceError,setVoiceError] = useState('')
+  const [models,setModels] = useState({voice:false,chat:false,chatRunning:false})
+  const [petActivity,setPetActivity] = useState<PetActivity>('Idle')
+  const [reactionSignal,setReactionSignal] = useState(0)
+  const [petReminder,setPetReminder] = useState('')
+  const voiceSession = useRef<VoiceSession|null>(null)
+  const voiceGeneration = useRef(0)
+  const busyRef=useRef(false)
+  const messageCounter=useRef(2)
+  const chatEnd=useRef<HTMLDivElement|null>(null)
+  const reminderTimeout=useRef<number|undefined>(undefined)
+  const speechGeneration=useRef(0)
+  const stopSpeaking=():void=>{speechGeneration.current++;window.speechSynthesis?.cancel();void window.api?.stopVoice().catch(()=>undefined);setPetActivity(old=>old==='Speaking'?'Idle':old)}
+  const speak=(text:string):void=>{
+    const generation=++speechGeneration.current
+    setPetActivity('Speaking')
+    void window.api.speakVoice(text.slice(0,900),/[\u3400-\u9fff]/.test(text)?'zh':'en').catch(error=>{
+      if(generation===speechGeneration.current)setVoiceError('Speech reply unavailable: '+errorText(error))
+    }).finally(()=>{if(generation===speechGeneration.current)setPetActivity(old=>old==='Speaking'?'Idle':old)})
+  }
+  const cancelVoice=():void=>{
+    voiceGeneration.current++;voiceSession.current?.cancel();voiceSession.current=null;setVoiceState('idle');setVoiceLevel(0);setPetActivity('Idle')
+  }
+  useEffect(()=>{
+    void window.api?.localModelStatus().then(setModels).catch(()=>undefined)
+    return ()=>{voiceGeneration.current++;voiceSession.current?.cancel();speechGeneration.current++;void window.api?.stopVoice().catch(()=>undefined);window.clearTimeout(reminderTimeout.current)}
+  },[])
+  useEffect(()=>{if(page==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'})},[messages,chatBusy,page])
   const refresh = async (): Promise<void> => {
     if (!window.api?.cognitiveListTasks) return
     try { setTasks(await window.api.cognitiveListTasks() as TaskRecord[]) }
@@ -240,7 +285,9 @@ export default function LumiWorkbench(): React.JSX.Element {
       .then(value => setPreferences(value as UserPreferences))
       .catch(error => setAlert('Could not load preferences: ' + errorText(error)))
     return window.api.onReminderFired?.(task => {
-      setAlert('🔔 Reminder: ' + task.title)
+      setAlert('🔔 Reminder: ' + task.title + (task.explanation ? ' · '+task.explanation : ''))
+      setPetReminder(task.title);setPetActivity('Reminder');setReactionSignal(v=>v+1)
+      window.clearTimeout(reminderTimeout.current);reminderTimeout.current=window.setTimeout(()=>{setPetActivity('Idle');setPetReminder('')},12000)
       void refresh()
     })
   }, [])
@@ -327,11 +374,12 @@ export default function LumiWorkbench(): React.JSX.Element {
     if (window.api?.toggleMaximize) setMaximized(await window.api.toggleMaximize())
   }
   const changeMode = (target: Mode): void => {
+    if(voiceState==='starting'||voiceState==='listening')cancelVoice()
     setMaximized(false)
     setMode(target)
     void window.api?.setWindowMode(target)
   }
-  const showPage = (target: Page): void => { setPage(target); setAlert('') }
+  const showPage = (target: Page): void => { if(target!=='chat' && (voiceState==='starting'||voiceState==='listening'))cancelVoice(); setPage(target); setAlert('') }
 
   const openTask = (from: string = selectedDay, title = ''): void => {
     let date = new Date(from + 'T18:00:00')
@@ -426,41 +474,70 @@ export default function LumiWorkbench(): React.JSX.Element {
   }
   const openReasoning = async (task: TaskRecord): Promise<void> => {
     setPage('reasoning')
-    if (task.demo) { setSelectedReasoning(null); setReason(null); return }
-    setSelectedReasoning(task.id)
+    if (task.demo) { setSelectedReasoning(null); setReason(null); setReminderContext(null);return }
+    setSelectedReasoning(task.id);setReminderContext(null)
     try {
       const traces = await window.api?.cognitiveListTraces(task.id) as { decision: Decision }[] | undefined
       setReason(traces?.at(-1)?.decision ?? null)
+      setReminderContext(await window.api.cognitiveReminderContext(task.id) as typeof reminderContext)
     } catch (e) { setAlert(errorText(e)) }
   }
-  const sendChat = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault()
-    const text = chatInput.trim()
-    if (!text) return
-    const lower = text.toLowerCase()
-    let reply = "I'm your local companion preview. My AI conversation isn't connected yet, but I can show your saved tasks, calendar, and priority explanations."
-    if (lower.includes('task') || lower.includes('assignment') || lower.includes('deadline')) {
-      const real = tasks.filter(t => t.status === 'pending')
-      reply = real.length ? 'Your next saved tasks: ' + real.slice(0, 3).map(t => t.title + ' (' + prettyDay(new Date(t.dueAt)) + ')').join('; ') + '.'
-        : 'You have no saved tasks yet. Open Tasks or Calendar to add one.'
-    } else if (lower.includes('why') || lower.includes('priority')) {
-      reply = 'Open Reasoning and select a saved task to inspect the real fuzzy score, triggered rules, and decision trace.'
-      setPage('reasoning')
-    } else if (lower.includes('calendar') || lower.includes('schedule')) {
-      reply = 'Open Calendar to see your saved tasks on their dates. Click any date to view or create tasks.'
-    }
-    setMessages(current => [...current, {id: Date.now(), who: 'user', text}, {id: Date.now()+1, who:'lumi', text:reply}])
-    setChatInput('')
+  const sendChatText = async (text: string, source: 'text'|'voice' = 'text', voice?: VoiceResult): Promise<void> => {
+    if(!text.trim()||busyRef.current)return
+    busyRef.current=true;setChatBusy(true);setPetActivity('Thinking')
+    const userId=messageCounter.current++
+    setMessages(current=>[...current,{id:userId,who:'user',text:text.trim(),voice}]);setChatInput('')
+    try {
+      const answer: ChatReply=await window.api.chatTurn(text.trim(),source)
+      const replyId=messageCounter.current++
+      setMessages(current=>[...current,{id:replyId,who:'lumi',text:answer.text,analysis:answer.analysis,model:answer.model}])
+      setChatPending(!!answer.pending);setChatConfirmable(!!answer.confirmable);setUndoAvailable(old=>answer.undoAvailable||(!/^undo[.! ]*$/i.test(text)&&old))
+      if(answer.changed) {
+        setShowExamples(false);await refresh()
+        const next=await window.api.cognitiveGetPreferences() as UserPreferences;setPreferences(next)
+        setReactionSignal(v=>v+1)
+      }
+      if(preferences.speakReplies||source==='voice')speak(answer.text)
+      else setPetActivity('Idle')
+    }catch(error){const replyId=messageCounter.current++;setMessages(current=>[...current,{id:replyId,who:'lumi',text:'I could not complete that request. '+errorText(error)}]);setPetActivity('Idle')}
+    finally{busyRef.current=false;setChatBusy(false);void window.api?.localModelStatus().then(setModels).catch(()=>undefined)}
   }
+  const sendChat = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();void sendChatText(chatInput)
+  }
+  const toggleVoice = async ():Promise<void>=>{
+    if(voiceState==='listening'){voiceSession.current?.stop();return}
+    if(voiceState!=='idle'||busyRef.current)return
+    if(!models.voice){setVoiceError('Whisper is unavailable. Text chat is still ready.');return}
+    setVoiceError('');setVoiceState('starting');stopSpeaking();setPetActivity('Listening')
+    const generation=++voiceGeneration.current
+    try{
+      const session=await startVoiceCapture(setVoiceLevel,wav=>{
+        if(generation!==voiceGeneration.current)return
+        voiceSession.current=null;setVoiceState('transcribing');setPetActivity('Thinking')
+        void window.api.transcribeVoice(wav,voiceLanguage).then(result=>{
+          if(generation!==voiceGeneration.current)return
+          setVoiceState('idle');void sendChatText(result.text,'voice',result)
+        }).catch(error=>{if(generation===voiceGeneration.current){setVoiceError(errorText(error));setVoiceState('idle');setPetActivity('Idle')}})
+      },message=>{if(generation===voiceGeneration.current){voiceSession.current=null;setVoiceError(message);setVoiceState('idle');setPetActivity('Idle')}})
+      if(generation!==voiceGeneration.current){session.cancel();return}
+      voiceSession.current=session;setVoiceState('listening')
+    }catch(error){if(generation===voiceGeneration.current){setVoiceError(errorText(error));setVoiceState('idle');setPetActivity('Idle')}}
+  }
+  const setFocus = async (minutes:number):Promise<void>=>{
+    try{const saved=await window.api.cognitiveGetPreferences() as UserPreferences;const next=await window.api.cognitiveSavePreferences({...saved,focusUntil:minutes?new Date(Date.now()+minutes*60000).toISOString():null}) as UserPreferences;setPreferences(old=>({...old,focusUntil:next.focusUntil}));setAlert(minutes?'Focus started for '+minutes+' minutes.':'Focus ended.')}
+    catch(error){setAlert(errorText(error))}
+  }
+  const petMood = petActivity==='Listening'||petActivity==='Thinking'?'thinking':petActivity==='Reminder'?'alert':'happy'
   const shiftMonth = (step: number): void => setMonthDate(old => new Date(old.getFullYear(), old.getMonth() + step, 1))
   const selectDate = (date: Date): void => { setSelectedDay(dayKey(date)); setMonthDate(new Date(date.getFullYear(), date.getMonth(), 1)) }
 
   const companion = <aside className="l3-companion">
-    <div className="l3-character-portrait">
+    <div className={"l3-character-portrait activity-"+petActivity.toLowerCase()}>
       <span className="l3-star-deco deco-a">✦</span><span className="l3-star-deco deco-b">✧</span>
-      <Portrait character={character} />
+      <Portrait character={character} mood={petMood} />
       <div className="l3-nameplate">✧ &nbsp; LUMI &nbsp; ✧</div>
-      <p>Your cognitive companion</p>
+      <p>{petActivity==='Idle'?'Your cognitive companion':petActivity+'…'}</p>
     </div>
     <section className="l3-switch-panel">
       <div className="l3-section-inline"><h3>Switch Companion</h3><Icon name="refresh" size={18}/></div>
@@ -519,9 +596,10 @@ export default function LumiWorkbench(): React.JSX.Element {
   </div>
 
   return <div className={'l3-app' + (mode === 'pet' ? ' is-pet' : '') + (maximized ? ' is-maximized' : '') + ' theme-' + theme}>
-    <KuroCat mode={mode} enabled={mode === 'pet' && character === 'kurocat'} movieMode={movieMode} reactionSignal={0} onOpenPanel={() => changeMode('panel')}/>
+    <KuroCat mode={mode} enabled={mode === 'pet' && character === 'kurocat'} movieMode={movieMode} reactionSignal={reactionSignal} onOpenPanel={() => changeMode('panel')}/>
     {mode === 'pet' ? <div className="l3-pet-viewport" onDoubleClick={() => changeMode('panel')}>
-      {character === 'rabbit' && <PetAvatar mood="happy" onPet={() => undefined} onOpenPanel={() => changeMode('panel')}/>}
+      {petReminder && <button className="l3-pet-reminder" onClick={()=>{changeMode('panel');showPage('tasks')}}><Icon name="bell" size={16}/><span>{petReminder}</span></button>}
+      {character === 'rabbit' && <PetAvatar mood={petMood} onPet={() => undefined} onOpenPanel={() => changeMode('panel')}/>}
       {character === 'cloud' && <button type="button" className="l3-cloud-floating" onClick={() => changeMode('panel')}><CloudCharacter/><span>Open LUMI</span></button>}
     </div> : <div className="l3-window">
       <header className="l3-header">
@@ -570,12 +648,12 @@ export default function LumiWorkbench(): React.JSX.Element {
             <div className="l3-home-bottom">
               <section className="l3-card l3-chat-preview">
                 <div className="l3-card-heading compact"><Icon name="chat"/><h2>Chat</h2><button type="button" onClick={() => showPage('chat')}>Open Chat →</button></div>
-                <div className="l3-chat-preview-thread" aria-label="Example conversation, not a live AI chat">
+                <div className="l3-chat-preview-thread" aria-label="Example conversation">
                   <div className="l3-chat-demo-line lumi"><span className="l3-chat-star">✦</span><p>Hi! I&apos;m LUMI.<br/>How can I help you today? <span aria-hidden="true">✦</span></p></div>
                   <div className="l3-chat-demo-line user"><p>Can you help me plan my revision for the midterm?</p><span className="l3-chat-avatar" aria-hidden="true">●</span></div>
                   <div className="l3-chat-demo-line lumi"><span className="l3-chat-star">✦</span><span className="l3-demo-typing" aria-label="Illustrative typing indicator"><i/><i/><i/></span></div>
                 </div>
-                <p className="l3-chat-hint">Example conversation · AI chat is not connected yet.</p>
+                <p className="l3-chat-hint">Talk or type to manage tasks and reminders.</p>
               </section>
               <section className="l3-card l3-insight">
                 <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => showPage('reasoning')}>Why this? ⓘ</button></div>
@@ -626,7 +704,7 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <div className="l3-task-management" key={t.id}><MiniTask task={t} onCheck={toggleTask} onWhy={openReasoning}/>{!t.demo && <div className="l3-task-actions">
                   <label><Icon name="bell" size={15}/>
                     <select aria-label={'Reminder for '+t.title} value={t.remindMinutes} onChange={e => void changeReminder(t,Number(e.target.value))}>
-                      <option value="0">Off</option><option value="10">10 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="180">3 hours</option><option value="1440">1 day</option>
+                      {valueOptions(t.remindMinutes).map(minutes=><option key={minutes} value={minutes}>{reminderLabel(minutes)}</option>)}
                     </select></label>
                   <button type="button" onClick={() => openEditTask(t)} aria-label={'Edit '+t.title} title="Edit task"><Icon name="edit" size={17}/></button>
                   <button type="button" onClick={() => void removeTask(t)} aria-label={'Delete '+t.title} title="Delete task"><Icon name="trash" size={17}/></button>
@@ -646,17 +724,33 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <h3>Why this priority?</h3><p>{reason.explanation}</p><h4>Activated fuzzy rules</h4>
                 <div className="l3-rule-list">{reason.activatedRules.slice().sort((a,b)=>b.strength-a.strength).slice(0,5).map(rule =>
                   <div key={rule.ruleId}><code>{rule.ruleId}</code><span>{Math.round(rule.strength*100)}% → {rule.consequent}</span></div>)}</div>
-                <p className="l3-page-subtitle">This recommendation is advisory; LUMI does not alter your calendar without confirmation.</p></> :
+                {reminderContext&&<div className="l3-context-card"><h4>Reminder context</h4><span className="l3-soft-badge">{reminderContext.current.rule} · {reminderContext.current.action}</span><p>{reminderContext.current.explanation}</p>{reminderContext.delivered.length>0&&<><h4>Recent delivery records</h4>{reminderContext.delivered.slice(0,3).map(item=><p key={item.at}><small>{new Date(item.at).toLocaleString()} · {item.context.rule}</small><span>{item.context.explanation}</span></p>)}</>}</div>}
+                <p className="l3-page-subtitle">Confirmed actions or explicit voice commands in Auto-create mode are saved with real decisions.</p></> :
                 <div className="l3-empty large"><Icon name="bulb" size={40}/> Select a saved task to inspect the genuine priority decision.</div>}
             </div></div>
           </section>}
           {page === 'chat' && <section className="l3-page-box l3-chat-page">
-            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="chat" size={23}/><h1>Chat with LUMI</h1></div><span className="l3-soft-badge">Local preview</span></div>
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="chat" size={23}/><h1>Chat with LUMI</h1></div><span className="l3-soft-badge">{models.chat?'Local AI ready':'Offline task assistant'}</span></div>
             <div className="l3-chat-feed" aria-live="polite">{messages.map(m => <div className={'l3-message '+m.who} key={m.id}>
-              {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}<p>{m.text}</p></div>)}</div>
-            <form className="l3-chat-form" onSubmit={sendChat}><input value={chatInput} onChange={e=>setChatInput(e.target.value)}
-              placeholder="Ask about tasks, your schedule, or reasoning..." aria-label="Message LUMI"/><button type="submit" aria-label="Send message"><Icon name="send"/></button></form>
-            <p className="l3-page-subtitle">AI conversation is not connected yet. Responses here are local, transparent helper commands.</p>
+              {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}
+              <div className="l3-message-content"><p>{m.text}</p>
+                {m.voice&&<div className="l3-voice-meta"><Icon name="mic" size={13}/> Voice · {m.voice.language.toUpperCase()} · {m.voice.seconds.toFixed(1)}s · {m.voice.signalDb} dBFS</div>}
+                {m.analysis?.filter(a=>a.intent!=='conversation').map((a,i)=><div className="l3-chat-analysis" key={i}>
+                  <div className="l3-analysis-heading"><Icon name="sparkle" size={16}/><strong>{a.intent==='create'?'Task analysis':a.intent[0].toUpperCase()+a.intent.slice(1)}</strong>{a.priority&&<span className={'l3-priority p-'+a.priority.toLowerCase().replace(' ','-')}>{a.priority}</span>}</div>
+                  {a.title&&<dl><dt>Task</dt><dd>{a.title}</dd>{a.dueAt&&<><dt>Deadline</dt><dd>{new Date(a.dueAt).toLocaleString('en-MY',{dateStyle:'medium',...(a.dueAt.includes('T')?{timeStyle:'short'}:{})})}</dd></>}{a.importance!==undefined&&<><dt>Importance</dt><dd>{a.importance}/5</dd></>}{a.workloadHours!==undefined&&<><dt>Effort</dt><dd>{a.workloadHours} h</dd></>}{a.remindMinutes!==undefined&&<><dt>Reminder</dt><dd>{reminderLabel(a.remindMinutes)}{a.remindMinutes>0?' before deadline':''}</dd></>}{a.score!==undefined&&<><dt>Fuzzy score</dt><dd>{a.score.toFixed(1)}/100</dd></>}</dl>}
+                  {!!a.assumptions?.length&&<small>{a.assumptions.join(' · ')}</small>}
+                  {!!a.missing?.length&&<small className="l3-analysis-missing">Needs: {a.missing.join(', ')}</small>}
+                  {a.reason&&<details><summary>Why this suggestion?</summary><p>{a.reason}</p></details>}
+                </div>)}
+                {m.who==='lumi'&&m.model==='local-llm'&&<small className="l3-model-label">Local AI · Qwen</small>}
+              </div>
+            </div>)}{chatBusy&&<div className="l3-message lumi"><span className="l3-chat-star">✦</span><span className="l3-live-typing" role="status">Thinking <i/><i/><i/></span></div>}<div ref={chatEnd}/></div>
+            {(chatPending||undoAvailable)&&<div className="l3-chat-actions">{chatPending&&<>{chatConfirmable&&<button type="button" disabled={chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Confirm')}>Confirm</button>}<button type="button" disabled={chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Cancel')}>Cancel</button></>}{undoAvailable&&<button type="button" disabled={chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Undo')}>Undo recent creation</button>}</div>}
+            {voiceState!=='idle'&&<div className="l3-voice-status" role="status"><span>{voiceState==='starting'?'Opening microphone…':voiceState==='listening'?'Listening · pause to finish':'Transcribing locally…'}</span>{voiceState==='listening'&&<span className="l3-voice-wave" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{height:4+voiceLevel*(9+(i%3)*11)}}/>)}</span>}<button type="button" onClick={cancelVoice}>Cancel</button></div>}
+            {voiceError&&<p className="l3-voice-error" role="alert">{voiceError}</p>}
+            <form className="l3-chat-form" onSubmit={sendChat}><button type="button" className={'l3-mic-button'+(voiceState==='listening'?' recording':'')} title={voiceState==='listening'?'Finish recording':'Start voice input'} aria-label={voiceState==='listening'?'Finish recording':'Start voice input'} disabled={chatBusy||voiceState==='starting'||voiceState==='transcribing'} onClick={()=>void toggleVoice()}><Icon name={voiceState==='listening'?'stop':'mic'}/></button>
+              <input value={chatInput} maxLength={2000} disabled={chatBusy||voiceState!=='idle'} onChange={e=>setChatInput(e.target.value)} placeholder="Remind me to study tomorrow at 5 PM…" aria-label="Message LUMI"/><button type="submit" disabled={!chatInput.trim()||chatBusy||voiceState!=='idle'} aria-label="Send message"><Icon name="send"/></button></form>
+            <div className="l3-chat-options"><label>Voice language <select value={voiceLanguage} onChange={event=>setVoiceLanguage(event.target.value as typeof voiceLanguage)} disabled={voiceState!=='idle'}><option value="auto">Auto detect</option><option value="en">English</option><option value="zh">Mandarin</option></select></label><span>{preferences.autoCreateVoice?'Voice auto-create on':'Confirm first'} · Audio processed on device</span><button type="button" onClick={stopSpeaking} title="Stop speaking" aria-label="Stop speaking"><Icon name="volume" size={16}/></button></div>
           </section>}
           {page === 'characters' && <section className="l3-page-box">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="bunny" size={23}/><h1>Companion Collection</h1></div></div>
@@ -695,9 +789,13 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <label>Default reminder <select value={preferences.defaultReminderMinutes}
                   onChange={event => setPreferences(old => ({...old, defaultReminderMinutes: Number(event.target.value)}))}>
                   <option value={0}>Off</option><option value={10}>10 minutes</option><option value={30}>30 minutes</option>
-                  <option value={60}>1 hour</option><option value={180}>3 hours</option><option value={1440}>1 day</option>
+                  <option value={60}>1 hour</option><option value={120}>2 hours</option><option value={180}>3 hours</option><option value={1440}>1 day</option>
                 </select></label>
               </div>
+              <label className="l3-pref-toggle"><span><strong>Context-aware reminders</strong><small>Consider deadlines, fuzzy priority and focus sessions.</small></span><input type="checkbox" checked={preferences.contextualReminders} onChange={e=>setPreferences(old=>({...old,contextualReminders:e.target.checked}))}/></label>
+              <label className="l3-pref-toggle"><span><strong>Automatically save clear voice commands</strong><small>Ask for missing details; undo recent creations in Chat.</small></span><input type="checkbox" checked={preferences.autoCreateVoice} onChange={e=>setPreferences(old=>({...old,autoCreateVoice:e.target.checked}))}/></label>
+              <label className="l3-pref-toggle"><span><strong>Speak text-chat replies</strong><small>Voice input always receives a spoken response.</small></span><input type="checkbox" checked={preferences.speakReplies} onChange={e=>setPreferences(old=>({...old,speakReplies:e.target.checked}))}/></label>
+              <div className="l3-focus-setting"><strong>Focus session</strong><small>{preferences.focusUntil&&Date.parse(preferences.focusUntil)>now.getTime()?'Active until '+prettyTime(preferences.focusUntil):'Not active'}</small><div className="l3-chat-actions"><button type="button" onClick={()=>void setFocus(25)}>25 min</button><button type="button" onClick={()=>void setFocus(50)}>50 min</button><button type="button" onClick={()=>void setFocus(0)}>End focus</button></div></div>
               <p className="l3-pref-note">If LUMI was closed or in quiet hours, eligible missed reminders can appear after reopening, up to 12 hours after their deadline. Completed tasks never trigger notifications.</p>
               <button type="submit" className="l3-primary-btn" disabled={savingPreferences}>
                 <Icon name="check" size={17}/>{savingPreferences ? 'Saving...' : 'Save preferences'}
@@ -705,7 +803,7 @@ export default function LumiWorkbench(): React.JSX.Element {
             </form>
             <h3 className="l3-setting-label">Connections</h3>
             <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Connected locally</span></div>
-              <div><Icon name="chat"/> AI Conversation <span>Not connected</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
+              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
               <div><Icon name="bell"/> Notifications <span>While LUMI is running</span></div></div>
             <p className="l3-page-subtitle">No grid background. All five color choices keep the same rounded retro design.</p>
           </section>}
@@ -730,8 +828,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} — {n===5?'Very important':n===1?'Low':n===3?'Medium':'Priority'}</option>)}</select></label>
         <label>Estimated workload (hours)<input required type="number" min=".5" max="40" step=".5" value={draftWorkload} onChange={e=>setDraftWorkload(e.target.value)}/></label></div>
         <label>Remind me<select value={draftReminder} onChange={e=>setDraftReminder(e.target.value)}>
-          <option value="0">No reminder</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option>
-          <option value="60">1 hour before</option><option value="180">3 hours before</option><option value="1440">1 day before</option></select></label>
+          {valueOptions(Number(draftReminder)).map(minutes=><option key={minutes} value={minutes}>{reminderLabel(minutes)}{minutes>0?' before':''}</option>)}</select></label>
         {alert && <p className="l3-validation" role="alert">{alert}</p>}
         <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':editingTaskId ? 'Review task changes' : 'Review priority & save'}</button>
       </form> : <div className="l3-modal-review">

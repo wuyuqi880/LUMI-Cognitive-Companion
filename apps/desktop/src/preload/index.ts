@@ -10,6 +10,11 @@ const api = {
   resizeEdgeMove: (x: number, y: number): void => ipcRenderer.send('lumi:resize-edge-move', x, y),
   resizeEdgeEnd: (): void => ipcRenderer.send('lumi:resize-edge-end'),
   closeWindow: (): void => ipcRenderer.send('lumi:close-window'),
+  speakVoice: (text:string,language:'en'|'zh'):Promise<void>=>ipcRenderer.invoke('lumi:voice:speak',text,language),
+  stopVoice: ():Promise<void>=>ipcRenderer.invoke('lumi:voice:stop-speech'),
+  localModelStatus: (): Promise<{voice: boolean; chat: boolean; chatRunning: boolean}> => ipcRenderer.invoke('lumi:models:status'),
+  transcribeVoice: (wav: Uint8Array, language: 'auto'|'en'|'zh'): Promise<unknown> => ipcRenderer.invoke('lumi:voice:transcribe', wav, language),
+  chatTurn: (text: string, source: 'text'|'voice'): Promise<unknown> => ipcRenderer.invoke('lumi:chat:turn', text, source),
   cognitivePreview: (draft: unknown): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preview', draft),
   cognitivePreviewEdit: (taskId: string, draft: unknown): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preview-edit', taskId, draft),
   cognitiveGetPreferences: (): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:preferences:get'),
@@ -20,9 +25,10 @@ const api = {
   cognitiveComplete: (id: string, completed: boolean): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:complete', id, completed),
   cognitiveDelete: (id: string): Promise<void> => ipcRenderer.invoke('lumi:cognitive:delete', id),
   cognitiveReminder: (id: string, minutes: number): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:reminder', id, minutes),
+  cognitiveReminderContext: (id: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:reminder-context', id),
   cognitiveListTraces: (taskId: string): Promise<unknown> => ipcRenderer.invoke('lumi:cognitive:traces', taskId),
-  onReminderFired: (listener: (task: { id: string; title: string; dueAt: string }) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, task: { id: string; title: string; dueAt: string }): void => listener(task)
+  onReminderFired: (listener: (task: { id: string; title: string; dueAt: string; explanation?: string; silent?: boolean }) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, task: { id: string; title: string; dueAt: string; explanation?: string; silent?: boolean }): void => listener(task)
     ipcRenderer.on('lumi:reminder-fired', handler)
     return () => ipcRenderer.removeListener('lumi:reminder-fired', handler)
   },

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_PREFERENCES, validatePreferences, shouldDeliverReminder, type UserPreferences } from './preferences.ts'
+import { DEFAULT_PREFERENCES, validatePreferences, shouldDeliverReminder, validReminderMinutes, decideReminder, type ReminderContext, type UserPreferences } from './preferences.ts'
 import { DatabaseSync } from 'node:sqlite'
 import {
   previewTask,
@@ -68,6 +68,12 @@ export class CognitiveStore {
         data_json TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS reminder_context_events (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        decision_json TEXT NOT NULL,
+        delivered_at TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS decision_traces (
         id TEXT PRIMARY KEY,
         task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -126,7 +132,8 @@ export class CognitiveStore {
     }))
   }
 
-  saveConfirmed(preview: TaskPreview, now: Date = new Date()): TaskRecord {
+  saveConfirmed(preview: TaskPreview, now: Date = new Date(), reminderMinutes = this.getPreferences().defaultReminderMinutes): TaskRecord {
+    if (!validReminderMinutes(reminderMinutes)) throw new Error('Invalid reminder duration.')
     const taskId = randomUUID()
     const traceId = randomUUID()
     const createdAt = now.toISOString()
@@ -146,7 +153,7 @@ export class CognitiveStore {
           preview.draft.importance,
           preview.draft.workloadHours,
           createdAt,
-          this.getPreferences().defaultReminderMinutes
+          reminderMinutes
         )
       this.db
         .prepare(
@@ -174,7 +181,7 @@ export class CognitiveStore {
       ...preview.draft,
       status: 'pending',
       createdAt,
-      remindMinutes: this.getPreferences().defaultReminderMinutes,
+      remindMinutes: reminderMinutes,
       priority: preview.decision.priority
     }
   }
@@ -220,7 +227,7 @@ export class CognitiveStore {
   }
 
   setReminder(taskId: string, minutes: number): TaskRecord {
-    if (![0, 10, 30, 60, 180, 1440].includes(minutes)) {
+    if (!validReminderMinutes(minutes)) {
       throw new Error('Unsupported reminder setting.')
     }
     const result = this.db.prepare('UPDATE tasks SET remind_minutes = ?, reminded_at = NULL WHERE id = ?')
@@ -231,14 +238,26 @@ export class CognitiveStore {
 
   /** Only pending future tasks; at most one local notification per task and schedule. */
   dueReminders(now: Date = new Date()): TaskRecord[] {
-    const rows = this.db.prepare("SELECT * FROM tasks WHERE status = 'pending' AND remind_minutes > 0 AND reminded_at IS NULL").all() as TaskRow[]
+    const rows = this.db.prepare("SELECT * FROM tasks WHERE status = 'pending' AND remind_minutes <> 0 AND reminded_at IS NULL").all() as TaskRow[]
     const preferences = this.getPreferences()
     return rows.map(fromRow).filter((task) => shouldDeliverReminder(task, preferences, now))
   }
 
-  markReminded(taskId: string, now: Date = new Date()): void {
-    this.db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL')
-      .run(now.toISOString(), taskId)
+  getReminderContext(taskId: string, now: Date = new Date()): {current: ReminderContext; delivered: {context: ReminderContext; at:string}[]} {
+    const task=this.getTask(taskId)
+    const delivered=this.db.prepare('SELECT decision_json, delivered_at FROM reminder_context_events WHERE task_id = ? ORDER BY delivered_at DESC LIMIT 10').all(taskId)
+      .map(row=>({context:JSON.parse(String(row.decision_json)) as ReminderContext,at:String(row.delivered_at)}))
+    const receipt=this.db.prepare('SELECT reminded_at FROM tasks WHERE id = ?').get(taskId) as {reminded_at: string|null}
+    const current: ReminderContext=receipt.reminded_at ? {action:'off',rule:'CTX-09',explanation:'This reminder has already been delivered for the current schedule.'} : decideReminder(task,this.getPreferences(),now)
+    return {current,delivered}
+  }
+  markReminded(taskId: string, now: Date = new Date(), context?: ReminderContext): void {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result=this.db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL').run(now.toISOString(), taskId)
+      if(result.changes===1 && context)this.db.prepare('INSERT INTO reminder_context_events (id,task_id,decision_json,delivered_at) VALUES (?,?,?,?)').run(randomUUID(),taskId,JSON.stringify(context),now.toISOString())
+      this.db.exec('COMMIT')
+    }catch(error){this.db.exec('ROLLBACK');throw error}
   }
 
   close(): void {
@@ -285,7 +304,8 @@ export class CognitiveService {
   }
 
   /** No task can be written without a live, explicit preview/confirmation token. */
-  confirm(previewId: string, now: Date = new Date()): TaskRecord {
+  confirm(previewId: string, now: Date = new Date(), reminderMinutes?: number): TaskRecord {
+    if (reminderMinutes !== undefined && !validReminderMinutes(reminderMinutes)) throw new Error('Invalid reminder duration.')
     const prepared = this.pending.get(previewId)
     if (!prepared) throw new Error('Unknown or already-used preview. Preview the task first.')
     this.pending.delete(previewId)
@@ -301,7 +321,7 @@ export class CognitiveService {
     if (!updated.ok) throw new Error(updated.issues.map((x) => x.message).join(' '))
     return prepared.editTaskId
       ? this.store.updateConfirmed(prepared.editTaskId, updated.preview, now)
-      : this.store.saveConfirmed(updated.preview, now)
+      : this.store.saveConfirmed(updated.preview, now, reminderMinutes)
   }
 
   cancel(previewId: string): void {

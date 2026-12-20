@@ -1,10 +1,13 @@
 import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification } from 'electron'
 import { join, resolve } from 'path'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { CognitiveService } from './cognitive/store.ts'
+import { ConversationService } from './cognitive/conversation.ts'
+import { LocalModels } from './cognitive/local-models.ts'
+import { decideReminder } from './cognitive/preferences.ts'
 
 type LumiWindowMode = 'pet' | 'panel'
 const MIN_PANEL_SIZE = { width: 870, height: 590 }
@@ -226,6 +229,10 @@ function createWindow(): void {
   window.once('closed', () => clearInterval(cursorPoll))
   window.once('closed', () => stopGlobalKeyboardHook(window))
 
+  window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const allowed = contents === window.webContents && permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.includes('audio') === true && !details.mediaTypes.includes('video')
+    callback(allowed)
+  })
   window.webContents.setWindowOpenHandler((details) => {
     const destination = new URL(details.url)
     if (destination.protocol === 'https:') void shell.openExternal(details.url)
@@ -288,7 +295,21 @@ app.whenReady().then(() => {
 
   // Local-only task storage. No LLM output is allowed to write to it directly.
   const cognitive = new CognitiveService(join(app.getPath('userData'), 'lumi-tasks.sqlite'))
-  app.once('before-quit', () => cognitive.close())
+  const devModels = join(process.cwd(), '.lumi-local-dev')
+  const models = new LocalModels(process.env.LUMI_LOCAL_MODELS_DIR || (!app.isPackaged && existsSync(join(devModels,'voice')) ? devModels : app.getPath('userData')))
+  const chat = new ConversationService(cognitive, messages => models.chat(messages))
+  let chatting = false
+  app.once('before-quit', () => { models.close(); cognitive.close() })
+  ipcMain.handle('lumi:voice:speak', (_event, text:unknown, language:unknown) => models.speak(text,language))
+  ipcMain.handle('lumi:voice:stop-speech', () => models.stopSpeech())
+  ipcMain.handle('lumi:models:status', () => models.status())
+  ipcMain.handle('lumi:voice:transcribe', (_event, bytes: unknown, language: unknown) => models.transcribe(bytes, language))
+  ipcMain.handle('lumi:chat:turn', async (_event, text: unknown, source: unknown) => {
+    if (source !== 'text' && source !== 'voice') throw new Error('Invalid input source.')
+    if (chatting) throw new Error('LUMI is already responding.')
+    chatting = true
+    try { return await chat.turn(text, source) } finally { chatting = false }
+  })
   ipcMain.handle('lumi:cognitive:preview', (_event, draft: unknown) => cognitive.preview(draft))
   ipcMain.handle('lumi:cognitive:confirm', (_event, previewId: unknown) => {
     if (typeof previewId !== 'string') throw new Error('Invalid confirmation token.')
@@ -325,26 +346,32 @@ app.whenReady().then(() => {
       for (const task of cognitive.store.dueReminders(timestamp)) {
         const visible = BrowserWindow.getAllWindows().some(win => !win.isDestroyed() && win.isVisible())
         if (!Notification.isSupported() && !visible) continue
+        const context = decideReminder(task, cognitive.store.getPreferences(), timestamp)
         if (Notification.isSupported()) {
           const overdue = Date.parse(task.dueAt) < timestamp.getTime()
           const notice = new Notification({
             title: overdue ? 'LUMI · Missed task reminder' : 'LUMI · Upcoming task',
-            body: task.title
+            body: task.title,
+            silent: context.action === 'silent'
           })
           notice.show()
         }
         for (const win of BrowserWindow.getAllWindows()) {
           if (!win.isDestroyed()) win.webContents.send('lumi:reminder-fired', {
-            id: task.id, title: task.title, dueAt: task.dueAt
+            id: task.id, title: task.title, dueAt: task.dueAt, explanation: context.explanation, silent: context.action === 'silent'
           })
         }
-        cognitive.store.markReminded(task.id, timestamp)
+        cognitive.store.markReminded(task.id, timestamp, context)
       }
     } catch (error) { console.error('LUMI reminder check:', error) }
   }
   const startupReminder = setTimeout(checkReminders, 3000)
   const reminderTimer = setInterval(checkReminders, 30_000)
   app.once('before-quit', () => { clearTimeout(startupReminder); clearInterval(reminderTimer) })
+  ipcMain.handle('lumi:cognitive:reminder-context', (_event, id: unknown) => {
+    if(typeof id !== 'string')throw new Error('Invalid task ID.')
+    return cognitive.store.getReminderContext(id)
+  })
   ipcMain.handle('lumi:cognitive:traces', (_event, taskId: unknown) =>
     typeof taskId === 'string' ? cognitive.store.listDecisionTraces(taskId) : []
   )
