@@ -15,7 +15,7 @@ export const REMINDER_OPTIONS = [0, 10, 30, 60, 120, 180, 1440] as const
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = Object.freeze({
   notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00',
   quietHoursEnd: '08:00', defaultReminderMinutes: 60, contextualReminders: true,
-  focusUntil: null, autoCreateVoice: true, speakReplies: false
+  focusUntil: null, autoCreateVoice: false, speakReplies: false
 })
 const HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 export function validReminderMinutes(minutes: unknown): minutes is number {

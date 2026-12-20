@@ -7,6 +7,9 @@ import icon from '../../resources/icon.png?asset'
 import { CognitiveService } from './cognitive/store.ts'
 import { ConversationService } from './cognitive/conversation.ts'
 import { LocalModels } from './cognitive/local-models.ts'
+import { VOICE_SAMPLE } from '../shared/ai-types.ts'
+import { validateAISettings } from './cognitive/ai-policy.ts'
+import { AIService } from './cognitive/ai-service.ts'
 import { decideReminder } from './cognitive/preferences.ts'
 
 type LumiWindowMode = 'pet' | 'panel'
@@ -297,18 +300,39 @@ app.whenReady().then(() => {
   const cognitive = new CognitiveService(join(app.getPath('userData'), 'lumi-tasks.sqlite'))
   const devModels = join(process.cwd(), '.lumi-local-dev')
   const models = new LocalModels(process.env.LUMI_LOCAL_MODELS_DIR || (!app.isPackaged && existsSync(join(devModels,'voice')) ? devModels : app.getPath('userData')))
-  const chat = new ConversationService(cognitive, messages => models.chat(messages))
+  const ai = new AIService(app.getPath('userData'))
+  const chat = new ConversationService(cognitive, messages => models.chat(messages,ai.localContext(messages.at(-1)?.content??''),ai.status().settings.personality), (text,approved,onDelta)=>ai.cloudChat(text,approved,onDelta),{remember:text=>{ai.addMemory(text)},list:()=>ai.status().memories.map(m=>m.text),forget:text=>ai.forgetExact(text)},text=>models.extractTaskTitle(text))
   let chatting = false
-  app.once('before-quit', () => { models.close(); cognitive.close() })
+  app.once('before-quit', () => { ai.close(); models.close(); cognitive.close() })
   ipcMain.handle('lumi:voice:speak', (_event, text:unknown, language:unknown) => models.speak(text,language))
-  ipcMain.handle('lumi:voice:stop-speech', () => models.stopSpeech())
+  ipcMain.handle('lumi:voice:local-synthesis', (_event, text:unknown)=>models.synthesize(text,ai.status().settings.speed,ai.status().settings.localVoice))
+  ipcMain.handle('lumi:voice:stop-speech', () => {ai.stopSpeech();models.stopSpeech()})
+  ipcMain.handle('lumi:ai:status',()=>ai.status())
+  ipcMain.handle('lumi:ai:settings',(_e,value:unknown)=>ai.saveSettings(value))
+  ipcMain.handle('lumi:ai:key',(_e,key:unknown)=>ai.setKey(key))
+  ipcMain.handle('lumi:ai:clear-key',()=>ai.clearKey())
+  ipcMain.handle('lumi:ai:test',()=>ai.test())
+  ipcMain.handle('lumi:ai:public-session',(_e,value:unknown)=>ai.setPublicSession(value))
+  ipcMain.handle('lumi:ai:preview-voice',(_e,value:unknown)=>ai.previewVoice(value))
+  ipcMain.handle('lumi:ai:preview-local',(_e,value:unknown)=>{const cfg=validateAISettings(value);return models.synthesize(VOICE_SAMPLE,cfg.speed,cfg.localVoice)})
+  ipcMain.handle('lumi:ai:speech',(_e,value:unknown)=>ai.speech(value))
+  ipcMain.handle('lumi:ai:memory:add',(_e,value:unknown)=>ai.addMemory(value))
+  ipcMain.handle('lumi:ai:memory:edit',(_e,id:unknown,text:unknown)=>ai.editMemory(id,text))
+  ipcMain.handle('lumi:ai:memory:delete',(_e,value:unknown)=>ai.deleteMemory(value))
+  ipcMain.handle('lumi:ai:memory:clear',()=>ai.clearMemory())
+  ipcMain.handle('lumi:ai:reset-chat',()=>{if(chatting)throw new Error('Wait for the current response.');chat.reset();ai.resetHistory()})
+  ipcMain.handle('lumi:ai:cancel',()=>ai.cancel())
+  ipcMain.handle('lumi:live:start',(event,approved:unknown)=>ai.startLive(approved,value=>{if(!event.sender.isDestroyed())event.sender.send('lumi:live:event',value)}))
+  ipcMain.on('lumi:live:audio',(_e,data:unknown)=>ai.liveAudio(data))
+  ipcMain.handle('lumi:live:stop',()=>ai.stopLive())
   ipcMain.handle('lumi:models:status', () => models.status())
   ipcMain.handle('lumi:voice:transcribe', (_event, bytes: unknown, language: unknown) => models.transcribe(bytes, language))
-  ipcMain.handle('lumi:chat:turn', async (_event, text: unknown, source: unknown) => {
+  ipcMain.handle('lumi:chat:turn', async (_event, text: unknown, source: unknown, cloudApproved:unknown) => {
     if (source !== 'text' && source !== 'voice') throw new Error('Invalid input source.')
     if (chatting) throw new Error('LUMI is already responding.')
+    ai.stopLive()
     chatting = true
-    try { return await chat.turn(text, source) } finally { chatting = false }
+    try { return await chat.turn(text, source, new Date(), ai.sessionApproved(cloudApproved),chunk=>{if(!_event.sender.isDestroyed())_event.sender.send('lumi:ai:chat-delta',chunk)}) } finally { chatting = false }
   })
   ipcMain.handle('lumi:cognitive:preview', (_event, draft: unknown) => cognitive.preview(draft))
   ipcMain.handle('lumi:cognitive:confirm', (_event, previewId: unknown) => {

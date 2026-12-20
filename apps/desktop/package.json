@@ -13,7 +13,7 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
-    "test:cognitive": "node --experimental-strip-types --test tests/cognitive/engine.test.ts tests/cognitive/preferences-edit.test.ts tests/cognitive/conversation-context.test.ts",
+    "test:cognitive": "node --experimental-strip-types --test tests/cognitive/engine.test.ts tests/cognitive/preferences-edit.test.ts tests/cognitive/conversation-context.test.ts tests/cognitive/ai-integration.test.ts",
     "demo:cognitive": "node --experimental-strip-types tests/cognitive/demo.ts",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "install-electron && electron-builder install-app-deps",

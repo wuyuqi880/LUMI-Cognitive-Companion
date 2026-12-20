@@ -23,11 +23,12 @@ test('text task preview requires confirmation, persists exact due time and trace
     assert.equal(cognitive.store.listDecisionTraces(task.id).length,1)
   }finally{cognitive.close()}
 })
-test('explicit voice command autocreates exact-time reminder and allows undo',async()=>{
+test('explicit voice command prepares exact-time reminder; confirmed creation allows undo',async()=>{
   const {cognitive,chat}=context()
   try{
     const answer=await chat.turn('Remind me to finish my report tomorrow at 5 PM','voice',now)
-    assert.equal(answer.created?.length,1);assert.equal(cognitive.store.listTasks()[0].remindMinutes,-1)
+    assert.equal(answer.confirmable,true);assert.equal(cognitive.store.listTasks().length,0)
+    const saved=await chat.turn('Confirm','voice',now);assert.equal(saved.created?.length,1);assert.equal(cognitive.store.listTasks()[0].remindMinutes,-1)
     const undo=await chat.turn('Undo','text',now)
     assert.equal(undo.changed,true);assert.equal(cognitive.store.listTasks().length,0)
   }finally{cognitive.close()}
@@ -39,7 +40,7 @@ test('voice clarification is multi-turn and never guesses missing clock',async()
     assert.equal(a.pending,true);assert.equal(cognitive.store.listTasks().length,0)
     assert.ok(a.analysis?.[0].missing?.length)
     const b=await chat.turn('5 PM','voice',now)
-    assert.equal(b.created?.length,1);assert.equal(new Date(cognitive.store.listTasks()[0].dueAt).getDate(),21)
+    assert.equal(b.confirmable,true);assert.equal(cognitive.store.listTasks().length,0);await chat.turn('Confirm','voice',now);assert.equal(new Date(cognitive.store.listTasks()[0].dueAt).getDate(),21)
   }finally{cognitive.close()}
 })
 test('confirm-first preference also applies to voice',async()=>{
@@ -51,17 +52,17 @@ test('confirm-first preference also applies to voice',async()=>{
     await chat.turn('Cancel','voice',now);assert.equal(cognitive.store.listTasks().length,0)
   }finally{cognitive.close()}
 })
-test('one explicit utterance can prepare and save multiple distinct tasks',async()=>{
+test('one explicit utterance prepares multiple distinct tasks for confirmation',async()=>{
   const {cognitive,chat}=context()
   try{
     const a=await chat.turn('Remind me to revise tomorrow at 5 PM; add a task to submit report Friday at 10 AM','voice',now)
-    assert.equal(a.created?.length,2);assert.equal(cognitive.store.listTasks().length,2)
+    assert.equal(a.confirmable,true);assert.equal(cognitive.store.listTasks().length,0);const saved=await chat.turn('Confirm','voice',now);assert.equal(saved.created?.length,2);assert.equal(cognitive.store.listTasks().length,2)
   }finally{cognitive.close()}
 })
 test('repeated identical command cannot duplicate a task',async()=>{
   const {cognitive,chat}=context()
   try{
-    await chat.turn('Remind me to study tomorrow at 5 PM','voice',now)
+    await chat.turn('Remind me to study tomorrow at 5 PM','voice',now);await chat.turn('Confirm','voice',now)
     const a=await chat.turn('Remind me to study tomorrow at 5 PM','voice',now)
     assert.equal(a.created,undefined);assert.equal(cognitive.store.listTasks().length,1)
   }finally{cognitive.close()}
@@ -90,7 +91,7 @@ test('relative hours, weekdays, 24-hour time and importance are parsed',()=>{
 test('query reads genuine saved tasks and completion requires confirmation',async()=>{
   const {cognitive,chat}=context()
   try{
-    await chat.turn('Remind me to review notes tomorrow at 3 PM','voice',now)
+    await chat.turn('Remind me to review notes tomorrow at 3 PM','voice',now);await chat.turn('Confirm','voice',now)
     assert.match((await chat.turn('Show my tasks','text',now)).text,/review notes/i)
     await chat.turn('Complete review notes','text',now)
     assert.equal(cognitive.store.listTasks()[0].status,'pending')
@@ -142,7 +143,7 @@ test('recording encoder creates valid mono PCM WAV at 16 kHz',()=>{
 test('rescheduling via conversation requires confirmation and preserves the task identity',async()=>{
   const {cognitive,chat}=context()
   try{
-    await chat.turn('Remind me to review notes tomorrow at 3 PM','voice',now)
+    await chat.turn('Remind me to review notes tomorrow at 3 PM','voice',now);await chat.turn('Confirm','voice',now)
     const before=cognitive.store.listTasks()[0]
     const reply=await chat.turn('Reschedule review notes to Friday at 4 PM','voice',now)
     assert.equal(reply.pending,true);assert.equal(cognitive.store.getTask(before.id).dueAt,before.dueAt)
@@ -168,7 +169,7 @@ test('basic Mandarin explicit task with a clear clock is parsed',async()=>{
   const {cognitive,chat}=context()
   try{
     const reply=await chat.turn('提醒我明天下午五点完成课程报告','voice',now)
-    assert.equal(reply.created?.length,1)
+    assert.equal(reply.confirmable,true);assert.equal(cognitive.store.listTasks().length,0);await chat.turn('Confirm','voice',now)
     assert.equal(new Date(cognitive.store.listTasks()[0].dueAt).getHours(),17)
     assert.equal(cognitive.store.listTasks()[0].title,'完成课程报告')
   }finally{cognitive.close()}

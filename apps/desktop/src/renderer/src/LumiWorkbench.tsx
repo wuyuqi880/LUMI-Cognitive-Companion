@@ -6,6 +6,12 @@ import type { ChatAnalysis, ChatReply, VoiceResult } from '../../shared/chat-typ
 import './assets/lumi-layout.css'
 import './assets/lumi-reference.css'
 import './assets/lumi-workbench.css'
+import { AISettingsPanel } from './components/AISettingsPanel'
+import { LiveVoice } from './components/LiveVoice'
+import type { AIMode, AIStatus } from '../../shared/ai-types'
+import {publicTextEligible} from '../../shared/chat-routing'
+import {ChatConsent} from './components/ChatConsent'
+import {routeLiveTranscript, type LiveTranscriptCursor} from './live-transcript'
 
 type Page = 'home' | 'calendar' | 'tasks' | 'reasoning' | 'chat' | 'characters' | 'style'
 type Character = 'rabbit' | 'kurocat' | 'cloud'
@@ -24,11 +30,11 @@ type Decision = {
   activatedRules: { ruleId: string; strength: number; consequent: Priority }[]
   inputs: { deadline: Record<string, number>; importance: Record<string, number>; workload: Record<string, number> }
 }
-type Preview = { ok: true; previewId: string; preview: { decision: Decision; draft: TaskDraft } } | { ok: false; issues: { ruleId: string; message: string }[] }
+type Preview = { ok: true; previewId: string; preview: { decision: Decision; draft: TaskDraft; conflicts?: {title:string;message:string}[] } } | { ok: false; issues: { ruleId: string; message: string }[] }
 type TaskDraft = { title: string; dueAt: string; importance: number; workloadHours: number }
 type UserPreferences = { notificationsEnabled: boolean; quietHoursEnabled: boolean; quietHoursStart: string; quietHoursEnd: string; defaultReminderMinutes: number; contextualReminders: boolean; focusUntil: string|null; autoCreateVoice: boolean; speakReplies: boolean }
-const defaultPreferences: UserPreferences = { notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00', defaultReminderMinutes: 60, contextualReminders: true, focusUntil: null, autoCreateVoice: true, speakReplies: false }
-type Message = { id: number; who: 'user' | 'lumi'; text: string; analysis?: ChatAnalysis[]; voice?: VoiceResult; model?: string }
+const defaultPreferences: UserPreferences = { notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00', defaultReminderMinutes: 60, contextualReminders: true, focusUntil: null, autoCreateVoice: false, speakReplies: false }
+type Message = { id: number; who: 'user' | 'lumi'; text: string; analysis?: ChatAnalysis[]; voice?: VoiceResult; model?: string; liveInterrupted?: boolean }
 type PetActivity = 'Idle'|'Listening'|'Thinking'|'Speaking'|'Reminder'
 const reminderOptions = [-1,0,10,30,60,120,180,1440]
 const reminderLabel = (minutes:number):string => minutes===-1?'At scheduled time':minutes===0?'Off':minutes===60?'1 hour':minutes===120?'2 hours':minutes===180?'3 hours':minutes===1440?'1 day':minutes+' min'
@@ -234,6 +240,27 @@ export default function LumiWorkbench(): React.JSX.Element {
   const [chatInput, setChatInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([{ id: 1, who: 'lumi', text: "Hi! I'm LUMI. What would you like to work on today? ✨" }])
 
+  const [aiStatus,setAIStatus]=useState<AIStatus|null>(null)
+  const smartMode=aiStatus?.settings.mode!=='offline'
+  const cloudApproved=smartMode&&!!aiStatus?.publicSession
+  const [modeBusy,setModeBusy]=useState(false)
+  const [chatConsent,setChatConsent]=useState(false)
+  const pendingSmartSend=useRef<{text:string;voice?:VoiceResult}|null>(null)
+  const liveCursor=useRef<LiveTranscriptCursor>({})
+  const [streamText,setStreamText]=useState('')
+  useEffect(()=>window.api.onChatDelta(text=>setStreamText(text)),[])
+  const setPublicChat=async(enabled:boolean):Promise<boolean>=>{
+    if(modeBusy)return false;setModeBusy(true);try{setAIStatus(await window.api.aiPublicSession(enabled));setVoiceError('');return true}catch(e){setVoiceError(errorText(e));return false}finally{setModeBusy(false)}
+  }
+  const [liveActive,setLiveActive]=useState(false)
+  const changeAIMode=async(next:AIMode):Promise<void>=>{
+    if(!aiStatus||modeBusy||next===aiStatus.settings.mode)return
+    setModeBusy(true);setVoiceError('');setChatConsent(false)
+    try{const status=await window.api.aiSaveSettings({...aiStatus.settings,mode:next});setAIStatus(status);stopSpeaking()}catch(e){setVoiceError(errorText(e))}finally{setModeBusy(false)}
+  }
+  const [voiceDraft,setVoiceDraft]=useState<VoiceResult|undefined>(undefined)
+  const audioRef=useRef<HTMLAudioElement|null>(null)
+  const audioUrl=useRef<string|null>(null)
   const [chatBusy, setChatBusy] = useState(false)
   const [chatPending, setChatPending] = useState(false)
   const [chatConfirmable,setChatConfirmable]=useState(false)
@@ -242,7 +269,7 @@ export default function LumiWorkbench(): React.JSX.Element {
   const [voiceLevel,setVoiceLevel] = useState(0)
   const [voiceLanguage,setVoiceLanguage] = useState<'auto'|'en'|'zh'>('auto')
   const [voiceError,setVoiceError] = useState('')
-  const [models,setModels] = useState({voice:false,chat:false,chatRunning:false})
+  const [models,setModels] = useState({voice:false,chat:false,chatRunning:false,tts:false})
   const [petActivity,setPetActivity] = useState<PetActivity>('Idle')
   const [reactionSignal,setReactionSignal] = useState(0)
   const [petReminder,setPetReminder] = useState('')
@@ -251,24 +278,40 @@ export default function LumiWorkbench(): React.JSX.Element {
   const busyRef=useRef(false)
   const messageCounter=useRef(2)
   const chatEnd=useRef<HTMLDivElement|null>(null)
+  const onLiveTranscript=(event:Parameters<typeof routeLiveTranscript>[1]):void=>{const change=routeLiveTranscript(liveCursor.current,event,()=>messageCounter.current++);liveCursor.current=change.cursor;setMessages(current=>change.update(current))}
   const reminderTimeout=useRef<number|undefined>(undefined)
   const speechGeneration=useRef(0)
-  const stopSpeaking=():void=>{speechGeneration.current++;window.speechSynthesis?.cancel();void window.api?.stopVoice().catch(()=>undefined);setPetActivity(old=>old==='Speaking'?'Idle':old)}
-  const speak=(text:string):void=>{
+  const stopSpeaking=():void=>{audioRef.current?.pause();audioRef.current=null;if(audioUrl.current){URL.revokeObjectURL(audioUrl.current);audioUrl.current=null}speechGeneration.current++;window.speechSynthesis?.cancel();void window.api?.stopVoice().catch(()=>undefined);setPetActivity(old=>old==='Speaking'?'Idle':old)}
+  const speak=(text:string,cloud=false):void=>{
+    stopSpeaking()
     const generation=++speechGeneration.current
     setPetActivity('Speaking')
-    void window.api.speakVoice(text.slice(0,900),/[\u3400-\u9fff]/.test(text)?'zh':'en').catch(error=>{
-      if(generation===speechGeneration.current)setVoiceError('Speech reply unavailable: '+errorText(error))
-    }).finally(()=>{if(generation===speechGeneration.current)setPetActivity(old=>old==='Speaking'?'Idle':old)})
+    const local=()=>window.api.speakVoice(text.slice(0,900),/[\u3400-\u9fff]/.test(text)?'zh':'en')
+    const play=async(bytes:Uint8Array):Promise<void>=>{const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'audio/wav'}));audioUrl.current=url;const audio=new Audio(url);audioRef.current=audio;audio.onended=()=>{if(generation===speechGeneration.current)stopSpeaking()};try{await audio.play();if(generation===speechGeneration.current){setVoiceError('');audio.onerror=()=>{if(generation===speechGeneration.current){stopSpeaking();setVoiceError('Audio playback was interrupted.')}}}}catch(error){if(audioRef.current===audio){audio.pause();audioRef.current=null;URL.revokeObjectURL(url);if(audioUrl.current===url)audioUrl.current=null}throw error}}
+    const run=async():Promise<void>=>{
+      if(cloud){
+        try{
+          const bytes=await window.api.aiSpeech(text.slice(0,900))
+          if(generation!==speechGeneration.current)return
+          if(bytes){await play(bytes);void window.api.aiStatus().then(setAIStatus);return}
+        }catch{if(generation===speechGeneration.current)setVoiceError('Cloud voice unavailable; using local speech.')}
+      }
+      if(generation!==speechGeneration.current)return
+      try{const bytes=await window.api.synthesizeLocalVoice(text.slice(0,900));if(generation!==speechGeneration.current)return;if(bytes){await play(bytes);return}}catch{if(generation!==speechGeneration.current)return}
+      try{await local();if(generation===speechGeneration.current)setVoiceError('')}catch(error){if(generation===speechGeneration.current)setVoiceError('Speech reply unavailable: '+errorText(error))}
+      finally{if(generation===speechGeneration.current)setPetActivity(old=>old==='Speaking'?'Idle':old)}
+    }
+    void run()
   }
   const cancelVoice=():void=>{
     voiceGeneration.current++;voiceSession.current?.cancel();voiceSession.current=null;setVoiceState('idle');setVoiceLevel(0);setPetActivity('Idle')
   }
   useEffect(()=>{
     void window.api?.localModelStatus().then(setModels).catch(()=>undefined)
+    void window.api?.aiStatus().then(setAIStatus).catch(()=>undefined)
     return ()=>{voiceGeneration.current++;voiceSession.current?.cancel();speechGeneration.current++;void window.api?.stopVoice().catch(()=>undefined);window.clearTimeout(reminderTimeout.current)}
   },[])
-  useEffect(()=>{if(page==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'})},[messages,chatBusy,page])
+  useEffect(()=>{if(page==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'})},[messages,chatBusy,page,streamText])
   const refresh = async (): Promise<void> => {
     if (!window.api?.cognitiveListTasks) return
     try { setTasks(await window.api.cognitiveListTasks() as TaskRecord[]) }
@@ -375,11 +418,12 @@ export default function LumiWorkbench(): React.JSX.Element {
   }
   const changeMode = (target: Mode): void => {
     if(voiceState==='starting'||voiceState==='listening')cancelVoice()
+    setLiveActive(false);void window.api?.liveStop()
     setMaximized(false)
     setMode(target)
     void window.api?.setWindowMode(target)
   }
-  const showPage = (target: Page): void => { if(target!=='chat' && (voiceState==='starting'||voiceState==='listening'))cancelVoice(); setPage(target); setAlert('') }
+  const showPage = (target: Page): void => { if(target!=='chat'){setChatConsent(false);pendingSmartSend.current=null;liveCursor.current={};setLiveActive(false);void window.api?.liveStop()} if(target!=='chat' && (voiceState==='starting'||voiceState==='listening'))cancelVoice(); setPage(target); setAlert('') }
 
   const openTask = (from: string = selectedDay, title = ''): void => {
     let date = new Date(from + 'T18:00:00')
@@ -482,32 +526,34 @@ export default function LumiWorkbench(): React.JSX.Element {
       setReminderContext(await window.api.cognitiveReminderContext(task.id) as typeof reminderContext)
     } catch (e) { setAlert(errorText(e)) }
   }
-  const sendChatText = async (text: string, source: 'text'|'voice' = 'text', voice?: VoiceResult): Promise<void> => {
-    if(!text.trim()||busyRef.current)return
-    busyRef.current=true;setChatBusy(true);setPetActivity('Thinking')
+  const sendChatText = async (text: string, source: 'text'|'voice' = 'text', voice?: VoiceResult, approved=false): Promise<void> => {
+    if(!text.trim()||busyRef.current||liveActive||modeBusy)return
+    stopSpeaking();busyRef.current=true;setChatBusy(true);setVoiceError('');setPetActivity('Thinking');setStreamText('');setVoiceDraft(undefined)
     const userId=messageCounter.current++
     setMessages(current=>[...current,{id:userId,who:'user',text:text.trim(),voice}]);setChatInput('')
     try {
-      const answer: ChatReply=await window.api.chatTurn(text.trim(),source)
+      const answer: ChatReply=await window.api.chatTurn(text.trim(),source,approved)
       const replyId=messageCounter.current++
       setMessages(current=>[...current,{id:replyId,who:'lumi',text:answer.text,analysis:answer.analysis,model:answer.model}])
-      setChatPending(!!answer.pending);setChatConfirmable(!!answer.confirmable);setUndoAvailable(old=>answer.undoAvailable||(!/^undo[.! ]*$/i.test(text)&&old))
+      if(answer.cloudNotice)setVoiceError('Cloud unavailable. Continued locally.');setChatPending(!!answer.pending);setChatConfirmable(!!answer.confirmable);setUndoAvailable(old=>answer.undoAvailable||(!/^undo[.! ]*$/i.test(text)&&old))
       if(answer.changed) {
         setShowExamples(false);await refresh()
         const next=await window.api.cognitiveGetPreferences() as UserPreferences;setPreferences(next)
         setReactionSignal(v=>v+1)
       }
-      if(preferences.speakReplies||source==='voice')speak(answer.text)
+      if(preferences.speakReplies||source==='voice')speak(answer.text,answer.model==='gemini')
       else setPetActivity('Idle')
     }catch(error){const replyId=messageCounter.current++;setMessages(current=>[...current,{id:replyId,who:'lumi',text:'I could not complete that request. '+errorText(error)}]);setPetActivity('Idle')}
-    finally{busyRef.current=false;setChatBusy(false);void window.api?.localModelStatus().then(setModels).catch(()=>undefined)}
+    finally{busyRef.current=false;setChatBusy(false);setStreamText('');void window.api?.localModelStatus().then(setModels).catch(()=>undefined);void window.api?.aiStatus().then(setAIStatus).catch(()=>undefined)}
   }
   const sendChat = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();void sendChatText(chatInput)
+    event.preventDefault();if(!chatInput.trim()||modeBusy||chatBusy||liveActive)return;
+    if(smartMode&&aiStatus?.hasKey&&!cloudApproved&&aiStatus.requestsToday<aiStatus.settings.dailyLimit&&!chatPending&&publicTextEligible(chatInput)){pendingSmartSend.current={text:chatInput,voice:voiceDraft};setChatConsent(true);return}
+    void sendChatText(chatInput,voiceDraft?'voice':'text',voiceDraft,cloudApproved)
   }
   const toggleVoice = async ():Promise<void>=>{
     if(voiceState==='listening'){voiceSession.current?.stop();return}
-    if(voiceState!=='idle'||busyRef.current)return
+    if(voiceState!=='idle'||busyRef.current||liveActive||modeBusy)return
     if(!models.voice){setVoiceError('Whisper is unavailable. Text chat is still ready.');return}
     setVoiceError('');setVoiceState('starting');stopSpeaking();setPetActivity('Listening')
     const generation=++voiceGeneration.current
@@ -517,7 +563,7 @@ export default function LumiWorkbench(): React.JSX.Element {
         voiceSession.current=null;setVoiceState('transcribing');setPetActivity('Thinking')
         void window.api.transcribeVoice(wav,voiceLanguage).then(result=>{
           if(generation!==voiceGeneration.current)return
-          setVoiceState('idle');void sendChatText(result.text,'voice',result)
+          setVoiceState('idle');if(smartMode&&aiStatus?.hasKey&&!chatPending&&publicTextEligible(result.text)){setChatInput(result.text);setVoiceDraft(result);setPetActivity('Idle');setVoiceError('Review the transcription before sending.')}else void sendChatText(result.text,'voice',result,false)
         }).catch(error=>{if(generation===voiceGeneration.current){setVoiceError(errorText(error));setVoiceState('idle');setPetActivity('Idle')}})
       },message=>{if(generation===voiceGeneration.current){voiceSession.current=null;setVoiceError(message);setVoiceState('idle');setPetActivity('Idle')}})
       if(generation!==voiceGeneration.current){session.cancel();return}
@@ -730,27 +776,31 @@ export default function LumiWorkbench(): React.JSX.Element {
             </div></div>
           </section>}
           {page === 'chat' && <section className="l3-page-box l3-chat-page">
-            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="chat" size={23}/><h1>Chat with LUMI</h1></div><span className="l3-soft-badge">{models.chat?'Local AI ready':'Offline task assistant'}</span></div>
+            <div className="l3-page-heading l3-chat-heading"><div className="l3-cloud-title"><Icon name="chat" size={23}/><h1>Chat with LUMI</h1></div><div className="l3-chat-routing"><select aria-label="Chat mode" title="Smart: eligible public messages may use cloud after consent. Private: fully on-device." value={smartMode?'hybrid':'offline'} disabled={!aiStatus||modeBusy||chatBusy||voiceState!=='idle'} onChange={e=>void changeAIMode(e.target.value as AIMode)}><option value="hybrid">Smart Mode</option><option value="offline">Private Mode</option></select></div></div>
             <div className="l3-chat-feed" aria-live="polite">{messages.map(m => <div className={'l3-message '+m.who} key={m.id}>
               {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}
               <div className="l3-message-content"><p>{m.text}</p>
+                {m.liveInterrupted&&<small className="l3-model-label">Interrupted</small>}
                 {m.voice&&<div className="l3-voice-meta"><Icon name="mic" size={13}/> Voice · {m.voice.language.toUpperCase()} · {m.voice.seconds.toFixed(1)}s · {m.voice.signalDb} dBFS</div>}
                 {m.analysis?.filter(a=>a.intent!=='conversation').map((a,i)=><div className="l3-chat-analysis" key={i}>
                   <div className="l3-analysis-heading"><Icon name="sparkle" size={16}/><strong>{a.intent==='create'?'Task analysis':a.intent[0].toUpperCase()+a.intent.slice(1)}</strong>{a.priority&&<span className={'l3-priority p-'+a.priority.toLowerCase().replace(' ','-')}>{a.priority}</span>}</div>
                   {a.title&&<dl><dt>Task</dt><dd>{a.title}</dd>{a.dueAt&&<><dt>Deadline</dt><dd>{new Date(a.dueAt).toLocaleString('en-MY',{dateStyle:'medium',...(a.dueAt.includes('T')?{timeStyle:'short'}:{})})}</dd></>}{a.importance!==undefined&&<><dt>Importance</dt><dd>{a.importance}/5</dd></>}{a.workloadHours!==undefined&&<><dt>Effort</dt><dd>{a.workloadHours} h</dd></>}{a.remindMinutes!==undefined&&<><dt>Reminder</dt><dd>{reminderLabel(a.remindMinutes)}{a.remindMinutes>0?' before deadline':''}</dd></>}{a.score!==undefined&&<><dt>Fuzzy score</dt><dd>{a.score.toFixed(1)}/100</dd></>}</dl>}
                   {!!a.assumptions?.length&&<small>{a.assumptions.join(' · ')}</small>}
                   {!!a.missing?.length&&<small className="l3-analysis-missing">Needs: {a.missing.join(', ')}</small>}
-                  {a.reason&&<details><summary>Why this suggestion?</summary><p>{a.reason}</p></details>}
+                  {!!a.conflicts?.length&&<div className="l3-conflict-warning"><strong>Possible schedule conflict</strong>{a.conflicts.map((c,j)=><small key={j}>{c.message}</small>)}</div>}{a.reason&&<details><summary>Why this suggestion?</summary><p>{a.reason}</p></details>}
                 </div>)}
-                {m.who==='lumi'&&m.model==='local-llm'&&<small className="l3-model-label">Local AI · Qwen</small>}
+
               </div>
-            </div>)}{chatBusy&&<div className="l3-message lumi"><span className="l3-chat-star">✦</span><span className="l3-live-typing" role="status">Thinking <i/><i/><i/></span></div>}<div ref={chatEnd}/></div>
-            {(chatPending||undoAvailable)&&<div className="l3-chat-actions">{chatPending&&<>{chatConfirmable&&<button type="button" disabled={chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Confirm')}>Confirm</button>}<button type="button" disabled={chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Cancel')}>Cancel</button></>}{undoAvailable&&<button type="button" disabled={chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Undo')}>Undo recent creation</button>}</div>}
+            </div>)}{chatBusy&&streamText&&<div className="l3-message lumi"><div className="l3-message-content"><p>{streamText}</p></div></div>}{chatBusy&&!streamText&&<div className="l3-message lumi"><span className="l3-chat-star">✦</span><span className="l3-live-typing" role="status">Thinking <i/><i/><i/></span></div>}<div ref={chatEnd}/></div>
+            {(chatPending||undoAvailable)&&<div className="l3-chat-actions">{chatPending&&<>{chatConfirmable&&<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Confirm')}>Confirm</button>}<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Cancel')}>Cancel</button></>}{undoAvailable&&<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Undo')}>Undo recent creation</button>}</div>}
             {voiceState!=='idle'&&<div className="l3-voice-status" role="status"><span>{voiceState==='starting'?'Opening microphone…':voiceState==='listening'?'Listening · pause to finish':'Transcribing locally…'}</span>{voiceState==='listening'&&<span className="l3-voice-wave" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{height:4+voiceLevel*(9+(i%3)*11)}}/>)}</span>}<button type="button" onClick={cancelVoice}>Cancel</button></div>}
             {voiceError&&<p className="l3-voice-error" role="alert">{voiceError}</p>}
-            <form className="l3-chat-form" onSubmit={sendChat}><button type="button" className={'l3-mic-button'+(voiceState==='listening'?' recording':'')} title={voiceState==='listening'?'Finish recording':'Start voice input'} aria-label={voiceState==='listening'?'Finish recording':'Start voice input'} disabled={chatBusy||voiceState==='starting'||voiceState==='transcribing'} onClick={()=>void toggleVoice()}><Icon name={voiceState==='listening'?'stop':'mic'}/></button>
-              <input value={chatInput} maxLength={2000} disabled={chatBusy||voiceState!=='idle'} onChange={e=>setChatInput(e.target.value)} placeholder="Remind me to study tomorrow at 5 PM…" aria-label="Message LUMI"/><button type="submit" disabled={!chatInput.trim()||chatBusy||voiceState!=='idle'} aria-label="Send message"><Icon name="send"/></button></form>
-            <div className="l3-chat-options"><label>Voice language <select value={voiceLanguage} onChange={event=>setVoiceLanguage(event.target.value as typeof voiceLanguage)} disabled={voiceState!=='idle'}><option value="auto">Auto detect</option><option value="en">English</option><option value="zh">Mandarin</option></select></label><span>{preferences.autoCreateVoice?'Voice auto-create on':'Confirm first'} · Audio processed on device</span><button type="button" onClick={stopSpeaking} title="Stop speaking" aria-label="Stop speaking"><Icon name="volume" size={16}/></button></div>
+            <div className="l3-chat-composer-row"><form className="l3-chat-form" onSubmit={sendChat}><button type="button" className={'l3-mic-button'+(voiceState==='listening'?' recording':'')} title={voiceState==='listening'?'Finish recording':'Start voice input'} aria-label={voiceState==='listening'?'Finish recording':'Start voice input'} disabled={modeBusy||liveActive||chatBusy||voiceState==='starting'||voiceState==='transcribing'} onClick={()=>void toggleVoice()}><Icon name={voiceState==='listening'?'stop':'mic'}/></button>
+              <input value={chatInput} maxLength={2000} disabled={modeBusy||liveActive||chatBusy||voiceState!=='idle'} onChange={e=>setChatInput(e.target.value)} placeholder="Remind me to study tomorrow at 5 PM…" aria-label="Message LUMI"/><button type="submit" disabled={modeBusy||liveActive||!chatInput.trim()||chatBusy||voiceState!=='idle'} aria-label="Send message"><Icon name="send"/></button></form>
+            <LiveVoice enabled={smartMode&&!!aiStatus?.hasKey} unavailableHint={smartMode?'Configure a cloud API key in AI settings to use Live.':'Live is disabled in Private Mode.'} blocked={modeBusy||chatBusy||voiceState!=='idle'} onTranscript={onLiveTranscript} onActive={active=>{setLiveActive(active);if(active)stopSpeaking();setPetActivity(active?'Listening':'Idle')}} onActivity={setPetActivity} onRefresh={()=>{void window.api.aiStatus().then(setAIStatus)}}/></div>
+            <div className="l3-cloud-consent l3-chat-utility"><span>{liveActive?'':!smartMode?'On-device only':cloudApproved?'Public chat may use cloud':'Cloud chat requires approval'}</span><button type="button" disabled={modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>{showPage('style');setTimeout(()=>document.getElementById('lumi-gemini-connection')?.scrollIntoView({block:'start',behavior:'smooth'}),120)}}>AI settings</button><button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>{if(window.confirm('Clear this conversation and pending drafts?'))void window.api.aiResetChat().then(()=>{liveCursor.current={};setMessages([{id:messageCounter.current++,who:'lumi',text:'New conversation. How can I help?'}]);setChatInput('');setVoiceDraft(undefined);void window.api.aiStatus().then(setAIStatus);setChatPending(false);setChatConfirmable(false);setUndoAvailable(false)})}}>Clear chat</button>{chatBusy&&<button type="button" onClick={()=>void window.api.aiCancel()}>Cancel response</button>}</div>
+            {chatConsent&&<ChatConsent kind="chat" onCancel={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{await changeAIMode('offline');if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,false)})()}} onConfirm={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{const approved=await setPublicChat(true);if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,approved)})()}}/>}
+            <div className="l3-chat-options"><label>Voice language <select value={voiceLanguage} onChange={event=>setVoiceLanguage(event.target.value as typeof voiceLanguage)} disabled={liveActive||modeBusy||voiceState!=='idle'}><option value="auto">Auto detect</option><option value="en">English</option><option value="zh">Mandarin</option></select></label><span>{liveActive?'':preferences.autoCreateVoice?'Auto-create voice tasks enabled':'Confirm task drafts · Local voice input'}</span><button type="button" onClick={stopSpeaking} title="Stop speaking" aria-label="Stop speaking"><Icon name="volume" size={16}/></button></div>
           </section>}
           {page === 'characters' && <section className="l3-page-box">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="bunny" size={23}/><h1>Companion Collection</h1></div></div>
@@ -793,7 +843,7 @@ export default function LumiWorkbench(): React.JSX.Element {
                 </select></label>
               </div>
               <label className="l3-pref-toggle"><span><strong>Context-aware reminders</strong><small>Consider deadlines, fuzzy priority and focus sessions.</small></span><input type="checkbox" checked={preferences.contextualReminders} onChange={e=>setPreferences(old=>({...old,contextualReminders:e.target.checked}))}/></label>
-              <label className="l3-pref-toggle"><span><strong>Automatically save clear voice commands</strong><small>Ask for missing details; undo recent creations in Chat.</small></span><input type="checkbox" checked={preferences.autoCreateVoice} onChange={e=>setPreferences(old=>({...old,autoCreateVoice:e.target.checked}))}/></label>
+              <p className="l3-pref-note">Voice commands automatically prepare task drafts. Confirm before saving or editing.</p>
               <label className="l3-pref-toggle"><span><strong>Speak text-chat replies</strong><small>Voice input always receives a spoken response.</small></span><input type="checkbox" checked={preferences.speakReplies} onChange={e=>setPreferences(old=>({...old,speakReplies:e.target.checked}))}/></label>
               <div className="l3-focus-setting"><strong>Focus session</strong><small>{preferences.focusUntil&&Date.parse(preferences.focusUntil)>now.getTime()?'Active until '+prettyTime(preferences.focusUntil):'Not active'}</small><div className="l3-chat-actions"><button type="button" onClick={()=>void setFocus(25)}>25 min</button><button type="button" onClick={()=>void setFocus(50)}>50 min</button><button type="button" onClick={()=>void setFocus(0)}>End focus</button></div></div>
               <p className="l3-pref-note">If LUMI was closed or in quiet hours, eligible missed reminders can appear after reopening, up to 12 hours after their deadline. Completed tasks never trigger notifications.</p>
@@ -801,9 +851,10 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <Icon name="check" size={17}/>{savingPreferences ? 'Saving...' : 'Save preferences'}
               </button>
             </form>
+            <AISettingsPanel status={aiStatus} onStatus={setAIStatus}/>
             <h3 className="l3-setting-label">Connections</h3>
             <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Connected locally</span></div>
-              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
+              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="volume"/> Local voice <span>{models.tts?'Kokoro ready':'System voice fallback'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
               <div><Icon name="bell"/> Notifications <span>While LUMI is running</span></div></div>
             <p className="l3-page-subtitle">No grid background. All five color choices keep the same rounded retro design.</p>
           </section>}
@@ -833,7 +884,7 @@ export default function LumiWorkbench(): React.JSX.Element {
         <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':editingTaskId ? 'Review task changes' : 'Review priority & save'}</button>
       </form> : <div className="l3-modal-review">
         <div className="l3-preview-result"><span>Suggested Priority</span><strong>{preview.preview.decision.priority}</strong><b>{preview.preview.decision.score.toFixed(1)} / 100</b></div>
-        <p>{preview.preview.decision.explanation}</p>
+        <p>{preview.preview.decision.explanation}</p>{!!preview.preview.conflicts?.length&&<div className="l3-conflict-warning"><strong>Possible schedule conflict</strong>{preview.preview.conflicts.map((c,i)=><small key={i}>{c.message}</small>)}</div>}
         <div className="l3-modal-actions"><button type="button" onClick={dismissModal}>Cancel</button>
           <button type="button" className="l3-primary-btn" disabled={loading} onClick={()=>void confirmTask()}><Icon name="check" size={17}/>{loading?'Saving...':editingTaskId ? 'Confirm update' : 'Confirm & save'}</button></div>
       </div>}

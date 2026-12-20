@@ -1,0 +1,60 @@
+/* Scoped additions for the existing LUMI settings and chat. */
+.l3-ai-settings{min-width:0}
+.l3-ai-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.l3-ai-modes button,.l3-ai-memory-list button{border:1px solid #cfc4e7;background:#fffdfb;color:inherit;border-radius:10px;padding:8px;font:inherit;cursor:pointer}
+.l3-ai-modes button.active{background:var(--l3-accent,#e0d4fa);border-color:#9782c9;font-weight:700}
+.l3-ai-key{display:grid;gap:6px;min-width:0}
+.l3-ai-key input,.l3-ai-memory-input{min-width:0;width:100%;box-sizing:border-box;border:1px solid #d9cde9;background:#fffdfb;color:#443b5f;border-radius:10px;padding:10px;font:inherit}
+.l3-ai-usage{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.l3-ai-usage strong{font-size:1.25rem}
+.l3-ai-usage span,.l3-ai-log{font-size:.85rem}
+.l3-ai-log,.l3-ai-memory-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:7px}
+.l3-ai-log li,.l3-ai-memory-list li{display:flex;align-items:center;gap:8px;min-width:0;border-bottom:1px solid #e6dff1;padding-bottom:7px;font-size:.84rem}
+.l3-ai-log li span,.l3-ai-memory-list li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.l3-ai-feedback{font-size:.86rem;overflow-wrap:anywhere}
+.l3-cloud-consent{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:5px 2px;font-size:.82rem;color:#61547e;min-width:0}
+.l3-cloud-consent label{display:flex;align-items:center;gap:5px}
+.l3-cloud-consent button{border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+.l3-cloud-consent .private{color:#51765a}
+.l3-chat-options{flex-wrap:wrap}
+
+.l3-live-panel{border:1px solid #d5c8e8;border-radius:11px;padding:8px 10px;background:#fffdfb;font-size:.82rem;min-width:0}.l3-live-hint{font-size:.76rem;color:#766b8e}.l3-live-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.l3-live-heading button{border:1px solid #c4b1de;border-radius:8px;background:#f4edfa;padding:5px 9px;font:inherit;color:#55436e;cursor:pointer}.l3-live-level{height:4px;background:#eee7f7;border-radius:8px;margin:5px 0;overflow:hidden}.l3-live-level span{display:block;height:100%;background:#ab93dd;transition:width .1s}.l3-live-transcript{max-height:80px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.l3-live-transcript p{margin:4px 0}
+
+.l3-conflict-warning{display:grid;gap:4px;padding:8px 10px;border:1px solid #e3c782;background:#fff6de;color:#775a21;border-radius:9px;margin:7px 0;font-size:.84rem}.l3-conflict-warning small{display:block;overflow-wrap:anywhere}.l3-cloud-consent input:checked{accent-color:#8062ba}.l3-chat-feed .l3-message .l3-message-content{overflow-wrap:anywhere}
+
+
+/* Single conversation timeline and compact, in-page routing controls. */
+.l3-app .l3-chat-page .l3-chat-heading{gap:8px;align-items:center}
+.l3-chat-routing{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;max-width:100%;min-width:0}
+.l3-chat-routing select{max-width:100%;min-width:0;border:1.5px solid #b8a7d4;border-radius:999px;padding:7px 24px 7px 12px;background:var(--l3-accent,#eee7fa);font:inherit;font-size:clamp(11px,1vw,14px);font-weight:700;color:#493971;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4 3 3 3-3' fill='none' stroke='%23715c9b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 9px center;background-repeat:no-repeat}
+.l3-chat-routing select:disabled{cursor:default;opacity:.68}
+.l3-chat-routing select:focus-visible,.l3-consent-buttons button:focus-visible{outline:2px solid #aa8ce2;outline-offset:2px}
+.l3-chat-feed .l3-live-message-label{display:flex;align-items:center;gap:4px;white-space:normal}
+.l3-chat-page .l3-live-panel{flex-shrink:0;padding:6px 9px;border-radius:10px}
+.l3-chat-page .l3-live-hint{padding:3px 2px;flex-shrink:0}
+.l3-chat-page .l3-live-heading strong{font-size:.82rem;font-weight:600}
+.l3-chat-page .l3-live-panel small{display:block;font-size:.72rem;overflow-wrap:anywhere}
+.l3-chat-utility{flex-shrink:0;gap:6px 10px}
+.l3-chat-utility>span{font-size:.76rem;margin-right:auto;color:#786d8c}
+.l3-chat-consent-dialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:2px solid #8b78bd;border-radius:18px;padding:22px;background:#faf7ff;color:#46365e;box-shadow:0 6px 0 #d8c9ec,0 18px 48px #36244e40;margin:auto;font-family:inherit}
+.l3-chat-consent-dialog::backdrop{background:#392b5950}
+.l3-consent-title{font-weight:800;font-size:1.2rem;margin:0 0 12px}
+.l3-chat-consent-dialog p{font-size:.9rem;line-height:1.5;margin:0 0 10px}
+.l3-consent-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.l3-consent-buttons button{border:1.5px solid #ab98cf;background:#fff;border-radius:10px;padding:8px 13px;color:inherit;font:inherit;cursor:pointer}
+.l3-consent-buttons button.l3-consent-primary{background:#ede3fc;border-color:#9d84ce;font-weight:700}
+@media(max-width:850px){.l3-chat-routing{gap:4px}.l3-chat-routing select{padding:5px 20px 5px 8px;background-position:right 6px center}.l3-chat-consent-dialog{padding:16px}.l3-chat-utility>span{font-size:.7rem}}
+
+
+/* Smart Mode: one header selector and one independent Live control. */
+.l3-ai-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.l3-chat-composer-row{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;min-width:0;flex-shrink:0}
+.l3-chat-composer-row>.l3-chat-form{flex:1 1 0;min-width:0;margin:0}
+.l3-chat-composer-row>.l3-live-panel{flex:1 0 100%;box-sizing:border-box}
+.l3-live-quick{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;flex:0 0 auto;max-width:110px;min-width:0}
+.l3-live-quick-button{height:100%;min-height:34px;border:2px solid #a391cf;border-bottom-width:4px;border-radius:15px;padding:7px 15px;background:#f4eefb;color:#594583;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.l3-live-quick-button:hover:not(:disabled){background:#e9ddfa}
+.l3-live-quick-button:disabled{opacity:.48;cursor:default}
+.l3-live-quick-button:focus-visible{outline:2px solid #a88dd8;outline-offset:2px}
+.l3-live-quick small{font-size:.68rem;color:#9c5265;overflow-wrap:anywhere}
+@media(max-width:760px){.l3-live-quick-button{padding:5px 10px}.l3-chat-composer-row{gap:5px}}
