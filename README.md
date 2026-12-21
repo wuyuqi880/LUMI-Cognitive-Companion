@@ -103,4 +103,12 @@ The desktop application will manage conversations, tasks, local data, and reason
 
 **7 December 2026** - Kept the LUMI window above other windows in both desktop-pet and workbench modes. Updated the desktop pet's global keyboard activity hook so it can react while another application is focused, fixed compatibility with the .NET runtime bundled with Windows PowerShell, and added hook startup diagnostics. TypeScript checks and the Electron production build pass; global keyboard behavior still needs a manual runtime check. Next: repair and verify movie mode.
 
+**13 December 2026** - Enhanced natural language and voice interaction with local speech recognition, contextual conversation, task management, and optional cloud-assisted dialogue. Integrated explainable task prioritisation and context-aware reminders.
+
+**17 December 2026** - Conducted systematic evaluation of natural language understanding, reminder decision-making, privacy routing, and system reliability. Added automated regression tests and documented experimental results.
+
+**19 December 2026** - Implemented privacy and data management features, including encrypted local storage, conversation history management, data export, backup, and recovery.
+
+**20 December 2026** - Redesigned the desktop companion with three characters and three interchangeable keyboards. Improved typing interaction, window resizing, edge docking, quick chat, task creation, and responsive calendar layouts. Passed 91 cognitive regression tests, 4 window geometry tests, and additional desktop interaction tests.
+
 [View desktop application source](apps/desktop).
