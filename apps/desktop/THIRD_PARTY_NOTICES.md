@@ -2,7 +2,7 @@
 
 ## KuroCat
 
-LUMI bundles and uses the original KuroCat web renderer, skin specification, and interaction driver from [chanke17/KuroCat](https://github.com/chanke17/KuroCat), commit `202bcc396da0ec8145b4658adb415671a2fb25a5`: `src/renderer/public/kurocat/pet/renderer.js`, `spec.js`, and `web-pet.js`. LUMI uses KuroCat's built-in Classic Black preset as its default character. The bundled `web-pet.js` changes the remote skin-list fetch to resolve the project's built-in presets locally, so the pet also works offline. KuroCat is licensed under the MIT License:
+LUMI bundles and uses the original KuroCat web renderer, skin specification, and interaction driver from [chanke17/KuroCat](https://github.com/chanke17/KuroCat), commit `202bcc396da0ec8145b4658adb415671a2fb25a5`: `src/renderer/public/kurocat/pet/renderer.js`, `spec.js`, and `web-pet.js`. LUMI retains the upstream Classic Black preset internally to drive the original keyboard and paw-motion state. The visible LUMI companions and keyboard themes are original artwork in `lumi-scene.js` rather than the upstream character graphics. The bundled `web-pet.js` resolves skin presets locally, adapts the interaction driver to the new artwork, and gates keyboard reactions through the user's Follow typing preference. The pet works offline. KuroCat is licensed under the MIT License:
 
 ```text
 MIT License

@@ -1,0 +1,290 @@
+{
+  "synthetic": true,
+  "notes": "Replay stored transcripts, no new acoustic inference. Evaluation accepts per-character mixing of predeclared simplified/traditional title variants, unlike original strict comparisons. Not a direct like-for-like accuracy increase; inspect rows.",
+  "results": [
+    {
+      "source": "voice-mandarin-explicit-matched-speaker.json",
+      "summary": {
+        "zh": {
+          "passed": 3,
+          "total": 6
+        }
+      },
+      "rows": [
+        {
+          "id": 7,
+          "language": "zh",
+          "reference": "提醒我明天下午五点复习笔记",
+          "transcribed": "提醒我明天下午五點,复习比借。",
+          "expectedTitles": [
+            "复习笔记",
+            "復習筆記"
+          ],
+          "actualTitle": "复习比借",
+          "actualDate": "2026-12-21T09:00:00.000Z",
+          "intent": "create",
+          "pass": false
+        },
+        {
+          "id": 8,
+          "language": "zh",
+          "reference": "提醒我明天上午九点准备材料",
+          "transcribed": "提醒我明天上午9點準備材料。",
+          "expectedTitles": [
+            "准备材料",
+            "準備材料"
+          ],
+          "actualTitle": "準備材料",
+          "actualDate": "2026-12-21T01:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 9,
+          "language": "zh",
+          "reference": "帮我安排明天下午三点整理书桌",
+          "transcribed": "幫我安排明天下午三點整理輸注。",
+          "expectedTitles": [
+            "整理书桌",
+            "整理書桌"
+          ],
+          "actualTitle": "整理輸注",
+          "actualDate": "2026-12-21T07:00:00.000Z",
+          "intent": "create",
+          "pass": false
+        },
+        {
+          "id": 10,
+          "language": "zh",
+          "reference": "提醒我明天晚上七点阅读课本",
+          "transcribed": "提醒我明天晚上7點閱讀課本。",
+          "expectedTitles": [
+            "阅读课本",
+            "閱讀課本"
+          ],
+          "actualTitle": "閱讀課本",
+          "actualDate": "2026-12-21T11:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 11,
+          "language": "zh",
+          "reference": "明天下午四点练习吉他，提醒我",
+          "transcribed": "明天下午4點練習吉他,提醒我~",
+          "expectedTitles": [
+            "练习吉他",
+            "練習吉他"
+          ],
+          "actualTitle": "練習吉他",
+          "actualDate": "2026-12-21T08:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 12,
+          "language": "zh",
+          "reference": "明天有什么任务？",
+          "transcribed": "宁天有神满任務",
+          "expectedTitles": null,
+          "intent": "conversation",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "source": "windows-voice-independent.json",
+      "summary": {
+        "zh": {
+          "passed": 7,
+          "total": 10
+        },
+        "en": {
+          "passed": 4,
+          "total": 4
+        }
+      },
+      "rows": [
+        {
+          "id": 1,
+          "language": "zh",
+          "reference": "提醒我明天下午五点复习笔记",
+          "transcribed": "提醒我明天下午五点,复习笔记",
+          "expectedTitles": [
+            "复习笔记",
+            "復習筆記",
+            "复習筆記"
+          ],
+          "actualTitle": "复习笔记",
+          "actualDate": "2026-12-21T09:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 2,
+          "language": "zh",
+          "reference": "提醒我明天上午九点准备材料",
+          "transcribed": "提醒我明天上午九点准备材料。",
+          "expectedTitles": [
+            "准备材料",
+            "準備材料"
+          ],
+          "actualTitle": "准备材料",
+          "actualDate": "2026-12-21T01:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 3,
+          "language": "zh",
+          "reference": "帮我安排明天下午三点整理书桌",
+          "transcribed": "帮我安排明天下午三點整理收拾",
+          "expectedTitles": [
+            "整理书桌",
+            "整理書桌"
+          ],
+          "actualTitle": "整理收拾",
+          "actualDate": "2026-12-21T07:00:00.000Z",
+          "intent": "create",
+          "pass": false
+        },
+        {
+          "id": 4,
+          "language": "zh",
+          "reference": "提醒我明天晚上七点阅读课本",
+          "transcribed": "提醒我明天晚上7點閱讀课本。",
+          "expectedTitles": [
+            "阅读课本",
+            "閱讀課本"
+          ],
+          "actualTitle": "閱讀课本",
+          "actualDate": "2026-12-21T11:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 5,
+          "language": "zh",
+          "reference": "明天下午四点练习吉他，提醒我",
+          "transcribed": "明天下午四點練習吉他,提醒我!",
+          "expectedTitles": [
+            "练习吉他",
+            "練習吉他"
+          ],
+          "actualTitle": "練習吉他",
+          "actualDate": "2026-12-21T08:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 6,
+          "language": "zh",
+          "reference": "明天有什么任务？",
+          "transcribed": "明天有神问任务",
+          "expectedTitles": null,
+          "intent": "conversation",
+          "pass": false
+        },
+        {
+          "id": 7,
+          "language": "zh",
+          "reference": "提醒我后天上午十点参加讨论",
+          "transcribed": "提醒我后天上午10点参加讨论。",
+          "expectedTitles": [
+            "参加讨论",
+            "參加討論"
+          ],
+          "actualTitle": "参加讨论",
+          "actualDate": "2026-12-22T02:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 8,
+          "language": "zh",
+          "reference": "提醒我明天下午两点交作业",
+          "transcribed": "提醒我明天下午两点交错业。",
+          "expectedTitles": [
+            "交作业",
+            "交作業"
+          ],
+          "actualTitle": "交错业",
+          "actualDate": "2026-12-21T06:00:00.000Z",
+          "intent": "create",
+          "pass": false
+        },
+        {
+          "id": 9,
+          "language": "zh",
+          "reference": "帮我安排明天早上八点买早餐",
+          "transcribed": "幫我安排明天早上8點買早餐。",
+          "expectedTitles": [
+            "买早餐",
+            "買早餐"
+          ],
+          "actualTitle": "買早餐",
+          "actualDate": "2026-12-21T00:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 10,
+          "language": "zh",
+          "reference": "查看今天的任务",
+          "transcribed": "查看今天的任务",
+          "expectedTitles": null,
+          "intent": "query",
+          "pass": true
+        },
+        {
+          "id": 11,
+          "language": "en",
+          "reference": "Remind me to charge my laptop tomorrow at eight AM",
+          "transcribed": "Remind me to charge my laptop tomorrow at 8am.",
+          "expectedTitles": [
+            "charge my laptop"
+          ],
+          "actualTitle": "charge my laptop",
+          "actualDate": "2026-12-21T00:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 12,
+          "language": "en",
+          "reference": "Remind me to wash my car tomorrow at three PM",
+          "transcribed": "Remind me to wash my car tomorrow at 3 pm.",
+          "expectedTitles": [
+            "wash my car"
+          ],
+          "actualTitle": "wash my car",
+          "actualDate": "2026-12-21T07:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 13,
+          "language": "en",
+          "reference": "Add a task to visit the museum tomorrow at two PM",
+          "transcribed": "Add a task to visit the Museum tomorrow at 2 p.m.",
+          "expectedTitles": [
+            "visit the museum"
+          ],
+          "actualTitle": "visit the Museum",
+          "actualDate": "2026-12-21T06:00:00.000Z",
+          "intent": "create",
+          "pass": true
+        },
+        {
+          "id": 14,
+          "language": "en",
+          "reference": "Show my tasks for tomorrow",
+          "transcribed": "Show my tasks for you tomorrow",
+          "expectedTitles": null,
+          "intent": "query",
+          "pass": true
+        }
+      ]
+    }
+  ]
+}

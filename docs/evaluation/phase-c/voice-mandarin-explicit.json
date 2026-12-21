@@ -1,0 +1,97 @@
+{
+  "synthetic": true,
+  "models": {
+    "voice": true,
+    "chat": true,
+    "chatRunning": false,
+    "tts": true
+  },
+  "note": "Kokoro-generated audio, not human microphone or subjective quality; no cloud.",
+  "languageMode": "explicit Mandarin",
+  "planned": 6,
+  "completed": 6,
+  "results": [
+    {
+      "id": 7,
+      "language": "zh",
+      "reference": "提醒我明天下午五点复习笔记",
+      "transcribed": "提醒我明天下 5.4 cbg.",
+      "detected": "zh",
+      "editDistance": 7,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "下 5.4 cbg",
+      "actualDate": "2026-12-21",
+      "sttMs": 1741.3379,
+      "ms": 4980.3709
+    },
+    {
+      "id": 8,
+      "language": "zh",
+      "reference": "提醒我明天上午九点准备材料",
+      "transcribed": "提醒我明天上午酒店准备材料",
+      "detected": "zh",
+      "editDistance": 2,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "酒店准备材料",
+      "actualDate": "2026-12-21",
+      "sttMs": 1783.0609000000004,
+      "ms": 4955.985299999999
+    },
+    {
+      "id": 9,
+      "language": "zh",
+      "reference": "帮我安排明天下午三点整理书桌",
+      "transcribed": "帮我安排明天下午3點整理輸出",
+      "detected": "zh",
+      "editDistance": 4,
+      "referenceUnits": 14,
+      "slotOk": false,
+      "actualTitle": "理輸出",
+      "actualDate": "2026-12-21T07:00:00.000Z",
+      "sttMs": 2264.1049000000003,
+      "ms": 5873.996200000001
+    },
+    {
+      "id": 10,
+      "language": "zh",
+      "reference": "提醒我明天晚上七点阅读课本",
+      "transcribed": "提醒我明天晚上七點閱讀課本。",
+      "detected": "zh",
+      "editDistance": 4,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "閱讀課本",
+      "actualDate": "2026-12-21T11:00:00.000Z",
+      "sttMs": 2047.4749999999985,
+      "ms": 6747.3445999999985
+    },
+    {
+      "id": 11,
+      "language": "zh",
+      "reference": "明天下午四点练习吉他，提醒我",
+      "transcribed": "明天下午4點聯繫吉他,提醒我。",
+      "detected": "zh",
+      "editDistance": 4,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "聯繫吉他",
+      "actualDate": "2026-12-21T08:00:00.000Z",
+      "sttMs": 2514.6975999999995,
+      "ms": 8269.346000000001
+    },
+    {
+      "id": 12,
+      "language": "zh",
+      "reference": "明天有什么任务？",
+      "transcribed": "Ґен тенюші мҐенул",
+      "detected": "zh",
+      "editDistance": 15,
+      "referenceUnits": 7,
+      "slotOk": false,
+      "sttMs": 11915.748699999996,
+      "ms": 15480.930500000002
+    }
+  ]
+}

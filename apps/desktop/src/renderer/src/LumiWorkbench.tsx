@@ -1,21 +1,31 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { KuroCat } from './components/KuroCat'
+import { KuroCat, CompanionArt, KeyboardArt, keyboardSkins, type KeyboardSkin } from './components/KuroCat'
 import { PetAvatar } from './App'
 import { startVoiceCapture, type VoiceSession } from './voice-capture'
 import type { ChatAnalysis, ChatReply, VoiceResult } from '../../shared/chat-types'
 import './assets/lumi-layout.css'
 import './assets/lumi-reference.css'
 import './assets/lumi-workbench.css'
+import './assets/lumi-pet-art.css'
+import './assets/lumi-adaptive.css'
+import type {PetWindowSettings,PetWindowState} from '../../shared/pet-types'
+import { LumiSelect } from './components/LumiSelect'
 import { AISettingsPanel } from './components/AISettingsPanel'
+import { PrivacyPanel } from './components/PrivacyPanel'
+import type { ClearCategory } from '../../shared/privacy-types'
 import { LiveVoice } from './components/LiveVoice'
 import type { AIMode, AIStatus } from '../../shared/ai-types'
 import {publicTextEligible} from '../../shared/chat-routing'
 import {ChatConsent} from './components/ChatConsent'
+import {ChatArchivePanel} from './components/ChatArchivePanel'
+import {ReminderDemo} from './components/ReminderDemo'
+import {ReasoningBoundary} from './components/ReasoningBoundary'
+import type {ArchiveEntry} from '../../shared/archive-types'
 import {routeLiveTranscript, type LiveTranscriptCursor} from './live-transcript'
+import {EnvironmentOverview,EnvironmentPanel,useEnvironment} from './components/EnvironmentPanel'
 
 type Page = 'home' | 'calendar' | 'tasks' | 'reasoning' | 'chat' | 'characters' | 'style'
 type Character = 'rabbit' | 'kurocat' | 'cloud'
-type Theme = 'lavender' | 'sky' | 'pink' | 'peach' | 'sage'
 type Mode = 'panel' | 'pet'
 type MonthView = 'month' | 'week' | 'agenda'
 type Priority = 'Low' | 'Medium' | 'High' | 'Very High'
@@ -47,17 +57,10 @@ const pages: { id: Page; label: string; icon: IconName }[] = [
   { id: 'reasoning', label: 'Reasoning', icon: 'sparkle' },
   { id: 'chat', label: 'Chat', icon: 'chat' },
   { id: 'characters', label: 'Characters', icon: 'bunny' },
-  { id: 'style', label: 'Style', icon: 'palette' }
-]
-const themes: { id: Theme; label: string; color: string }[] = [
-  { id: 'lavender', label: 'Lavender', color: '#bda1fa' },
-  { id: 'sky', label: 'Periwinkle', color: '#b8d0ff' },
-  { id: 'pink', label: 'Blush Pink', color: '#ffd1e3' },
-  { id: 'peach', label: 'Peach', color: '#ffe2b1' },
-  { id: 'sage', label: 'Mint', color: '#b9e3d2' }
+  { id: 'style', label: 'Settings', icon: 'settings' }
 ]
 const characterNames: Record<Character, string> = {
-  rabbit: 'LUMI · Rabbit', kurocat: 'KuroCat · Classic Black', cloud: 'Mochi · Cloud'
+  rabbit: 'LUMI · Bunny Bot', kurocat: 'LUMI · Star Cat', cloud: 'LUMI · Mochi Cloud'
 }
 type IconName = 'book' | 'droplet' | 'users' | 'coffee' | 'ellipsis' | 'home' | 'calendar' | 'check' | 'sparkle' | 'palette' | 'bunny' | 'chat' | 'bell' |
   'star' | 'chevron-left' | 'chevron-right' | 'plus' | 'clock' | 'bulb' | 'trash' | 'settings' | 'play' |
@@ -155,9 +158,7 @@ function CatCharacter(): React.JSX.Element {
 }
 
 function Portrait({ character, mood = 'happy' }: { character: Character; mood?: 'happy'|'thinking'|'alert'|'neutral' }): React.JSX.Element {
-  if (character === 'cloud') return <CloudCharacter />
-  if (character === 'rabbit') return <PetAvatar mood={mood} onPet={() => undefined} />
-  return <CatCharacter />
+  return <CompanionArt character={character} mood={mood} fallback={character==='cloud'?<CloudCharacter/>:character==='rabbit'?<PetAvatar mood={mood} onPet={()=>undefined}/>:<CatCharacter/>}/>
 }
 
 function FocusRow({ task, onCheck, onWhy }: {
@@ -208,10 +209,26 @@ function MiniTask({ task, onCheck, onWhy, onEdit, compact = false }: {
 
 export default function LumiWorkbench(): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('panel')
+  const [petMenu, setPetMenu] = useState(false)
+  const [petMenuTab,setPetMenuTab] = useState<'main'|'companion'|'accessories'|'resize'>('main')
+  const [petState,setPetState]=useState<PetWindowSettings>(()=>{try{return JSON.parse(localStorage.getItem('lumi-pet-window')||'{}')}catch{return {}}})
+  const [quickPet,setQuickPet]=useState<'chat'|'reminder'|null>(null)
+  const [showKeyboard,setShowKeyboard]=useState(()=>localStorage.getItem('lumi-show-keyboard')!=='false')
+  const [showMouse,setShowMouse]=useState(()=>localStorage.getItem('lumi-show-mouse')!=='false')
+  const [companionChoice,setCompanionChoice]=useState<'auto'|'open'|'closed'>(()=>{const v=localStorage.getItem('lumi-companion-pane');return v==='open'||v==='closed'?v:'auto'})
+  const [viewportWidth,setViewportWidth]=useState(window.innerWidth)
+  const portraitDrag=useRef(false)
+  const pointerDrag=useRef<{id:number;x:number;y:number;kind:'move'|'resize';edge:string;started:boolean;click:'dock'|'pet'|null}|null>(null)
+  const swallowPetClick=useRef(false)
+  const openPetMenu=()=>{setPetMenuTab('main');setPetMenu(true)}
+  const closePetMenu=()=>{setPetMenu(false);setPetMenuTab('main')}
+  const modeTransition = useRef(false)
   const [maximized, setMaximized] = useState(false)
   const [page, setPage] = useState<Page>('home')
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('lumi-theme') as Theme) || 'lavender')
+  const compactCompanion=companionChoice==='closed'||(companionChoice==='auto'&&viewportWidth<(page==='calendar'?1200:950))
   const [character, setCharacter] = useState<Character>(() => (localStorage.getItem('lumi-character') as Character) || 'kurocat')
+  const [keyboard,setKeyboard]=useState<KeyboardSkin>(()=>{const saved=localStorage.getItem('lumi-keyboard');return keyboardSkins.some(k=>k.id===saved)?saved as KeyboardSkin:'lavender'})
+  const [followTyping,setFollowTyping]=useState(()=>localStorage.getItem('lumi-follow-typing')!=='false')
   const [movieMode, setMovieMode] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const [tasks, setTasks] = useState<TaskRecord[]>([])
@@ -245,6 +262,9 @@ export default function LumiWorkbench(): React.JSX.Element {
   const cloudApproved=smartMode&&!!aiStatus?.publicSession
   const [modeBusy,setModeBusy]=useState(false)
   const [chatConsent,setChatConsent]=useState(false)
+  const [showArchive,setShowArchive]=useState(false)
+  const [settingsTab,setSettingsTab]=useState<'general'|'privacy'>('general')
+  const [privacyRefresh,setPrivacyRefresh]=useState(0)
   const pendingSmartSend=useRef<{text:string;voice?:VoiceResult}|null>(null)
   const liveCursor=useRef<LiveTranscriptCursor>({})
   const [streamText,setStreamText]=useState('')
@@ -272,12 +292,16 @@ export default function LumiWorkbench(): React.JSX.Element {
   const [models,setModels] = useState({voice:false,chat:false,chatRunning:false,tts:false})
   const [petActivity,setPetActivity] = useState<PetActivity>('Idle')
   const [reactionSignal,setReactionSignal] = useState(0)
+  const [reasoningTab,setReasoningTab]=useState<'task'|'environment'|'demo'>('task')
+  const reasoningRequest=useRef(0)
+  const environment=useEnvironment(()=>setReactionSignal(v=>v+1))
   const [petReminder,setPetReminder] = useState('')
   const voiceSession = useRef<VoiceSession|null>(null)
   const voiceGeneration = useRef(0)
   const busyRef=useRef(false)
   const messageCounter=useRef(2)
   const chatEnd=useRef<HTMLDivElement|null>(null)
+  const homeChatThread=useRef<HTMLDivElement|null>(null)
   const onLiveTranscript=(event:Parameters<typeof routeLiveTranscript>[1]):void=>{const change=routeLiveTranscript(liveCursor.current,event,()=>messageCounter.current++);liveCursor.current=change.cursor;setMessages(current=>change.update(current))}
   const reminderTimeout=useRef<number|undefined>(undefined)
   const speechGeneration=useRef(0)
@@ -311,7 +335,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     void window.api?.aiStatus().then(setAIStatus).catch(()=>undefined)
     return ()=>{voiceGeneration.current++;voiceSession.current?.cancel();speechGeneration.current++;void window.api?.stopVoice().catch(()=>undefined);window.clearTimeout(reminderTimeout.current)}
   },[])
-  useEffect(()=>{if(page==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'})},[messages,chatBusy,page,streamText])
+  useEffect(()=>{if(page==='chat'||quickPet==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'});else if(page==='home'&&homeChatThread.current){const feed=homeChatThread.current;feed.scrollTop=feed.scrollHeight}},[messages,chatBusy,page,streamText,quickPet])
   const refresh = async (): Promise<void> => {
     if (!window.api?.cognitiveListTasks) return
     try { setTasks(await window.api.cognitiveListTasks() as TaskRecord[]) }
@@ -329,7 +353,7 @@ export default function LumiWorkbench(): React.JSX.Element {
       .catch(error => setAlert('Could not load preferences: ' + errorText(error)))
     return window.api.onReminderFired?.(task => {
       setAlert('🔔 Reminder: ' + task.title + (task.explanation ? ' · '+task.explanation : ''))
-      setPetReminder(task.title);setPetActivity('Reminder');setReactionSignal(v=>v+1)
+      if(!task.silent)window.api?.petExpand();setPetReminder(task.title);setPetActivity('Reminder');setReactionSignal(v=>v+1)
       window.clearTimeout(reminderTimeout.current);reminderTimeout.current=window.setTimeout(()=>{setPetActivity('Idle');setPetReminder('')},12000)
       void refresh()
     })
@@ -338,8 +362,16 @@ export default function LumiWorkbench(): React.JSX.Element {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
-  useEffect(() => { localStorage.setItem('lumi-theme', theme) }, [theme])
+  useEffect(()=>{localStorage.removeItem('lumi-theme');const resize=()=>setViewportWidth(window.innerWidth);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[])
+  useEffect(()=>window.api?.onPetState((s:PetWindowState)=>{setPetState(s);if(!s.dragging)localStorage.setItem('lumi-pet-window',JSON.stringify({...s,collapsed:false,quick:false,dockPreview:null,dragging:false}))}),[])
+  useEffect(()=>{localStorage.setItem('lumi-show-keyboard',String(showKeyboard));localStorage.setItem('lumi-show-mouse',String(showMouse))},[showKeyboard,showMouse])
+  useEffect(()=>localStorage.setItem('lumi-companion-pane',companionChoice),[companionChoice])
+  useEffect(()=>{if(mode==='pet')window.api?.petHold(petMenu||!!quickPet)},[mode,petMenu,quickPet])
+  useEffect(()=>{if(mode==='pet'&&quickPet==='reminder'&&!modalOpen){setQuickPet(null);void window.api?.petQuick(false)}},[mode,quickPet,modalOpen])
+  useEffect(()=>{if(mode!=='pet'||petState.collapsed||quickPet)return;const wheel=(e:WheelEvent)=>{if(e.ctrlKey){e.preventDefault();window.api?.petSize((petState.size??100)+(e.deltaY<0?5:-5))}};window.addEventListener('wheel',wheel,{passive:false});return()=>window.removeEventListener('wheel',wheel)},[mode,petState.size,petState.collapsed,quickPet])
   useEffect(() => { localStorage.setItem('lumi-character', character) }, [character])
+  useEffect(() => { localStorage.setItem('lumi-keyboard',keyboard) },[keyboard])
+  useEffect(()=>{localStorage.setItem('lumi-follow-typing',String(followTyping));void window.api?.setKeyboardFollow(followTyping).catch(error=>console.error('Keyboard reaction setting',error))},[followTyping])
 
   const examples = useMemo<TaskRecord[]>(() => {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0)
@@ -416,14 +448,81 @@ export default function LumiWorkbench(): React.JSX.Element {
   const toggleMaximize = async (): Promise<void> => {
     if (window.api?.toggleMaximize) setMaximized(await window.api.toggleMaximize())
   }
-  const changeMode = (target: Mode): void => {
-    if(voiceState==='starting'||voiceState==='listening')cancelVoice()
-    setLiveActive(false);void window.api?.liveStop()
-    setMaximized(false)
-    setMode(target)
-    void window.api?.setWindowMode(target)
+  const changeMode = (target: Mode, drop=false): void => {
+    if (target === mode || modeTransition.current) return
+    modeTransition.current = true
+    void (async () => {
+      try {
+        const result=drop?await window.api?.petDrop(followTyping,petState):await window.api?.setWindowMode(target,followTyping,petState)
+        if(drop&&!result)return
+        closePetMenu();setQuickPet(null);setChatConsent(false);pendingSmartSend.current=null
+        if(voiceState!=='idle')cancelVoice()
+        setLiveActive(false);void window.api?.liveStop()
+        setMaximized(target==='panel'&&result===true)
+        setMode(target)
+      } catch (error) {
+        setAlert('Unable to switch window: '+errorText(error))
+      } finally { modeTransition.current = false }
+    })()
   }
-  const showPage = (target: Page): void => { if(target!=='chat'){setChatConsent(false);pendingSmartSend.current=null;liveCursor.current={};setLiveActive(false);void window.api?.liveStop()} if(target!=='chat' && (voiceState==='starting'||voiceState==='listening'))cancelVoice(); setPage(target); setAlert('') }
+  const openQuickPet=async(kind:'chat'|'reminder')=>{
+    if(!await window.api?.petQuick(true,kind))return
+    closePetMenu();setQuickPet(kind)
+    if(kind==='reminder')openTask(dayKey(now))
+  }
+  const closeQuickPet=()=>{if(voiceState!=='idle')cancelVoice();setChatConsent(false);pendingSmartSend.current=null;setQuickPet(null);void window.api?.petQuick(false)}
+  // One stable pointer capture on the root survives the live pet/dock visual swap.
+  const petPointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    if(mode!=='pet'||event.button!==0||!(event.target instanceof Element))return
+    // An entirely new press invalidates any stale session.
+    if(pointerDrag.current?.started)window.api?.petDragEnd()
+    pointerDrag.current=null;swallowPetClick.current=false
+    const target=event.target,resize=target.closest<HTMLElement>('[data-pet-resize]')
+    const moving=target.closest('#livePetCanvas,.l3-dock-handle,.l3-quick-titlebar,.l3-pet-tools,.l3-pet-drag-surface')
+    const dock=!!target.closest('.l3-dock-handle')
+    if(!resize&&(!moving||!dock&&target.closest('button,input,select,a')&&!target.closest('#livePetCanvas')))return
+    const click=dock?'dock':target.closest('#livePetCanvas')?'pet':null
+    pointerDrag.current={id:event.pointerId,x:event.screenX,y:event.screenY,kind:resize?'resize':'move',edge:resize?.dataset.petResize??'',started:false,click}
+    // Capture on the stable root before the mouse leaves the thin edge or moves the native window.
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if(resize){
+      pointerDrag.current.started=true;swallowPetClick.current=true
+      window.api?.petDragStart('resize',pointerDrag.current.edge,event.screenX,event.screenY,true)
+    }
+  }
+  const petPointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    const d=pointerDrag.current;if(!d||d.id!==event.pointerId)return
+    if((event.buttons&1)===0){
+      pointerDrag.current=null;swallowPetClick.current=true
+      if(d.started)window.api?.petDragEnd()
+      if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)
+      return
+    }
+    if(!d.started&&Math.hypot(event.screenX-d.x,event.screenY-d.y)>=3){
+      d.started=true;swallowPetClick.current=true
+      window.api?.petDragStart(d.kind,d.edge,d.x,d.y,true)
+    }
+    if(d.started){event.preventDefault();window.api?.petDragMove(event.screenX,event.screenY)}
+  }
+  const petPointerEnd=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    const d=pointerDrag.current;if(!d||d.id!==event.pointerId)return
+    if(event.type==='lostpointercapture'&&event.target!==event.currentTarget)return
+    pointerDrag.current=null;swallowPetClick.current=true
+    if(d.started)window.api?.petDragEnd()
+    else if(event.type==='pointerup'){
+      if(d.click==='dock')window.api?.petExpand()
+      else if(d.click==='pet')changeMode('panel')
+    }
+    if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+  useEffect(()=>{
+    const stop=()=>{if(pointerDrag.current?.started)window.api?.petDragEnd();pointerDrag.current=null;swallowPetClick.current=true}
+    window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop)
+    return()=>{window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',stop);stop()}
+  },[])
+  const petEdges=()=> (['n','ne','e','se','s','sw','w','nw'] as const).map(edge=><div key={edge} aria-hidden="true" className={'l3-pet-resize l3-pet-resize-'+edge} data-pet-resize={edge}/>)
+  const showPage = (target: Page): void => { const chatSurface=target==='chat'||target==='home'; if(!chatSurface){setChatConsent(false);pendingSmartSend.current=null;if(voiceState!=='idle')cancelVoice()} if(target!=='chat'){liveCursor.current={};setLiveActive(false);void window.api?.liveStop()} if(target==='style')setSettingsTab('general');setPage(target);setAlert('') }
 
   const openTask = (from: string = selectedDay, title = ''): void => {
     let date = new Date(from + 'T18:00:00')
@@ -485,6 +584,7 @@ export default function LumiWorkbench(): React.JSX.Element {
       setSelectedDay(dayOf(created.dueAt))
       setMonthDate(new Date(new Date(created.dueAt).getFullYear(), new Date(created.dueAt).getMonth(), 1))
       await refresh()
+      if(quickPet==='reminder'){setPetReminder('Task saved: '+created.title);setPetActivity('Reminder');window.clearTimeout(reminderTimeout.current);reminderTimeout.current=window.setTimeout(()=>{setPetReminder('');setPetActivity('Idle')},6000)}
       setAlert((editingTaskId ? 'Task updated' : 'Task created') + ' — calendar and reasoning updated.' + reminderWarning)
     } catch (e) { setAlert(errorText(e)) }
     finally { setLoading(false) }
@@ -517,14 +617,17 @@ export default function LumiWorkbench(): React.JSX.Element {
     catch (e) { setAlert(errorText(e)) }
   }
   const openReasoning = async (task: TaskRecord): Promise<void> => {
-    setPage('reasoning')
+    const request=++reasoningRequest.current
+    setPage('reasoning');setReasoningTab('task');setReason(null);setReminderContext(null)
     if (task.demo) { setSelectedReasoning(null); setReason(null); setReminderContext(null);return }
     setSelectedReasoning(task.id);setReminderContext(null)
     try {
       const traces = await window.api?.cognitiveListTraces(task.id) as { decision: Decision }[] | undefined
+      if(request!==reasoningRequest.current)return
       setReason(traces?.at(-1)?.decision ?? null)
-      setReminderContext(await window.api.cognitiveReminderContext(task.id) as typeof reminderContext)
-    } catch (e) { setAlert(errorText(e)) }
+      const context=await window.api.cognitiveReminderContext(task.id) as typeof reminderContext
+      if(request===reasoningRequest.current)setReminderContext(context)
+    } catch (e) { if(request===reasoningRequest.current)setAlert(errorText(e)) }
   }
   const sendChatText = async (text: string, source: 'text'|'voice' = 'text', voice?: VoiceResult, approved=false): Promise<void> => {
     if(!text.trim()||busyRef.current||liveActive||modeBusy)return
@@ -563,7 +666,7 @@ export default function LumiWorkbench(): React.JSX.Element {
         voiceSession.current=null;setVoiceState('transcribing');setPetActivity('Thinking')
         void window.api.transcribeVoice(wav,voiceLanguage).then(result=>{
           if(generation!==voiceGeneration.current)return
-          setVoiceState('idle');if(smartMode&&aiStatus?.hasKey&&!chatPending&&publicTextEligible(result.text)){setChatInput(result.text);setVoiceDraft(result);setPetActivity('Idle');setVoiceError('Review the transcription before sending.')}else void sendChatText(result.text,'voice',result,false)
+          setVoiceState('idle');if(voiceLanguage==='zh'||result.language==='zh'||/[\u3400-\u9fff]/.test(result.text)||(smartMode&&aiStatus?.hasKey&&!chatPending&&publicTextEligible(result.text))){setChatInput(result.text);setVoiceDraft(result);setPetActivity('Idle');setVoiceError('Review the transcription before sending. You can edit the text or record again.')}else void sendChatText(result.text,'voice',result,false)
         }).catch(error=>{if(generation===voiceGeneration.current){setVoiceError(errorText(error));setVoiceState('idle');setPetActivity('Idle')}})
       },message=>{if(generation===voiceGeneration.current){voiceSession.current=null;setVoiceError(message);setVoiceState('idle');setPetActivity('Idle')}})
       if(generation!==voiceGeneration.current){session.cancel();return}
@@ -575,36 +678,63 @@ export default function LumiWorkbench(): React.JSX.Element {
     catch(error){setAlert(errorText(error))}
   }
   const petMood = petActivity==='Listening'||petActivity==='Thinking'?'thinking':petActivity==='Reminder'?'alert':'happy'
-  const shiftMonth = (step: number): void => setMonthDate(old => new Date(old.getFullYear(), old.getMonth() + step, 1))
+  const shiftMonth = (step: number): void => {const next=new Date(monthDate.getFullYear(),monthDate.getMonth()+step,1);const old=new Date(selectedDay+'T12:00:00');const last=new Date(next.getFullYear(),next.getMonth()+1,0).getDate();setMonthDate(next);setSelectedDay(dayKey(new Date(next.getFullYear(),next.getMonth(),Math.min(old.getDate(),last))))}
   const selectDate = (date: Date): void => { setSelectedDay(dayKey(date)); setMonthDate(new Date(date.getFullYear(), date.getMonth(), 1)) }
 
-  const companion = <aside className="l3-companion">
+  // Both chat surfaces share the same conversation, draft, transport and privacy controls.
+  const chatMessages = <>{messages.map(m => <div className={'l3-message '+m.who} key={m.id}>
+              {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}
+              <div className="l3-message-content"><p>{m.text}</p>
+                {m.liveInterrupted&&<small className="l3-model-label">Interrupted</small>}
+                {m.voice&&<div className="l3-voice-meta"><Icon name="mic" size={13}/> Voice · {m.voice.language.toUpperCase()} · {m.voice.seconds.toFixed(1)}s · {m.voice.signalDb} dBFS</div>}
+                {m.analysis?.filter(a=>a.intent!=='conversation').map((a,i)=><div className="l3-chat-analysis" key={i}>
+                  <div className="l3-analysis-heading"><Icon name="sparkle" size={16}/><strong>{a.intent==='create'?'Task analysis':a.intent[0].toUpperCase()+a.intent.slice(1)}</strong>{a.priority&&<span className={'l3-priority p-'+a.priority.toLowerCase().replace(' ','-')}>{a.priority}</span>}</div>
+                  {a.title&&<dl><dt>Task</dt><dd>{a.title}</dd>{a.dueAt&&<><dt>Deadline</dt><dd>{new Date(a.dueAt).toLocaleString('en-MY',{dateStyle:'medium',...(a.dueAt.includes('T')?{timeStyle:'short'}:{})})}</dd></>}{a.importance!==undefined&&<><dt>Importance</dt><dd>{a.importance}/5</dd></>}{a.workloadHours!==undefined&&<><dt>Effort</dt><dd>{a.workloadHours} h</dd></>}{a.remindMinutes!==undefined&&<><dt>Reminder</dt><dd>{reminderLabel(a.remindMinutes)}{a.remindMinutes>0?' before deadline':''}</dd></>}{a.score!==undefined&&<><dt>Fuzzy score</dt><dd>{a.score.toFixed(1)}/100</dd></>}</dl>}
+                  {!!a.assumptions?.length&&<small>{a.assumptions.join(' · ')}</small>}
+                  {!!a.missing?.length&&<small className="l3-analysis-missing">Needs: {a.missing.join(', ')}</small>}
+                  {!!a.conflicts?.length&&<div className="l3-conflict-warning"><strong>Possible schedule conflict</strong>{a.conflicts.map((c,j)=><small key={j}>{c.message}</small>)}</div>}{a.reason&&<details><summary>Why this suggestion?</summary><p>{a.reason}</p></details>}
+                </div>)}
+
+              </div>
+            </div>)}{chatBusy&&streamText&&<div className="l3-message lumi"><div className="l3-message-content"><p>{streamText}</p></div></div>}{chatBusy&&!streamText&&<div className="l3-message lumi"><span className="l3-chat-star">✦</span><span className="l3-live-typing" role="status">Thinking <i/><i/><i/></span></div>}</>
+  const chatActions = (chatPending||undoAvailable)&&<div className="l3-chat-actions">{chatPending&&<>{chatConfirmable&&<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Confirm')}>Confirm</button>}<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Cancel')}>Cancel</button></>}{undoAvailable&&<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Undo')}>Undo recent creation</button>}</div>
+  const chatVoiceFeedback = <>{voiceState!=='idle'&&<div className="l3-voice-status" role="status"><span>{voiceState==='starting'?'Opening microphone…':voiceState==='listening'?'Listening · pause to finish':'Transcribing locally…'}</span>{voiceState==='listening'&&<span className="l3-voice-wave" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{height:4+voiceLevel*(9+(i%3)*11)}}/>)}</span>}<button type="button" onClick={cancelVoice}>Cancel</button></div>}
+            {voiceError&&<p className="l3-voice-error" role="alert">{voiceError}</p>}</>
+  const chatForm = <form className="l3-chat-form" onSubmit={sendChat}><button type="button" className={'l3-mic-button'+(voiceState==='listening'?' recording':'')} title={voiceState==='listening'?'Finish recording':'Start voice input'} aria-label={voiceState==='listening'?'Finish recording':'Start voice input'} disabled={modeBusy||liveActive||chatBusy||voiceState==='starting'||voiceState==='transcribing'} onClick={()=>void toggleVoice()}><Icon name={voiceState==='listening'?'stop':'mic'}/></button>
+              <input value={chatInput} maxLength={2000} disabled={modeBusy||liveActive||chatBusy||voiceState!=='idle'} onChange={e=>setChatInput(e.target.value)} placeholder={page==='home'?'Message LUMI…':'Remind me to study tomorrow at 5 PM…'} aria-label="Message LUMI"/><button type="submit" disabled={modeBusy||liveActive||!chatInput.trim()||chatBusy||voiceState!=='idle'} aria-label="Send message"><Icon name="send"/></button></form>
+  const restoreArchive=async(entry:ArchiveEntry):Promise<void>=>{await window.api.aiResetChat();liveCursor.current={};setMessages(entry.messages.map(m=>({id:messageCounter.current++,...m})));setChatInput('');setVoiceDraft(undefined);setStreamText('');setChatPending(false);setChatConfirmable(false);setUndoAvailable(false);setAIStatus(await window.api.aiPublicSession(false))}
+  const onDataChanged=async(category?:ClearCategory):Promise<void>=>{
+    if(category==='tasks'){setTasks(await window.api.cognitiveListTasks() as TaskRecord[]);setPreferences(await window.api.cognitiveGetPreferences() as UserPreferences);reasoningRequest.current++;setSelectedReasoning(null);setReason(null);setReminderContext(null);setPetReminder('')}
+    if(category==='tasks'||category==='memories'||category==='session'||category==='key'){
+      liveCursor.current={};setMessages([{id:messageCounter.current++,who:'lumi',text:'New conversation. How can I help?'}]);setChatPending(false);setChatConfirmable(false);setUndoAvailable(false);setChatInput('');setVoiceDraft(undefined);setStreamText('');setAIStatus(await window.api.aiStatus())
+    }
+  }
+  const chatConsentDialog = chatConsent&&<ChatConsent kind="chat" onCancel={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{await changeAIMode('offline');if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,false)})()}} onConfirm={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{const approved=await setPublicChat(true);if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,approved)})()}}/>
+
+  const companion = compactCompanion?<aside className="l3-companion-rail"><button type="button" title="Show companion" aria-label="Show companion" onClick={()=>setCompanionChoice('open')}><Icon name="chevron-left" size={18}/><Portrait character={character}/></button></aside>:<aside className="l3-companion">
     <div className={"l3-character-portrait activity-"+petActivity.toLowerCase()}>
       <span className="l3-star-deco deco-a">✦</span><span className="l3-star-deco deco-b">✧</span>
-      <Portrait character={character} mood={petMood} />
+      <button type="button" className="l3-portrait-action" draggable title="Click or drag to desktop pet" aria-label="Open desktop pet from companion" onDragStart={event=>{portraitDrag.current=true;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-lumi-companion','lumi');const canvas=event.currentTarget.querySelector('canvas');if(canvas)event.dataTransfer.setDragImage(canvas,canvas.clientWidth/2,canvas.clientHeight/2)}} onDragEnd={()=>{changeMode('pet',true);window.setTimeout(()=>{portraitDrag.current=false},250)}} onClick={()=>{if(!portraitDrag.current)changeMode('pet')}}><Portrait character={character} mood={petMood}/></button>
       <div className="l3-nameplate">✧ &nbsp; LUMI &nbsp; ✧</div>
-      <p>{petActivity==='Idle'?'Your cognitive companion':petActivity+'…'}</p>
+      <p>{petActivity==='Idle'?'Click or drag to desktop':petActivity+'…'}</p><button className="l3-hide-companion" type="button" title="Hide companion pane" aria-label="Hide companion pane" onClick={()=>setCompanionChoice('closed')}><Icon name="chevron-right" size={16}/></button>
     </div>
     <section className="l3-switch-panel">
-      <div className="l3-section-inline"><h3>Switch Companion</h3><Icon name="refresh" size={18}/></div>
+      <div className="l3-section-inline"><h3>Switch Companion</h3><button type="button" className="lumi-collection-link" onClick={()=>showPage('characters')} title="Customize companion and keyboard" aria-label="Customize companion and keyboard"><Icon name="palette" size={18}/></button></div>
       <div className="l3-characters">
         {(['rabbit', 'kurocat', 'cloud'] as Character[]).map(char =>
           <button type="button" key={char} title={characterNames[char]} aria-label={'Choose ' + characterNames[char]}
             aria-pressed={character === char} className={'l3-character-choice' + (character === char ? ' selected' : '')}
             onClick={() => setCharacter(char)}>
-            <div className="l3-mini-portrait">{char === 'rabbit' ? <svg viewBox="0 0 110 110" aria-hidden="true"><path d="M32 44Q17 11 32 7Q44 3 49 38M61 38Q65 3 78 7Q93 11 78 44" fill="#fffdf7" stroke="#6a59af" strokeWidth="4" strokeLinecap="round"/><path d="M32 15l10 23M78 15L68 38" stroke="#f8c8d9" strokeWidth="5" strokeLinecap="round"/><rect x="25" y="75" width="60" height="31" rx="15" fill="#fdfbf7" stroke="#6555aa" strokeWidth="3"/><rect x="17" y="36" width="76" height="51" rx="23" fill="#fffdf8" stroke="#6253a9" strokeWidth="4"/><circle cx="16" cy="62" r="11" fill="#a5caff" stroke="#6253a9" strokeWidth="3"/><circle cx="94" cy="62" r="11" fill="#a5caff" stroke="#6253a9" strokeWidth="3"/><rect x="29" y="46" width="52" height="32" rx="15" fill="#302d4c"/><rect x="42" y="54" width="5" height="13" rx="3" fill="#bdeeff"/><rect x="64" y="54" width="5" height="13" rx="3" fill="#bdeeff"/><path d="M50 88l5-7 5 7-5 9Z" fill="#ffe4a4"/></svg> : <Portrait character={char}/>}</div>
+            <div className="l3-mini-portrait"><Portrait character={char}/></div>
             {character === char && <span className="l3-choice-check">✓</span>}
           </button>
         )}
       </div>
     </section>
-    <section className="l3-theme-panel">
-      <div className="l3-section-inline"><h3><Icon name="palette" size={18}/> Theme Color</h3></div>
-      <div className="l3-theme-dots">{themes.map(item =>
-        <button type="button" key={item.id} title={item.label} aria-label={item.label} aria-pressed={theme === item.id}
-          className={'l3-theme-dot' + (theme === item.id ? ' active' : '')}
-          style={{background:item.color}} onClick={() => setTheme(item.id)}/>)}</div>
-      <small>{themes.find(t => t.id === theme)?.label}</small>
+    <section className="l3-theme-panel l3-keyboard-panel">
+      <div className="l3-section-inline"><h3>Switch Keyboard</h3></div>
+      <div className="l3-keyboard-choices">{keyboardSkins.map(k=><button type="button" key={k.id} title={k.label} aria-label={'Choose '+k.label} aria-pressed={keyboard===k.id} className={keyboard===k.id?'selected':''} onClick={()=>setKeyboard(k.id)}><KeyboardArt keyboard={k.id}/></button>)}</div>
+      <small>{keyboardSkins.find(k=>k.id===keyboard)?.label}</small>
     </section>
   </aside>
 
@@ -623,10 +753,10 @@ export default function LumiWorkbench(): React.JSX.Element {
         {(view === 'week' ? weekDays : calendarDays).map(date => {
           const key = dayKey(date)
           const events = sorted.filter(t => dayOf(t.dueAt) === key)
-          return <button type="button" key={key} onClick={() => selectDate(date)}
+          return <button type="button" key={key} onClick={() => selectDate(date)} aria-label={prettyDay(date)+', '+events.length+' tasks'}
             className={'l3-day-cell' + (key === selectedDay ? ' chosen' : '') + (key === dayKey(now) ? ' today' : '') +
               (date.getMonth() !== monthDate.getMonth() && view !== 'week' ? ' outside' : '')}>
-            <span className="l3-day-number">{date.getDate()}</span>
+            <span className="l3-day-number">{date.getDate()}</span>{events.length>0&&<span className="l3-day-compact-count">{events.length} <span>task{events.length===1?'':'s'}</span></span>}
             {events.slice(0, view === 'week' ? 5 : 2).map(event =>
               <span className={'l3-event-chip importance-'+event.importance} key={event.id} title={event.title}>{event.title}</span>)}
             {events.length > (view === 'week' ? 5 : 2) && <span className="l3-more">+{events.length-(view === 'week'?5:2)} more</span>}
@@ -641,12 +771,59 @@ export default function LumiWorkbench(): React.JSX.Element {
       <button type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={14}/> New task</button></div>
   </div>
 
-  return <div className={'l3-app' + (mode === 'pet' ? ' is-pet' : '') + (maximized ? ' is-maximized' : '') + ' theme-' + theme}>
-    <KuroCat mode={mode} enabled={mode === 'pet' && character === 'kurocat'} movieMode={movieMode} reactionSignal={reactionSignal} onOpenPanel={() => changeMode('panel')}/>
-    {mode === 'pet' ? <div className="l3-pet-viewport" onDoubleClick={() => changeMode('panel')}>
-      {petReminder && <button className="l3-pet-reminder" onClick={()=>{changeMode('panel');showPage('tasks')}}><Icon name="bell" size={16}/><span>{petReminder}</span></button>}
-      {character === 'rabbit' && <PetAvatar mood={petMood} onPet={() => undefined} onOpenPanel={() => changeMode('panel')}/>}
-      {character === 'cloud' && <button type="button" className="l3-cloud-floating" onClick={() => changeMode('panel')}><CloudCharacter/><span>Open LUMI</span></button>}
+  const taskEditorContent = !preview?.ok ? <form onSubmit={prepareTask} className="l3-modal-form">
+        <label>Task name<input required value={draftTitle} maxLength={120} onChange={e=>setDraftTitle(e.target.value)} placeholder="Finish Cognitive Computing assignment"/></label>
+        <label>Deadline<input required type="datetime-local" value={draftDate} onChange={e=>setDraftDate(e.target.value)}/></label>
+        <div className="l3-field-row"><div className="l3-form-field"><span>Importance (1–5)</span><LumiSelect label="Importance (1–5)" value={draftImportance} onChange={setDraftImportance} options={['Low','Low–medium','Medium','High','Very important'].map((label,i)=>({value:String(i+1),label:(i+1)+' — '+label}))}/></div>
+        <label>Estimated workload (hours)<input required type="number" min=".5" max="40" step=".5" value={draftWorkload} onChange={e=>setDraftWorkload(e.target.value)}/></label></div>
+        <div className="l3-form-field"><span>Remind me</span><LumiSelect label="Remind me" value={draftReminder} onChange={setDraftReminder} options={valueOptions(Number(draftReminder)).map(minutes=>({value:String(minutes),label:reminderLabel(minutes)+(minutes>0?' before':'')}))}/></div>
+        {alert && <p className="l3-validation" role="alert">{alert}</p>}
+        <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':editingTaskId ? 'Review task changes' : 'Review priority & save'}</button>
+      </form> : <div className="l3-modal-review">
+        <div className="l3-preview-result"><span>Suggested Priority</span><strong>{preview.preview.decision.priority}</strong><b>{preview.preview.decision.score.toFixed(1)} / 100</b></div>
+        <p>{preview.preview.decision.explanation}</p>{!!preview.preview.conflicts?.length&&<div className="l3-conflict-warning"><strong>Possible schedule conflict</strong>{preview.preview.conflicts.map((c,i)=><small key={i}>{c.message}</small>)}</div>}
+        <div className="l3-modal-actions"><button type="button" onClick={dismissModal}>Cancel</button>
+          <button type="button" className="l3-primary-btn" disabled={loading} onClick={()=>void confirmTask()}><Icon name="check" size={17}/>{loading?'Saving...':editingTaskId ? 'Confirm update' : 'Confirm & save'}</button></div>
+      </div>
+
+  return <div className={'l3-app theme-lavender'+(mode==='pet'?' is-pet':'')+(maximized?' is-maximized':'')+(compactCompanion?' companion-collapsed':'')+(petState.collapsed&&mode==='pet'?' pet-docked':'')+(quickPet&&mode==='pet'?' pet-quick':'')+(petState.dockPreview&&mode==='pet'?' pet-dock-preview preview-'+petState.dockPreview:'')+(petState.dragging&&mode==='pet'?' pet-gesture':'')+(page==='calendar'?' page-calendar':'')}
+    onPointerDownCapture={petPointerDown} onPointerMoveCapture={petPointerMove} onPointerUpCapture={petPointerEnd} onPointerCancelCapture={petPointerEnd} onLostPointerCapture={petPointerEnd}
+    onClickCapture={event=>{if(mode==='pet'&&swallowPetClick.current&&event.detail>0){swallowPetClick.current=false;event.preventDefault();event.stopPropagation()}}}
+    onContextMenuCapture={event=>{if(mode==='pet'&&!petState.collapsed&&!quickPet){event.preventDefault();event.stopPropagation();openPetMenu()}}}>
+    <KuroCat mode={mode} enabled={mode==='pet'&&!petState.collapsed&&!quickPet} character={character} keyboard={keyboard} followTyping={followTyping} movieMode={movieMode} reactionSignal={reactionSignal} showKeyboard={showKeyboard} showMouse={showMouse} onOpenPanel={()=>changeMode('panel')}/>
+    {mode==='pet' ? petState.collapsed?<button type="button" className={'l3-dock-handle '+(petState.dock||'right')} aria-label="Expand desktop companion" title="Click or drag to expand LUMI" onClick={()=>window.api?.petExpand()}><Icon name={petState.dock==='left'?'chevron-right':'chevron-left'} size={12}/></button>:quickPet?<div className={'l3-quick-pet quick-'+quickPet} role="dialog" aria-label={quickPet==='chat'?'Quick chat':'Create task'}>
+      <header className="l3-quick-titlebar"><div className="l3-quick-heading"><span className="l3-quick-emblem"><Icon name={quickPet==='chat'?'chat':'calendar'} size={19}/></span><strong>{quickPet==='chat'?'Chat with LUMI':'New Task'}</strong></div><div className="l3-quick-window-actions"><button type="button" title="Open full LUMI window" aria-label="Open LUMI" onClick={()=>changeMode('panel')}><Icon name="monitor" size={17}/></button><button type="button" title="Return to desktop pet" aria-label={quickPet==='reminder'?'Close form':'Close quick panel'} onClick={()=>{if(quickPet==='reminder')dismissModal();else closeQuickPet()}}><Icon name="close" size={17}/></button></div></header>
+      {quickPet==='chat'?<div className="l3-quick-chat-body"><div className="l3-quick-feed">{chatMessages}<div ref={chatEnd}/></div><div className="l3-quick-composer">{chatActions}{chatVoiceFeedback}{chatForm}<small>{smartMode?'Smart Mode · cloud approval required':'Private Mode · on-device'}</small></div>{chatConsentDialog}</div>:<div className="l3-quick-task-body">{taskEditorContent}</div>}
+      {petEdges()}
+    </div>:<div className="l3-pet-viewport">
+      <div className="l3-pet-drag-surface" aria-hidden="true"/>
+      <div className="l3-pet-tools">
+        <button type="button" className="l3-pet-open" onClick={()=>changeMode('panel')} title="Return to the LUMI window"><Icon name="monitor" size={14}/> Open LUMI</button>
+        <button type="button" className="l3-pet-options" aria-label="Desktop pet options" aria-expanded={petMenu} onClick={()=>petMenu?closePetMenu():openPetMenu()}>···</button>
+        <button type="button" title="Resize desktop pet (Ctrl + mouse wheel or drag an edge)" aria-label="Resize desktop pet" onClick={()=>{openPetMenu();setPetMenuTab('resize')}}>↔</button>
+      </div>
+      {petMenu&&<div className="l3-pet-menu" role="menu">
+        {petMenuTab!=='main'&&<button role="menuitem" type="button" onClick={()=>setPetMenuTab('main')}><Icon name="chevron-left" size={14}/> Back</button>}
+        {petMenuTab==='main'&&<>
+          <button role="menuitem" type="button" onClick={()=>changeMode('panel')}><Icon name="monitor" size={16}/> Open LUMI</button>
+          <button role="menuitem" type="button" onClick={()=>void openQuickPet('chat')}><Icon name="chat" size={16}/> Quick chat</button>
+          <button role="menuitem" type="button" onClick={()=>void openQuickPet('reminder')}><Icon name="bell" size={16}/> Quick reminder</button>
+          <button role="menuitem" type="button" onClick={()=>setPetMenuTab('companion')}>Switch companion <Icon name="chevron-right" size={14}/></button>
+          <button role="menuitem" type="button" onClick={()=>setPetMenuTab('accessories')}>Keyboard &amp; accessories <Icon name="chevron-right" size={14}/></button>
+          <button role="menuitem" type="button" onClick={()=>setPetMenuTab('resize')}>Resize · {petState.size??100}%</button>
+          <button role="menuitemcheckbox" aria-checked={followTyping} type="button" onClick={()=>setFollowTyping(v=>!v)}>{followTyping?'✓ ':''}Follow typing</button>
+          <button role="menuitemcheckbox" aria-checked={petState.alwaysOnTop!==false} type="button" onClick={()=>window.api?.petPreferences(petState.edgeDock!==false,petState.alwaysOnTop===false)}>{petState.alwaysOnTop!==false?'✓ ':''}Always on top</button>
+          <button role="menuitemcheckbox" aria-checked={petState.edgeDock!==false} type="button" onClick={()=>window.api?.petPreferences(petState.edgeDock===false,petState.alwaysOnTop!==false)}>{petState.edgeDock!==false?'✓ ':''}Auto-hide at screen edge</button>
+          <button role="menuitem" type="button" onClick={()=>{setMovieMode(v=>!v);closePetMenu()}}><Icon name="play" size={16}/> {movieMode?'Exit movie mode':'Movie mode'}</button>
+          <button role="menuitem" type="button" onClick={()=>{closePetMenu();window.api?.minimizeWindow()}}>Minimize pet</button>
+        </>}
+        {petMenuTab==='companion'&&(['rabbit','kurocat','cloud'] as Character[]).map(char=><button role="menuitemradio" aria-checked={character===char} key={char} type="button" onClick={()=>setCharacter(char)}>{character===char?'✓ ':''}{characterNames[char]}</button>)}
+        {petMenuTab==='accessories'&&<>{keyboardSkins.map(k=><button role="menuitemradio" type="button" key={k.id} aria-checked={keyboard===k.id} onClick={()=>setKeyboard(k.id)}>{keyboard===k.id?'✓ ':''}{k.label}</button>)}<button role="menuitemcheckbox" type="button" aria-checked={showKeyboard} onClick={()=>setShowKeyboard(v=>!v)}>{showKeyboard?'✓ ':''}Show keyboard</button><button role="menuitemcheckbox" type="button" aria-checked={showMouse} onClick={()=>setShowMouse(v=>!v)}>{showMouse?'✓ ':''}Show mouse</button></>}
+        {petMenuTab==='resize'&&<><label className="l3-pet-size-label">Size: {petState.size??100}%<input aria-label="Desktop pet size" type="range" min={50} max={180} step={5} value={petState.size??100} onChange={e=>window.api?.petSize(Number(e.target.value))}/></label><div className="l3-pet-size-presets">{[50,75,100,125,150,180].map(n=><button key={n} type="button" aria-pressed={(petState.size??100)===n} onClick={()=>window.api?.petSize(n)}>{n}%</button>)}</div></>}
+        <button role="menuitem" type="button" onClick={closePetMenu}>Close menu</button>
+      </div>}
+      {petReminder&&<button className="l3-pet-reminder" onClick={()=>{changeMode('panel');showPage('tasks')}}><Icon name="bell" size={16}/><span>{petReminder}</span></button>}
+      {!petMenu&&petEdges()}
     </div> : <div className="l3-window">
       <header className="l3-header">
         <div className="l3-brand drag-handle" onDoubleClick={() => void toggleMaximize()}><span className="l3-brand-icon"><Icon name="sparkle" size={26}/></span><b>LUMI</b><small>cognitive companion</small><span className="l3-header-glitter">✦</span></div>
@@ -673,6 +850,7 @@ export default function LumiWorkbench(): React.JSX.Element {
             <div className="l3-sample-strip"><Icon name="info" size={14}/> Sample schedule shown for illustration — not saved.
               <button type="button" onClick={() => setShowExamples(false)}>Hide samples</button></div>}
           {page === 'home' && <div className="l3-home">
+            <EnvironmentOverview env={environment} onDetails={()=>{showPage('reasoning');setReasoningTab('environment')}}/>
             <div className="l3-home-top">
               <section className="l3-card l3-focus">
                 <div className="l3-card-heading cloud"><Icon name="star" size={22}/><h2>Today&apos;s Focus</h2><span>{prettyDay(now)}</span></div>
@@ -694,15 +872,17 @@ export default function LumiWorkbench(): React.JSX.Element {
             <div className="l3-home-bottom">
               <section className="l3-card l3-chat-preview">
                 <div className="l3-card-heading compact"><Icon name="chat"/><h2>Chat</h2><button type="button" onClick={() => showPage('chat')}>Open Chat →</button></div>
-                <div className="l3-chat-preview-thread" aria-label="Example conversation">
-                  <div className="l3-chat-demo-line lumi"><span className="l3-chat-star">✦</span><p>Hi! I&apos;m LUMI.<br/>How can I help you today? <span aria-hidden="true">✦</span></p></div>
-                  <div className="l3-chat-demo-line user"><p>Can you help me plan my revision for the midterm?</p><span className="l3-chat-avatar" aria-hidden="true">●</span></div>
-                  <div className="l3-chat-demo-line lumi"><span className="l3-chat-star">✦</span><span className="l3-demo-typing" aria-label="Illustrative typing indicator"><i/><i/><i/></span></div>
+                <div ref={homeChatThread} className="l3-chat-preview-thread l3-home-chat-feed" role="log" aria-label="Conversation with LUMI">{chatMessages}</div>
+                <div className="l3-home-chat-controls">
+                  {chatActions}
+                  {chatVoiceFeedback}
+                  {(chatBusy||petActivity==='Speaking')&&<div className="l3-home-chat-utility">{chatBusy&&<button type="button" onClick={()=>void window.api.aiCancel()}>Cancel response</button>}{petActivity==='Speaking'&&<button type="button" onClick={stopSpeaking} title="Stop speaking" aria-label="Stop speaking"><Icon name="volume" size={15}/></button>}</div>}
+                  {chatForm}
                 </div>
-                <p className="l3-chat-hint">Talk or type to manage tasks and reminders.</p>
+                {chatConsentDialog}
               </section>
               <section className="l3-card l3-insight">
-                <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => showPage('reasoning')}>Why this? ⓘ</button></div>
+                <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => {showPage('reasoning');setReasoningTab('task')}}>Why this? ⓘ</button></div>
                 <div className="l3-insight-body"><span className="l3-insight-art" aria-hidden="true"><svg viewBox="0 0 110 120"><g transform="rotate(-9 55 60)"><rect x="20" y="14" width="75" height="96" rx="8" fill="#fffdfa" stroke="#7562bd" strokeWidth="4"/><path d="M38 25h36" stroke="#b39cf1" strokeWidth="9" strokeLinecap="round"/><path d="m33 46 6 6 9-13m-15 31 6 6 9-13m-15 30 6 6 9-13" stroke="#7c9ce9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none"/><path d="M57 46h24M57 70h24M57 93h24" stroke="#bcaaef" strokeWidth="6" strokeLinecap="round"/></g><path d="m8 19 4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#ffe2a0" stroke="#ad83ca" strokeWidth="2"/><path d="m95 9-4 13m11-5-6 9" stroke="#ef9bc4" strokeWidth="5" strokeLinecap="round"/></svg></span>
                   <div><strong>{tasks.length ? 'Your plan is taking shape!' : 'Plan a smarter day!'}</strong>
                   <p>{tasks.length ? 'LUMI can show the fuzzy rules behind your task priorities. View Reasoning to understand each recommendation.'
@@ -728,7 +908,7 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <section className="l3-card l3-why"><div className="l3-card-heading compact"><Icon name="bulb" size={20}/><h2>Why this reminder?</h2></div>
                   <p>{dayTasks.length ? 'This task is scheduled on the selected date. Open its reasoning record to see the priority calculation and triggered rules.'
                   : 'LUMI recommends reminders based on your confirmed task deadlines and priorities.'}</p>
-                  <button type="button" className="l3-underline-action" onClick={() => showPage('reasoning')}>Explore reasoning →</button>
+                  <button type="button" className="l3-underline-action" onClick={() => {showPage('reasoning');setReasoningTab('task')}}>Explore reasoning →</button>
                 </section>
               </div>
             </div>
@@ -759,8 +939,11 @@ export default function LumiWorkbench(): React.JSX.Element {
           </section>}
           {page === 'reasoning' && <section className="l3-page-box">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="sparkle" size={23}/><h1>Reasoning</h1></div><span className="l3-soft-badge">Rule-Based + Fuzzy Logic</span></div>
-            <p className="l3-page-subtitle">Understand why LUMI suggests each task priority — with real calculation traces.</p>
-            <div className="l3-reason-layout"><div className="l3-reason-tasks">
+            <div className="l3-env-tabs"><button type="button" className={"l3-env-tab "+(reasoningTab==='task'?'active':'')} aria-pressed={reasoningTab==='task'} onClick={()=>setReasoningTab('task')}>Task priorities</button><button type="button" className={"l3-env-tab "+(reasoningTab==='environment'?'active':'')} aria-pressed={reasoningTab==='environment'} onClick={()=>setReasoningTab('environment')}>Environment</button><button type="button" className={"l3-env-tab "+(reasoningTab==='demo'?'active':'')} aria-pressed={reasoningTab==='demo'} onClick={()=>setReasoningTab('demo')}>Reminder demo</button></div>
+            <ReasoningBoundary key={reasoningTab} onBack={()=>setReasoningTab('task')}>
+            {reasoningTab==='demo'?<ReminderDemo/>:reasoningTab==='environment'?<EnvironmentPanel env={environment}/>:<>
+            <div className="l3-reason-intro"><div><strong>Why does LUMI recommend a task or reminder?</strong><p>Choose a saved task to see how its deadline, importance and estimated workload affect the priority, and why a reminder may be sent or delayed.</p></div><button className="l3-env-tab" type="button" onClick={()=>setReasoningTab('demo')}>Try reminder demo <span aria-hidden="true">›</span></button></div>
+            {!tasks.length?<div className="l3-reason-empty"><div className="l3-reason-empty-icon"><Icon name="bulb" size={36}/></div><h2>See a real priority decision</h2><p>There are no saved tasks yet. Create a task, enter its deadline, importance and estimated work, then confirm it. LUMI will calculate its priority and explain the rules here.</p><div className="l3-reason-inputs"><span><Icon name="calendar" size={18}/> Deadline</span><span><Icon name="star" size={18}/> Importance</span><span><Icon name="clock" size={18}/> Workload</span></div><div className="l3-reason-empty-actions"><button type="button" className="l3-primary-btn" onClick={()=>openTask(dayKey(now))}><Icon name="plus" size={16}/> Create a task</button><button type="button" className="l3-env-tab" onClick={()=>setReasoningTab('demo')}>Explore a fictional reminder</button></div></div>:<div className="l3-reason-layout"><div className="l3-reason-tasks">
               <h3>Your saved tasks</h3>
               {tasks.length ? tasks.map(t => <button type="button" key={t.id} className={'l3-reason-pick'+(selectedReasoning===t.id?' active':'')}
                 onClick={() => void openReasoning(t)}><Icon name="flag" size={17}/><span>{t.title}</span><Icon name="chevron-right" size={15}/></button>) :
@@ -771,54 +954,43 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <div className="l3-rule-list">{reason.activatedRules.slice().sort((a,b)=>b.strength-a.strength).slice(0,5).map(rule =>
                   <div key={rule.ruleId}><code>{rule.ruleId}</code><span>{Math.round(rule.strength*100)}% → {rule.consequent}</span></div>)}</div>
                 {reminderContext&&<div className="l3-context-card"><h4>Reminder context</h4><span className="l3-soft-badge">{reminderContext.current.rule} · {reminderContext.current.action}</span><p>{reminderContext.current.explanation}</p>{reminderContext.delivered.length>0&&<><h4>Recent delivery records</h4>{reminderContext.delivered.slice(0,3).map(item=><p key={item.at}><small>{new Date(item.at).toLocaleString()} · {item.context.rule}</small><span>{item.context.explanation}</span></p>)}</>}</div>}
-                <p className="l3-page-subtitle">Confirmed actions or explicit voice commands in Auto-create mode are saved with real decisions.</p></> :
+                <p className="l3-page-subtitle">Confirmed actions are saved with real decisions.</p></> :
                 <div className="l3-empty large"><Icon name="bulb" size={40}/> Select a saved task to inspect the genuine priority decision.</div>}
-            </div></div>
+            </div></div>}</>}
+            </ReasoningBoundary>
           </section>}
           {page === 'chat' && <section className="l3-page-box l3-chat-page">
             <div className="l3-page-heading l3-chat-heading"><div className="l3-cloud-title"><Icon name="chat" size={23}/><h1>Chat with LUMI</h1></div><div className="l3-chat-routing"><select aria-label="Chat mode" title="Smart: eligible public messages may use cloud after consent. Private: fully on-device." value={smartMode?'hybrid':'offline'} disabled={!aiStatus||modeBusy||chatBusy||voiceState!=='idle'} onChange={e=>void changeAIMode(e.target.value as AIMode)}><option value="hybrid">Smart Mode</option><option value="offline">Private Mode</option></select></div></div>
-            <div className="l3-chat-feed" aria-live="polite">{messages.map(m => <div className={'l3-message '+m.who} key={m.id}>
-              {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}
-              <div className="l3-message-content"><p>{m.text}</p>
-                {m.liveInterrupted&&<small className="l3-model-label">Interrupted</small>}
-                {m.voice&&<div className="l3-voice-meta"><Icon name="mic" size={13}/> Voice · {m.voice.language.toUpperCase()} · {m.voice.seconds.toFixed(1)}s · {m.voice.signalDb} dBFS</div>}
-                {m.analysis?.filter(a=>a.intent!=='conversation').map((a,i)=><div className="l3-chat-analysis" key={i}>
-                  <div className="l3-analysis-heading"><Icon name="sparkle" size={16}/><strong>{a.intent==='create'?'Task analysis':a.intent[0].toUpperCase()+a.intent.slice(1)}</strong>{a.priority&&<span className={'l3-priority p-'+a.priority.toLowerCase().replace(' ','-')}>{a.priority}</span>}</div>
-                  {a.title&&<dl><dt>Task</dt><dd>{a.title}</dd>{a.dueAt&&<><dt>Deadline</dt><dd>{new Date(a.dueAt).toLocaleString('en-MY',{dateStyle:'medium',...(a.dueAt.includes('T')?{timeStyle:'short'}:{})})}</dd></>}{a.importance!==undefined&&<><dt>Importance</dt><dd>{a.importance}/5</dd></>}{a.workloadHours!==undefined&&<><dt>Effort</dt><dd>{a.workloadHours} h</dd></>}{a.remindMinutes!==undefined&&<><dt>Reminder</dt><dd>{reminderLabel(a.remindMinutes)}{a.remindMinutes>0?' before deadline':''}</dd></>}{a.score!==undefined&&<><dt>Fuzzy score</dt><dd>{a.score.toFixed(1)}/100</dd></>}</dl>}
-                  {!!a.assumptions?.length&&<small>{a.assumptions.join(' · ')}</small>}
-                  {!!a.missing?.length&&<small className="l3-analysis-missing">Needs: {a.missing.join(', ')}</small>}
-                  {!!a.conflicts?.length&&<div className="l3-conflict-warning"><strong>Possible schedule conflict</strong>{a.conflicts.map((c,j)=><small key={j}>{c.message}</small>)}</div>}{a.reason&&<details><summary>Why this suggestion?</summary><p>{a.reason}</p></details>}
-                </div>)}
-
-              </div>
-            </div>)}{chatBusy&&streamText&&<div className="l3-message lumi"><div className="l3-message-content"><p>{streamText}</p></div></div>}{chatBusy&&!streamText&&<div className="l3-message lumi"><span className="l3-chat-star">✦</span><span className="l3-live-typing" role="status">Thinking <i/><i/><i/></span></div>}<div ref={chatEnd}/></div>
-            {(chatPending||undoAvailable)&&<div className="l3-chat-actions">{chatPending&&<>{chatConfirmable&&<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Confirm')}>Confirm</button>}<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Cancel')}>Cancel</button></>}{undoAvailable&&<button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>void sendChatText('Undo')}>Undo recent creation</button>}</div>}
-            {voiceState!=='idle'&&<div className="l3-voice-status" role="status"><span>{voiceState==='starting'?'Opening microphone…':voiceState==='listening'?'Listening · pause to finish':'Transcribing locally…'}</span>{voiceState==='listening'&&<span className="l3-voice-wave" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{height:4+voiceLevel*(9+(i%3)*11)}}/>)}</span>}<button type="button" onClick={cancelVoice}>Cancel</button></div>}
-            {voiceError&&<p className="l3-voice-error" role="alert">{voiceError}</p>}
-            <div className="l3-chat-composer-row"><form className="l3-chat-form" onSubmit={sendChat}><button type="button" className={'l3-mic-button'+(voiceState==='listening'?' recording':'')} title={voiceState==='listening'?'Finish recording':'Start voice input'} aria-label={voiceState==='listening'?'Finish recording':'Start voice input'} disabled={modeBusy||liveActive||chatBusy||voiceState==='starting'||voiceState==='transcribing'} onClick={()=>void toggleVoice()}><Icon name={voiceState==='listening'?'stop':'mic'}/></button>
-              <input value={chatInput} maxLength={2000} disabled={modeBusy||liveActive||chatBusy||voiceState!=='idle'} onChange={e=>setChatInput(e.target.value)} placeholder="Remind me to study tomorrow at 5 PM…" aria-label="Message LUMI"/><button type="submit" disabled={modeBusy||liveActive||!chatInput.trim()||chatBusy||voiceState!=='idle'} aria-label="Send message"><Icon name="send"/></button></form>
+            <div className="l3-chat-feed" aria-live="polite">{chatMessages}<div ref={chatEnd}/></div>
+            {chatActions}
+            {chatVoiceFeedback}
+            <div className="l3-chat-composer-row">{chatForm}
             <LiveVoice enabled={smartMode&&!!aiStatus?.hasKey} unavailableHint={smartMode?'Configure a cloud API key in AI settings to use Live.':'Live is disabled in Private Mode.'} blocked={modeBusy||chatBusy||voiceState!=='idle'} onTranscript={onLiveTranscript} onActive={active=>{setLiveActive(active);if(active)stopSpeaking();setPetActivity(active?'Listening':'Idle')}} onActivity={setPetActivity} onRefresh={()=>{void window.api.aiStatus().then(setAIStatus)}}/></div>
-            <div className="l3-cloud-consent l3-chat-utility"><span>{liveActive?'':!smartMode?'On-device only':cloudApproved?'Public chat may use cloud':'Cloud chat requires approval'}</span><button type="button" disabled={modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>{showPage('style');setTimeout(()=>document.getElementById('lumi-gemini-connection')?.scrollIntoView({block:'start',behavior:'smooth'}),120)}}>AI settings</button><button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>{if(window.confirm('Clear this conversation and pending drafts?'))void window.api.aiResetChat().then(()=>{liveCursor.current={};setMessages([{id:messageCounter.current++,who:'lumi',text:'New conversation. How can I help?'}]);setChatInput('');setVoiceDraft(undefined);void window.api.aiStatus().then(setAIStatus);setChatPending(false);setChatConfirmable(false);setUndoAvailable(false)})}}>Clear chat</button>{chatBusy&&<button type="button" onClick={()=>void window.api.aiCancel()}>Cancel response</button>}</div>
-            {chatConsent&&<ChatConsent kind="chat" onCancel={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{await changeAIMode('offline');if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,false)})()}} onConfirm={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{const approved=await setPublicChat(true);if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,approved)})()}}/>}
+            <div className="l3-cloud-consent l3-chat-utility"><span>{liveActive?'':!smartMode?'On-device only':cloudApproved?'Public chat may use cloud':'Cloud chat requires approval'}</span><button type="button" disabled={modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>{showPage('style');setTimeout(()=>document.getElementById('lumi-gemini-connection')?.scrollIntoView({block:'start',behavior:'smooth'}),120)}}>AI settings</button><button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>setShowArchive(true)}>Saved chats</button><button type="button" disabled={liveActive||modeBusy||chatBusy||voiceState!=='idle'} onClick={()=>{if(window.confirm('Clear this conversation and pending drafts?'))void window.api.aiResetChat().then(()=>{liveCursor.current={};setMessages([{id:messageCounter.current++,who:'lumi',text:'New conversation. How can I help?'}]);setChatInput('');setVoiceDraft(undefined);void window.api.aiStatus().then(setAIStatus);setChatPending(false);setChatConfirmable(false);setUndoAvailable(false)})}}>Clear chat</button>{chatBusy&&<button type="button" onClick={()=>void window.api.aiCancel()}>Cancel response</button>}</div>
+            {chatConsentDialog}
+            {showArchive&&<ChatArchivePanel messages={messages} onClose={()=>setShowArchive(false)} onRestore={restoreArchive}/>}
             <div className="l3-chat-options"><label>Voice language <select value={voiceLanguage} onChange={event=>setVoiceLanguage(event.target.value as typeof voiceLanguage)} disabled={liveActive||modeBusy||voiceState!=='idle'}><option value="auto">Auto detect</option><option value="en">English</option><option value="zh">Mandarin</option></select></label><span>{liveActive?'':preferences.autoCreateVoice?'Auto-create voice tasks enabled':'Confirm task drafts · Local voice input'}</span><button type="button" onClick={stopSpeaking} title="Stop speaking" aria-label="Stop speaking"><Icon name="volume" size={16}/></button></div>
           </section>}
           {page === 'characters' && <section className="l3-page-box">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="bunny" size={23}/><h1>Companion Collection</h1></div></div>
-            <p className="l3-page-subtitle">Your companion stays with you in the desktop-pet mode. Select a character to customize LUMI.</p>
+            <p className="l3-page-subtitle">Choose any companion and keyboard independently.</p>
             <div className="l3-character-gallery">{(['rabbit','kurocat','cloud'] as Character[]).map(char =>
               <button key={char} type="button" onClick={() => setCharacter(char)} className={'l3-character-card'+(character===char?' selected':'')}>
-                <div className="l3-gallery-picture"><Portrait character={char}/></div><strong>{characterNames[char]}</strong><span>{char==='rabbit' ? 'Original rabbit robot' : char==='kurocat' ? 'Existing open-source cat option' : 'Original fluffy cloud companion'}</span>
+                <div className="l3-gallery-picture"><Portrait character={char}/></div><strong>{characterNames[char]}</strong><span>{char==='rabbit' ? 'Bunny Bot · pearl shell' : char==='kurocat' ? 'Star Cat · matte charcoal' : 'Mochi Cloud · soft ivory'}</span>
                 {character===char && <em>Selected ✓</em>}</button>)}</div>
+            <div className="lumi-keyboard-toolbar"><h3 className="lumi-keyboard-heading">Keyboard collection</h3><label className="lumi-follow-control"><input type="checkbox" checked={followTyping} onChange={e=>setFollowTyping(e.target.checked)}/> Follow typing</label></div>
+            <p className="lumi-keyboard-privacy">Keyboard reactions work locally while desktop pet is open. Turn them off at any time.</p><div className="l3-accessory-controls"><label><input type="checkbox" checked={showKeyboard} onChange={e=>setShowKeyboard(e.target.checked)}/> Show keyboard</label><label><input type="checkbox" checked={showMouse} onChange={e=>setShowMouse(e.target.checked)}/> Show mouse</label></div>
+            <div className="lumi-keyboard-gallery">{keyboardSkins.map(k=><button key={k.id} type="button" className={'lumi-keyboard-card'+(keyboard===k.id?' selected':'')} aria-pressed={keyboard===k.id} onClick={()=>setKeyboard(k.id)}><KeyboardArt keyboard={k.id}/><strong>{k.label}</strong><small>{k.description}</small></button>)}</div>
             <button type="button" className="l3-primary-btn" onClick={() => changeMode('pet')}><Icon name="monitor" size={18}/> Try desktop pet</button>
           </section>}
           {page === 'style' && <section className="l3-page-box">
-            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="palette" size={23}/><h1>Style & Settings</h1></div></div>
-            <h3 className="l3-setting-label">Theme color</h3><div className="l3-style-grid">{themes.map(item =>
-              <button type="button" key={item.id} className={'l3-style-choice'+(theme===item.id?' selected':'')} onClick={()=>setTheme(item.id)}>
-                <span style={{background:item.color}}/><strong>{item.label}</strong>{theme===item.id&&<small>✓</small>}</button>)}</div>
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="palette" size={23}/><h1>Settings</h1></div></div>
+            <div className="l3-settings-tabs"><button className="l3-privacy-tab" aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General settings</button><button className="l3-privacy-tab" aria-pressed={settingsTab==='privacy'} onClick={()=>setSettingsTab('privacy')}>Privacy &amp; Data</button></div>
+            {settingsTab==='privacy'?<><PrivacyPanel key={privacyRefresh} ai={aiStatus} onAI={setAIStatus} onChanged={onDataChanged} onArchives={()=>setShowArchive(true)} blocked={chatBusy||liveActive||voiceState!=='idle'}/>{showArchive&&<ChatArchivePanel messages={messages} onClose={()=>{setShowArchive(false);setPrivacyRefresh(v=>v+1)}} onRestore={async entry=>{await restoreArchive(entry);showPage('chat')}}/>}</>:<>
+            <h3 className="l3-setting-label">Desktop companion</h3><div className="l3-preferences"><label className="l3-pref-toggle"><span><strong>Automatic companion pane</strong><small>Make more space for the calendar in smaller windows.</small></span><button type="button" onClick={()=>setCompanionChoice('auto')}>Use automatic layout</button></label><button type="button" className="l3-outline-action" onClick={()=>showPage('characters')}>Customize character and keyboard</button></div>
             <h3 className="l3-setting-label">Knowledge Base · Reminders</h3>
             <form className="l3-preferences" onSubmit={event => { event.preventDefault(); void savePreferences() }}>
-              <p className="l3-page-subtitle">Stored in SQLite on this computer. LUMI uses these preferences to decide when notifications are permitted.</p>
+              <p className="l3-page-subtitle">Stored in encrypted local SQLite on this computer. LUMI uses these preferences to decide when notifications are permitted.</p>
               <label className="l3-pref-toggle">
                 <span><strong>Desktop notifications</strong><small>Show reminders for confirmed tasks.</small></span>
                 <input type="checkbox" checked={preferences.notificationsEnabled}
@@ -853,10 +1025,10 @@ export default function LumiWorkbench(): React.JSX.Element {
             </form>
             <AISettingsPanel status={aiStatus} onStatus={setAIStatus}/>
             <h3 className="l3-setting-label">Connections</h3>
-            <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Connected locally</span></div>
-              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="volume"/> Local voice <span>{models.tts?'Kokoro ready':'System voice fallback'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>Optional extension</span></div>
+            <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Local encrypted storage</span></div>
+              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="volume"/> Local voice <span>{models.tts?'Kokoro ready':'System voice fallback'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>{environment.mode==='simulation'?'Simulation':environment.status}</span><button type="button" className="l3-env-tab" onClick={()=>{showPage('reasoning');setReasoningTab('environment')}}>Environment →</button></div>
               <div><Icon name="bell"/> Notifications <span>While LUMI is running</span></div></div>
-            <p className="l3-page-subtitle">No grid background. All five color choices keep the same rounded retro design.</p>
+            </>}
           </section>}
         </main>
         {companion}
@@ -870,24 +1042,10 @@ export default function LumiWorkbench(): React.JSX.Element {
         )}
       </div>}
     </div>}
-    {modalOpen && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label={editingTaskId ? 'Edit task' : 'Create task'}>
+    {mode==='pet'&&petState.dockPreview&&!petState.collapsed&&!quickPet&&<div className={'l3-dock-preview-handle '+petState.dockPreview} aria-hidden="true"><Icon name={petState.dockPreview==='left'?'chevron-right':'chevron-left'} size={12}/></div>}
+    {modalOpen && !(mode==='pet'&&quickPet==='reminder') && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label={editingTaskId ? 'Edit task' : 'Create task'}>
       <div className="l3-modal-heading"><div><Icon name={editingTaskId ? 'edit' : 'star'} size={22}/><h2>{editingTaskId ? 'Edit Task' : 'New Task'}</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>
-      {!preview?.ok ? <form onSubmit={prepareTask} className="l3-modal-form">
-        <label>Task name<input required value={draftTitle} maxLength={120} onChange={e=>setDraftTitle(e.target.value)} placeholder="Finish Cognitive Computing assignment"/></label>
-        <label>Deadline<input required type="datetime-local" value={draftDate} onChange={e=>setDraftDate(e.target.value)}/></label>
-        <div className="l3-field-row"><label>Importance (1–5)<select value={draftImportance} onChange={e=>setDraftImportance(e.target.value)}>
-          {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} — {n===5?'Very important':n===1?'Low':n===3?'Medium':'Priority'}</option>)}</select></label>
-        <label>Estimated workload (hours)<input required type="number" min=".5" max="40" step=".5" value={draftWorkload} onChange={e=>setDraftWorkload(e.target.value)}/></label></div>
-        <label>Remind me<select value={draftReminder} onChange={e=>setDraftReminder(e.target.value)}>
-          {valueOptions(Number(draftReminder)).map(minutes=><option key={minutes} value={minutes}>{reminderLabel(minutes)}{minutes>0?' before':''}</option>)}</select></label>
-        {alert && <p className="l3-validation" role="alert">{alert}</p>}
-        <button className="l3-primary-btn" type="submit" disabled={loading}><Icon name="bulb" size={17}/> {loading?'Checking...':editingTaskId ? 'Review task changes' : 'Review priority & save'}</button>
-      </form> : <div className="l3-modal-review">
-        <div className="l3-preview-result"><span>Suggested Priority</span><strong>{preview.preview.decision.priority}</strong><b>{preview.preview.decision.score.toFixed(1)} / 100</b></div>
-        <p>{preview.preview.decision.explanation}</p>{!!preview.preview.conflicts?.length&&<div className="l3-conflict-warning"><strong>Possible schedule conflict</strong>{preview.preview.conflicts.map((c,i)=><small key={i}>{c.message}</small>)}</div>}
-        <div className="l3-modal-actions"><button type="button" onClick={dismissModal}>Cancel</button>
-          <button type="button" className="l3-primary-btn" disabled={loading} onClick={()=>void confirmTask()}><Icon name="check" size={17}/>{loading?'Saving...':editingTaskId ? 'Confirm update' : 'Confirm & save'}</button></div>
-      </div>}
+      {taskEditorContent}
     </div></div>}
   </div>
 }

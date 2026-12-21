@@ -3,12 +3,14 @@ productName: desktop
 directories:
   buildResources: build
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - 'out/**/*'
+  - 'resources/**/*'
+  - 'package.json'
+  - '!**/.lumi-*/**'
+  - '!**/*.{sqlite,sqlite3,db,gguf,onnx,bin,wav,enc,lumibak}'
+  - '!**/.env*'
+  - '!**/lumi-ai-v1.json*'
+  - '!**/LUMI-task-export*.json'
 asarUnpack:
   - resources/**
 win:

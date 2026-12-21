@@ -1,0 +1,16 @@
+import {useEffect,useRef,useState} from 'react'
+import type {ArchiveMessage,ArchiveStatus,ArchiveEntry} from '../../../shared/archive-types'
+export function ChatArchivePanel({messages,onClose,onRestore}:{messages:ArchiveMessage[];onClose:()=>void;onRestore:(entry:ArchiveEntry)=>Promise<void>}):React.JSX.Element{
+ const ref=useRef<HTMLDialogElement>(null);const [status,setStatus]=useState<ArchiveStatus>();const [selected,setSelected]=useState<string>();const [error,setError]=useState('');const [busy,setBusy]=useState(false)
+ useEffect(()=>{const d=ref.current;d?.showModal();void window.api.archiveList().then(setStatus).catch(()=>setError('Cannot read saved chats.'));return()=>d?.close()},[])
+ const perform=async(action:()=>Promise<ArchiveStatus>):Promise<void>=>{setBusy(true);setError('');try{setStatus(await action())}catch(e){setError(e instanceof Error?e.message:'Unable to update saved chats.')}finally{setBusy(false)}}
+ const entry=status?.state.entries.find(e=>e.id===selected)
+ return <dialog ref={ref} className="l3-chat-consent-dialog l3-archive-dialog" onCancel={e=>{e.preventDefault();if(!busy)onClose()}} aria-label="Saved chats"><div className="l3-consent-title">Saved chats</div>
+ <p>Save a copy on this device, encrypted by your operating system. Chats are not saved automatically. Restoring shows the transcript only, not old task drafts or AI context.</p>
+ {status?.error&&<p role="alert">{status.error}</p>}{error&&<p role="alert">{error}</p>}
+ <div className="l3-archive-controls"><button disabled={busy||!status?.available||!messages.some(m=>m.who==='user')} onClick={()=>void perform(()=>window.api.archiveSave(messages.map(({who,text})=>({who,text}))))}>Save current chat</button>
+ <label>Retention <select disabled={busy||!status?.available} value={status?.state.retentionDays??0} onChange={e=>{const days=Number(e.target.value) as 0|30|90;if(window.confirm('Change retention? Older saved conversations may be removed.'))void perform(()=>window.api.archiveRetention(days))}}><option value={0}>Keep until deleted</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label></div>
+ <div className="l3-archive-list">{status?.available&&!status.state.entries.length&&<p>No saved conversations yet.</p>}{status?.state.entries.map(a=><button disabled={busy} className={selected===a.id?'active':''} key={a.id} onClick={()=>setSelected(a.id)}><strong>{a.title}</strong><small>{new Date(a.createdAt).toLocaleString()} · {a.messages.length} messages</small></button>)}</div>
+ {entry&&<><div className="l3-archive-preview">{entry.messages.map((m,i)=><p key={i}><strong>{m.who==='user'?'You':'LUMI'}: </strong>{m.text}</p>)}</div><div className="l3-archive-controls"><button disabled={busy} onClick={()=>{if(window.confirm('Restore this transcript and clear current chat context?')){setBusy(true);void onRestore(entry).then(onClose).catch(()=>setError('Unable to restore chat.')).finally(()=>setBusy(false))}}}>Restore</button><button disabled={busy} onClick={()=>{if(window.confirm('Delete this saved chat?'))void perform(()=>window.api.archiveDelete(entry.id))}}>Delete saved chat</button></div></>}
+ <div className="l3-consent-buttons"><button disabled={busy} onClick={onClose}>Close</button></div></dialog>
+}

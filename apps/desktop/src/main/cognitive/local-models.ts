@@ -8,6 +8,14 @@ import { randomBytes, randomInt } from 'node:crypto'
 const execute = promisify(execFile)
 const wait = (ms: number): Promise<void> => new Promise(resolve=>setTimeout(resolve,ms))
 export type VoiceResult = { text: string; language: string; seconds: number; signalDb: number; provider: 'whisper.cpp' }
+// Kokoro v1.0 model metadata identifies 1–3 as English and 45–47 as Mandarin.
+// The configured voice stays consistent within each language; mixed input picks the dominant script.
+export function resolveKokoroSpeakerId(text:string,voice:number):number{
+  const selection=[1,2,3].includes(voice)?voice:1
+  const han=(text.match(/\p{Script=Han}/gu)??[]).length
+  const latinWords=(text.match(/\p{Script=Latin}+/gu)??[]).length
+  return han>=2&&han>=latinWords*1.5?44+selection:selection
+}
 export class LocalModels {
   private child: ChildProcess | undefined
   private speaker: ChildProcess | undefined
@@ -48,7 +56,7 @@ export class LocalModels {
       directory=await mkdtemp(join(this.voiceDir,'recording-'))
       const file=join(directory,'speech.wav'), out=join(directory,'result')
       await writeFile(file,wav)
-      const {stderr}=await execute(this.whisper,['-m',this.voiceModel,'-f',file,'-l',lang,'-t','4','-ng','-oj','-of',out,'-np'],{timeout:120_000,maxBuffer:2_000_000,windowsHide:true,cwd:join(this.voiceDir,'runtime','Release')})
+      const {stderr}=await execute(this.whisper,['-m',this.voiceModel,'-f',file,'-l',lang,'-t','4','-ng','-oj','-of',out,'-np',...(lang==='zh'?['--prompt','以下是普通话简体中文的语音转录，保留原话，不翻译。']:[])],{timeout:120_000,maxBuffer:2_000_000,windowsHide:true,cwd:join(this.voiceDir,'runtime','Release')})
       const result=JSON.parse(await readFile(out+'.json','utf8')) as {result?:{language?:string};transcription?:{text?:string}[]}
       const text=(result.transcription??[]).map(part=>part.text??'').join(' ').replace(/\[(?:BLANK_AUDIO|MUSIC|NOISE|SILENCE)\]/gi,'').replace(/\s+/g,' ').trim()
       if(!text||text.length<2) throw new Error('No clear speech was recognized.')
@@ -104,7 +112,7 @@ export class LocalModels {
     const root=this.ttsModel, exe=this.ttsExe, temp=await mkdtemp(join(this.ttsRoot,'speech-'))
     try{
       const wav=join(temp,'reply.wav')
-      const args=['--num-threads=4','--kokoro-model='+join(root,'model.onnx'),'--kokoro-voices='+join(root,'voices.bin'),'--kokoro-tokens='+join(root,'tokens.txt'),'--kokoro-data-dir='+join(root,'espeak-ng-data'),'--kokoro-lexicon='+join(root,'lexicon-us-en.txt')+','+join(root,'lexicon-zh.txt'),'--tts-rule-fsts='+join(root,'date-zh.fst')+','+join(root,'number-zh.fst'),'--sid='+([1,2,3].includes(voice)?voice:1),'--speed='+Math.max(.7,Math.min(1.3,speed)),'--output-filename='+wav,' '+input]
+      const args=['--num-threads=4','--kokoro-model='+join(root,'model.onnx'),'--kokoro-voices='+join(root,'voices.bin'),'--kokoro-tokens='+join(root,'tokens.txt'),'--kokoro-data-dir='+join(root,'espeak-ng-data'),'--kokoro-lexicon='+join(root,'lexicon-us-en.txt')+','+join(root,'lexicon-zh.txt'),'--tts-rule-fsts='+join(root,'date-zh.fst')+','+join(root,'number-zh.fst'),'--sid='+resolveKokoroSpeakerId(input,voice),'--speed='+Math.max(.7,Math.min(1.3,speed)),'--output-filename='+wav,' '+input]
       await new Promise<void>((resolve,reject)=>{
         const child=spawn(exe,args,{cwd:dirname(exe),windowsHide:true,stdio:'ignore'});this.speaker=child
         const timeout=setTimeout(()=>{child.kill();reject(new Error('Local speech timed out.'))},90000)

@@ -1,0 +1,28 @@
+.l3-privacy{display:grid;gap:12px;min-width:0}
+.l3-privacy h2,.l3-privacy h3,.l3-privacy p{margin:0}
+.l3-privacy-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;border:1.5px solid var(--l3-line,#a99bc9);border-radius:18px;background:var(--l3-tint,#f0eafa)}
+.l3-privacy-hero h2{font-size:21px;margin-bottom:6px}
+.l3-privacy p{font-size:13px;line-height:1.55;color:var(--l3-muted,#74658c)}
+.l3-privacy-status{border:1px solid #9abbb0;background:#eaf8f0;color:#336c54;border-radius:20px;padding:6px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+.l3-privacy-status.warn{color:#825d18;border-color:#d8bd77;background:#fff4d5}
+.l3-privacy-card{display:grid;gap:10px;padding:15px;border:1.5px solid var(--l3-line,#b3a5ce);border-radius:18px;background:rgba(255,255,255,.87);min-width:0}
+.l3-privacy-card h3{font-size:16px}
+.l3-privacy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.l3-privacy-grid>div{display:grid;gap:4px;padding:11px;border:1px solid #ded6ef;border-radius:12px;background:#faf8fd;min-width:0}
+.l3-privacy-grid strong{font-size:18px}
+.l3-privacy-grid span,.l3-privacy-grid small,.l3-privacy-row small{font-size:12px;color:#74658c;overflow-wrap:anywhere}
+.l3-privacy-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;min-width:0}
+.l3-privacy-row>div:first-child{display:grid;gap:4px;min-width:0;flex:1}.l3-privacy-row>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.l3-privacy button,.l3-privacy-tab{border:1px solid var(--l3-line,#a99bc9);border-radius:10px;background:#f7f3fd;color:inherit;font:inherit;font-size:13px;font-weight:650;padding:8px 11px;cursor:pointer}
+.l3-privacy button:disabled,.l3-privacy-tab:disabled{opacity:.45;cursor:not-allowed}
+.l3-privacy button:hover:not(:disabled),.l3-privacy-tab:hover:not(:disabled){background:#eae1fa}
+.l3-privacy-modes{display:flex;gap:8px}.l3-privacy-modes button[aria-pressed=true],.l3-privacy-tab[aria-pressed=true]{background:#eee6fa;border-color:#8875bd}
+.l3-privacy label{display:grid;gap:6px;font-size:12px;font-weight:700;min-width:0}
+.l3-privacy select,.l3-privacy input,.l3-privacy textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;background:#fff;border:1px solid #baa9d5;border-radius:9px;padding:9px;font:inherit;color:inherit}
+.l3-privacy-passwords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.l3-privacy-caption{font-size:11.5px!important}
+.l3-privacy-danger{border-color:#ddbdc9}.l3-privacy-danger button{background:#fff3f5;border-color:#deb7c7;color:#844659}
+.l3-privacy-feedback{position:sticky;bottom:0;z-index:2;padding:10px 14px;border:1px solid #a5c5b2;border-radius:12px;background:#f0f9f2;color:#356d50;font-size:13px;overflow-wrap:anywhere}
+.l3-privacy-feedback.error{color:#943b50;background:#fff0f4;border-color:#e6b6c3}
+.l3-settings-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 15px}
+@container (max-width:460px){.l3-privacy-grid,.l3-privacy-passwords{grid-template-columns:1fr}}

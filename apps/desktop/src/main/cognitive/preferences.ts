@@ -63,7 +63,13 @@ export function decideReminder(task: ReminderTask, settings: UserPreferences, no
   }
   const focused = settings.contextualReminders && settings.focusUntil && Date.parse(settings.focusUntil) > time
   if (focused) {
-    const urgent = due <= time || due <= Date.parse(settings.focusUntil!) || priority === 'Very High' || (priority === 'High' && due - time <= 2 * 3_600_000)
+    const focusEnd = Date.parse(settings.focusUntil!)
+    // Protect the focus session unless the deadline, estimated remaining effort, or near-term fuzzy urgency warrants a silent alert.
+    const effortHours = task.workloadHours
+    if (due > focusEnd && typeof effortHours === 'number' && Number.isFinite(effortHours) && effortHours > 0 && due - effortHours * 3_600_000 <= focusEnd) {
+      return decision('silent', 'CTX-09', 'Estimated work time may not fit after this focus session. Show a silent alert without interrupting with sound.', priority)
+    }
+    const urgent = due <= time || due <= focusEnd || ((priority === 'Very High' || priority === 'High') && due - time <= 2 * 3_600_000)
     return urgent ? decision('silent', 'CTX-06', 'This deadline is urgent during your focus session. Show a silent alert.', priority)
       : decision('defer', 'CTX-07', 'You are focusing. This reminder can wait until the session ends.', priority)
   }

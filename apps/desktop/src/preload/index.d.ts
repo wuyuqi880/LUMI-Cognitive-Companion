@@ -1,7 +1,18 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 
 interface LumiDesktopAPI {
-  setWindowMode: (mode: 'pet' | 'panel') => Promise<void>
+  setWindowMode: (mode: 'pet' | 'panel', followTyping?: boolean, settings?:import('../shared/pet-types').PetWindowSettings) => Promise<boolean>
+  petDrop: (follow:boolean,settings:import('../shared/pet-types').PetWindowSettings)=>Promise<boolean>
+  petDragStart:(kind:'move'|'resize',edge:string,x:number,y:number,native?:boolean)=>void
+  petDragMove:(x:number,y:number)=>void
+  petDragEnd:()=>void
+  petSize:(size:number)=>void
+  petPreferences:(dock:boolean,top:boolean)=>void
+  petExpand:()=>void
+  petHold:(hold:boolean)=>void
+  petQuick:(open:boolean,kind?:'chat'|'reminder')=>Promise<boolean>
+  onPetState:(listener:(state:import('../shared/pet-types').PetWindowState)=>void)=>()=>void
+  setKeyboardFollow: (enabled: boolean) => Promise<boolean>
   minimizeWindow: () => void
   toggleMaximize: () => Promise<boolean>
   resizeEdgeStart: (edge: string, x: number, y: number) => void
@@ -28,6 +39,17 @@ interface LumiDesktopAPI {
   aiEditMemory:(id:string,text:string)=>Promise<import('../shared/ai-types').AIStatus>
   aiDeleteMemory:(id:string)=>Promise<import('../shared/ai-types').AIStatus>
   aiClearMemory:()=>Promise<import('../shared/ai-types').AIStatus>
+  archiveList:()=>Promise<import('../shared/archive-types').ArchiveStatus>
+  archiveSave:(messages:import('../shared/archive-types').ArchiveMessage[])=>Promise<import('../shared/archive-types').ArchiveStatus>
+  archiveDelete:(id:string)=>Promise<import('../shared/archive-types').ArchiveStatus>
+  archiveRetention:(days:0|30|90)=>Promise<import('../shared/archive-types').ArchiveStatus>
+  reminderDemo:(minutes:number,scenario:string)=>Promise<{now:string;dueAt:string;decision:{action:string;rule:string;explanation:string;priority?:string}}>
+  privacyStatus:()=>Promise<import('../shared/privacy-types').PrivacyStatus>
+  privacyBackup:(category:import('../shared/privacy-types').DataCategory,password:string)=>Promise<import('../shared/privacy-types').DataResult>
+  privacyRestore:(password:string)=>Promise<import('../shared/privacy-types').DataResult>
+  privacyClear:(category:import('../shared/privacy-types').ClearCategory)=>Promise<import('../shared/privacy-types').DataResult>
+  exportTasks:()=>Promise<boolean>
+  deleteAllTasks:()=>Promise<boolean>
   aiResetChat:()=>Promise<void>
   aiCancel:()=>Promise<void>
   liveStart:(approved:boolean)=>Promise<void>

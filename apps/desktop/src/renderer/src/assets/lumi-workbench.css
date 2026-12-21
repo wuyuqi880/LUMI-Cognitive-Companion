@@ -648,3 +648,38 @@
 .l3-chat-page .l3-chat-feed{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden}
 
 .l3-context-card{margin:10px 0;border:1px solid #ded4ed;border-radius:13px;padding:10px 12px;background:#f9f5fd;overflow-wrap:anywhere}.l3-context-card h4{margin:0 0 7px}.l3-context-card p{margin:7px 0;font-size:12px}.l3-context-card p span{display:block}.l3-context-card small{color:#7b6a95}
+
+/* Home shared conversation */
+.l3-app .l3-main.l3-page-home>.l3-home:has(.l3-home-chat-controls .l3-chat-actions,.l3-home-chat-controls .l3-voice-status,.l3-home-chat-controls .l3-voice-error){grid-template-rows:max-content minmax(325px,1.15fr) minmax(350px,.85fr);height:auto;min-height:0}
+.l3-app .l3-home-chat-feed{flex:1 1 0;min-height:0;overscroll-behavior:contain;padding:8px 10px 5px;gap:8px}
+.l3-app .l3-home-chat-feed .l3-message{flex:none;max-width:96%;min-width:0;align-items:flex-start;gap:6px}
+.l3-app .l3-home-chat-feed .l3-message-content{max-width:100%;gap:4px}
+.l3-app .l3-home-chat-feed .l3-message-content>p{font-size:12px;padding:7px 10px;line-height:1.45;border-width:1px;border-radius:13px 13px 13px 5px;background:#f1ebfb}
+.l3-app .l3-home-chat-feed .l3-message.user .l3-message-content>p{border-radius:13px 13px 5px 13px;background:#e3edfd;border-color:#c3d1ec}
+.l3-app .l3-home-chat-feed .l3-chat-star{width:23px;height:23px;font-size:13px}
+.l3-app .l3-home-chat-feed .l3-chat-analysis{padding:8px;font-size:11px;overflow-wrap:anywhere}
+.l3-app .l3-home-chat-feed .l3-chat-analysis dl{grid-template-columns:minmax(0,65px) minmax(0,1fr);gap:4px 6px}
+.l3-app .l3-home-chat-controls{flex:none;min-width:0;padding:3px 10px 10px;display:flex;flex-direction:column;gap:4px}
+.l3-app .l3-home-chat-controls .l3-chat-form{min-width:0;padding:4px;border-radius:12px;gap:4px}
+.l3-app .l3-home-chat-controls .l3-chat-form input{font-size:12px;padding:5px 4px;min-width:0}
+.l3-app .l3-home-chat-controls .l3-chat-form button{width:30px;height:30px;border-radius:8px;border-width:1.5px;cursor:pointer}
+.l3-app .l3-home-chat-controls .l3-chat-form button svg{width:16px;height:16px}
+.l3-app .l3-home-chat-controls .l3-chat-actions{margin:0;gap:4px}
+.l3-app .l3-home-chat-controls .l3-voice-status{margin:0;padding:4px 6px}
+.l3-app .l3-home-chat-controls .l3-voice-error{margin:0;font-size:11px;overflow-wrap:anywhere}
+.l3-home-chat-utility{display:flex;justify-content:flex-end;gap:5px}
+.l3-home-chat-utility button{border:1px solid #d4c7e9;border-radius:8px;background:#fff;color:#66518d;padding:3px 7px;font:inherit;font-size:11px;cursor:pointer}
+.l3-home-chat-controls button:focus-visible,.l3-home-chat-controls input:focus-visible{outline:2px solid #a88dd8;outline-offset:2px}
+
+/* Desktop-pet navigation is above the canvas and always reachable. */
+.l3-app.is-pet .l3-pet-viewport{-webkit-app-region:drag}
+.l3-pet-tools{position:absolute;z-index:35;left:50%;bottom:7px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#fff9ff;border:1px solid #c5b5e5;border-radius:13px;padding:3px;box-shadow:0 2px 6px #51417620;white-space:nowrap;-webkit-app-region:no-drag}
+.l3-pet-tools button,.l3-pet-menu button{font:inherit;font-size:11px;background:transparent;color:#534176;cursor:pointer;border:0;border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:5px}
+.l3-pet-tools button:hover,.l3-pet-menu button:hover{background:#eee7fa}
+.l3-pet-tools button:focus-visible,.l3-pet-menu button:focus-visible{outline:2px solid #8f77c8;outline-offset:1px}
+.l3-pet-drag{font-size:14px;padding:3px 7px;color:#8675ad;cursor:move;-webkit-app-region:drag}
+.l3-pet-menu{position:absolute;z-index:36;bottom:49px;right:8px;min-width:140px;display:grid;gap:3px;border:1px solid #c5b5e5;border-radius:12px;padding:5px;background:#fffafd;box-shadow:0 4px 12px #51417630;-webkit-app-region:no-drag}
+.l3-app.is-pet .kurocat-stage.stage-pet{z-index:4}
+.l3-app.is-pet #livePetCanvas{cursor:pointer}
+.l3-app.is-pet .l3-cloud-floating svg{width:min(220px,75vw);height:min(220px,75vh)}
+.l3-app.is-pet .l3-pet-reminder{z-index:37}

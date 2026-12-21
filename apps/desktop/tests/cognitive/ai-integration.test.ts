@@ -261,3 +261,28 @@ test('smart-approved conversations keep uncertain and personal text off cloud',a
   assert.deepEqual(sent,['Explain gravity']);assert.equal(cog.store.listTasks().length,0)
  }finally{cog.close()}
 })
+
+// The shipped Kokoro v1.0 voice metadata assigns Mandarin IDs 45–47.
+test('local TTS selects language-appropriate speakers while preserving voice choice',async()=>{
+ const {resolveKokoroSpeakerId}=await import('../../src/main/cognitive/local-models.ts')
+ assert.equal(resolveKokoroSpeakerId('Good morning! How can I help?',1),1)
+ assert.equal(resolveKokoroSpeakerId('你好，今天我们一起学习吧！',1),45)
+ assert.equal(resolveKokoroSpeakerId('明天下午五点完成 report',2),46)
+ assert.equal(resolveKokoroSpeakerId('今晚继续学习',3),47)
+ assert.equal(resolveKokoroSpeakerId('The term 中文 is two Chinese characters.',3),3)
+ assert.equal(resolveKokoroSpeakerId('你好',99),45)
+})
+
+test('traditional Mandarin intent and postposed voice reminders remain private and preserve task titles',async()=>{
+ const cog=new CognitiveService(':memory:');let sent=0
+ const chat=new ConversationService(cog,undefined,async()=>{sent++;return {text:'cloud'}})
+ try{
+  const a=await chat.turn('幫我安排明天早上8點買早餐。','voice',now,true);assert.equal(a.confirmable,true);assert.equal(a.analysis?.[0].title,'買早餐');assert.equal(new Date(a.analysis![0].dueAt!).getHours(),8)
+  await chat.turn('Cancel','text',now);const b=await chat.turn('明天下午4點練習吉他,提醒我~','voice',now,true);assert.equal(b.confirmable,true);assert.equal(b.analysis?.[0].title,'練習吉他')
+  await chat.turn('Cancel','text',now);const c=await chat.turn('帮我安排明天下午三点整理书桌','voice',now,true);assert.equal(c.confirmable,true);assert.equal(c.analysis?.[0].title,'整理书桌')
+  await chat.turn('Cancel','text',now);assert.equal((await chat.turn('明天有什麼任務？','text',now,true)).analysis?.[0].intent,'query');assert.equal(cog.store.listTasks().length,0);assert.equal(sent,0)
+ }finally{cog.close()}
+})
+test('traditional private vocabulary stays out of cloud even in a public-looking request',()=>{
+ for(const text of ['Explain 我的電話','請查看記憶','幫我安排明天下午三點開會','Explain 我的報告'])assert.equal(privateContent(text),true,text)
+})

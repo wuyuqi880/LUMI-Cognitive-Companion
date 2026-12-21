@@ -30,6 +30,7 @@
   var activeSkin = null;
   var activeEyeTheme = 'neonChartreuse';
   var activeKbTheme = 'classicMilk';
+  var lumiCharacter = 'kurocat', lumiKeyboard = 'lavender', lumiEnabled = false, lumiMovie = false, lumiShowKeyboard = true, lumiShowMouse = true;
 
   // Immediate frame-1 default so canvas is never blank while skins.json fetches
   if (Array.isArray(Spec.OFFICIAL_TEMPLATES)) {
@@ -230,8 +231,11 @@
     };
   }
 
-  // Global mouse tracking (true desktop pet behavior across the whole webpage!)
+  // LUMI owns window dragging. The original web demo must not capture or animate its canvas on hover.
+  var lumiDesktopHost = !!canvas.closest('.l3-app');
+  // Global mouse tracking (only for the standalone web demo)
   window.addEventListener('pointermove', function (e) {
+    if (lumiDesktopHost) return;
     var now = performance.now();
     var sleepingAtMove = forcedPose === 'sleep' || (forcedPose === 'idle' && now - live.lastActivity > 24000);
     if (sleepingAtMove && !live.draggingCat) return;
@@ -317,7 +321,7 @@
 
   // Pointer down / click on the live cat canvas
   canvas.addEventListener('pointerdown', function (e) {
-    if (!activeSkin) return;
+    if (lumiDesktopHost || !activeSkin || e.button !== 0) return;
     var now = performance.now();
     if (forcedPose === 'sleep') setForcedPose('idle');
     live.lastActivity = now;
@@ -373,13 +377,15 @@
   canvas.addEventListener('pointercancel', endDrag);
 
   function applyKeyboardDown(event, code) {
-    if (!activeSkin) return;
+    if (!activeSkin || !lumiEnabled || pressedCaps.has(code)) return;
     live.lastActivity = performance.now();
     live.lastKeyTime = live.lastActivity;
     if (forcedPose !== 'idle' && forcedPose !== 'typing' && forcedPose !== 'music') setForcedPose('idle');
     var cap = Renderer.mapKeyboardEventToCap(event);
     pressedCaps.set(code, cap);
     Renderer.triggerKeyTap(state, activeSkin, cap);
+    // Keep motion and visual key state only; suppress upstream floating letter badges.
+    if (state.floatingBadges) state.floatingBadges.length = 0;
     totalKeys += 1;
     updateKeyCounter();
   }
@@ -388,7 +394,8 @@
   window.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    // Native hook sends key-down outside the focused pet; focused pet receives DOM events.
+    if (!lumiEnabled || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     applyKeyboardDown(e, e.code || e.key);
   });
 
@@ -627,12 +634,11 @@
       }
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      Renderer.drawScene(ctx, activeSkin, state, {
-        kbTheme: activeKbTheme,
-        eyeTheme: activeEyeTheme,
-        whiteOutline: true,
-        eyeScale: 1.14
-      });
+      if (window.LumiPetArt) window.LumiPetArt.drawScene(ctx, state, lumiCharacter, lumiKeyboard, lumiMovie, lumiShowKeyboard, lumiShowMouse);
+      else Renderer.drawScene(ctx, activeSkin, state, {kbTheme:activeKbTheme,eyeTheme:activeEyeTheme,whiteOutline:true,eyeScale:1.14});
+      // Only expose non-sensitive animation state for visual regression checks.
+      canvas.dataset.activeCaps = String(Object.keys(state.keyGlow).length);
+      canvas.dataset.pawActive = String(!!(state.leftPawActive || state.rightPawActive));
     }
 
     window.requestAnimationFrame(tick);
@@ -658,6 +664,12 @@
   // Small public API so the page can direct the live cat (skin stickers, scroll story, float dock).
   window.KuroWebPet = {
     canvas: canvas,
+    setLumiAppearance: function(character, keyboard, enabled, movie, showKeyboard, showMouse) {
+      lumiCharacter = character; lumiKeyboard = keyboard; lumiMovie = !!movie; lumiShowKeyboard = showKeyboard !== false; lumiShowMouse = showMouse !== false;
+      if (!enabled || !lumiEnabled) { pressedCaps.clear(); state.keyGlow = {}; if (state.floatingBadges) state.floatingBadges.length=0; state.leftPawActive = false; state.rightPawActive = false; live.lastActivity = performance.now(); live.lastKeyTime = -10000; }
+      lumiEnabled = !!enabled;
+      canvas.dataset.character = character; canvas.dataset.keyboard = keyboard; canvas.dataset.followTyping = String(lumiEnabled); canvas.dataset.showKeyboard = String(lumiShowKeyboard); canvas.dataset.showMouse = String(lumiShowMouse);
+    },
     selectSkin: selectSkinById,
     nextSkin: function (step) {
       if (!skinEntries.length) return;
@@ -673,6 +685,7 @@
     getPose: function () { return forcedPose; },
     // Point the head/eyes as if the cursor were at (x, y) in -1..1 (used by the hunting demo).
     look: function (x, y) {
+      if (lumiDesktopHost) return;
       // Desktop cursor polling must not wake gaze after the idle-sleep timeout.
       var idleSeconds = (performance.now() - live.lastActivity) / 1000;
       if (forcedPose === 'sleep' || (forcedPose === 'idle' && idleSeconds > 24)) return;

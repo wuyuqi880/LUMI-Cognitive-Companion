@@ -1,6 +1,6 @@
-import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification } from 'electron'
-import { join, resolve } from 'path'
-import { existsSync, mkdirSync } from 'node:fs'
+import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification, safeStorage } from 'electron'
+import { join, resolve, relative, isAbsolute, extname } from 'path'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -11,6 +11,12 @@ import { VOICE_SAMPLE } from '../shared/ai-types.ts'
 import { validateAISettings } from './cognitive/ai-policy.ts'
 import { AIService } from './cognitive/ai-service.ts'
 import { decideReminder } from './cognitive/preferences.ts'
+import { ChatArchive } from './cognitive/chat-archive.ts'
+import { demoReminder } from './cognitive/demo-reminder.ts'
+import { TaskVault } from './cognitive/task-vault.ts'
+import { PrivacyService } from './cognitive/privacy-service.ts'
+import { validCategory } from './cognitive/data-crypto.ts'
+import { PetWindow } from './pet-window'
 
 type LumiWindowMode = 'pet' | 'panel'
 const MIN_PANEL_SIZE = { width: 870, height: 590 }
@@ -59,7 +65,11 @@ function windowsScanCodeToCode(scanCode: number, extended: boolean): string {
 
 const windowModes = new WeakMap<BrowserWindow, LumiWindowMode>()
 const panelRestoreBounds = new WeakMap<BrowserWindow, Electron.Rectangle>()
+const lastPanelBounds = new WeakMap<BrowserWindow, Electron.Rectangle>()
 const keyboardHooks = new WeakMap<BrowserWindow, ChildProcess>()
+const keyboardFollowEnabled = new WeakMap<BrowserWindow, boolean>()
+const petWindows = new WeakMap<BrowserWindow, PetWindow>()
+const savedMaximized = new WeakMap<BrowserWindow, Electron.Rectangle>()
 
 function stopGlobalKeyboardHook(window: BrowserWindow): void {
   const hook = keyboardHooks.get(window)
@@ -69,13 +79,16 @@ function stopGlobalKeyboardHook(window: BrowserWindow): void {
 }
 
 function startGlobalKeyboardHook(window: BrowserWindow): void {
-  if (process.platform !== 'win32' || keyboardHooks.has(window)) return
+  if (process.platform !== 'win32' || keyboardHooks.has(window) || keyboardFollowEnabled.get(window) === false || window.isMinimized() || petWindows.get(window)?.state.collapsed || petWindows.get(window)?.state.quick) return
 
   // The helper forwards physical key codes for local animation, never typed text.
   const script = String.raw`
+$ProgressPreference = 'SilentlyContinue'
 $source = @'
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
 using System.IO;
 using System.Runtime.InteropServices;
 public static class LumiKeyboardActivityHook {
@@ -102,7 +115,10 @@ public static class LumiKeyboardActivityHook {
     }
     return CallNextHookEx(hook, code, message, data);
   }
-  public static void Run() {
+  public static void Run(int parentPid) {
+    // Exit if the Electron parent crashes or is terminated.
+    var watchdog = new Thread(delegate() { try { Process.GetProcessById(parentPid).WaitForExit(); } catch { } Environment.Exit(0); });
+    watchdog.IsBackground = true; watchdog.Start();
     Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
     hook = SetWindowsHookEx(13, callback, GetModuleHandle(null), 0);
     if (hook == IntPtr.Zero) { Console.WriteLine("hook-failed:" + Marshal.GetLastWin32Error()); return; }
@@ -113,7 +129,7 @@ public static class LumiKeyboardActivityHook {
 }
 '@
 Add-Type -TypeDefinition $source
-[LumiKeyboardActivityHook]::Run()
+[LumiKeyboardActivityHook]::Run(${process.pid})
 `
   const encodedScript = Buffer.from(script, 'utf16le').toString('base64')
   const hook = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encodedScript], {
@@ -136,7 +152,7 @@ Add-Type -TypeDefinition $source
       if (line === 'hook-ready') console.info('LUMI global keyboard activity hook ready.')
       if (line.startsWith('hook-failed:')) console.error('LUMI global keyboard activity hook failed:', line)
       const match = /^(down|up):(\d+):([01])$/.exec(line)
-      if (match && !window.isDestroyed() && windowModes.get(window) === 'pet') {
+      if (match && !window.isDestroyed() && windowModes.get(window) === 'pet' && keyboardHooks.get(window) === hook && keyboardFollowEnabled.get(window) !== false) {
         const code = windowsScanCodeToCode(Number(match[2]), match[3] === '1')
         if (match[1] === 'up' || !window.isFocused()) {
           window.webContents.send('lumi:global-key-activity', { type: match[1], code })
@@ -157,36 +173,63 @@ Add-Type -TypeDefinition $source
   })
 }
 
-function setWindowMode(window: BrowserWindow, mode: LumiWindowMode): void {
+function setWindowMode(window: BrowserWindow, mode: LumiWindowMode, petSettings?:unknown, drop?:Electron.Point): boolean {
   if (window.isMaximized()) window.unmaximize()
   if (window.isFullScreen()) window.setFullScreen(false)
+  const currentMode = windowModes.get(window)
+  if (currentMode === mode) return !!panelRestoreBounds.get(window)
+  const oldBounds = window.getBounds()
+  if (currentMode === 'panel' && mode === 'pet') {
+    const maximizedRestore=panelRestoreBounds.get(window)
+    if(maximizedRestore)savedMaximized.set(window,maximizedRestore)
+    else savedMaximized.delete(window)
+    const previous = lastPanelBounds.get(window)
+    const current = panelRestoreBounds.get(window) ?? window.getContentBounds()
+    // Native transparent Windows frames may round by a few pixels across mode switches.
+    // Reuse the intended size for near-identical bounds; actual drag-resize updates it below.
+    const nearPrevious = previous && Math.abs(current.width-previous.width)<=12 && Math.abs(current.height-previous.height)<=12
+    lastPanelBounds.set(window, nearPrevious ? {...current, width:previous.width,height:previous.height} : current)
+  }
   panelRestoreBounds.delete(window)
   panelResizeSessions.delete(window)
-  const oldBounds = window.getBounds()
-  const workArea = screen.getDisplayMatching(oldBounds).workArea
-  const desired = WINDOW_SIZE[mode]
+  if(mode==='pet'){
+    window.setMinimumSize(1,1);window.setHasShadow(false);window.setResizable(false);windowModes.set(window,'pet')
+    const controller=new PetWindow(window,petSettings,state=>{
+      if(window.isDestroyed())return
+      window.webContents.send('lumi:pet-state',state)
+      if(state.collapsed||state.quick||window.isMinimized())stopGlobalKeyboardHook(window);else startGlobalKeyboardHook(window)
+    },drop)
+    petWindows.set(window,controller);startGlobalKeyboardHook(window);return false
+  }
+  petWindows.get(window)?.dispose();petWindows.delete(window);stopGlobalKeyboardHook(window)
+  const saved = lastPanelBounds.get(window)
+  const workArea = screen.getDisplayMatching(saved ?? oldBounds).workArea
+  const desired = saved ?? WINDOW_SIZE[mode]
   const width = Math.min(desired.width, workArea.width - 20)
   const height = Math.min(desired.height, workArea.height - 20)
 
   // Keep the right-bottom corner close to its previous location while resizing.
   const x = Math.max(
     workArea.x + 10,
-    Math.min(oldBounds.x + oldBounds.width - width, workArea.x + workArea.width - width - 10)
+    Math.min((saved?.x ?? oldBounds.x + oldBounds.width - width), workArea.x + workArea.width - width - 10)
   )
   const y = Math.max(
     workArea.y + 10,
-    Math.min(oldBounds.y + oldBounds.height - height, workArea.y + workArea.height - height - 10)
+    Math.min((saved?.y ?? oldBounds.y + oldBounds.height - height), workArea.y + workArea.height - height - 10)
   )
 
   window.setMinimumSize(1, 1)
-  window.setBounds({ x, y, width, height })
-  if (mode === 'panel') window.setMinimumSize(Math.min(MIN_PANEL_SIZE.width, workArea.width - 20), Math.min(MIN_PANEL_SIZE.height, workArea.height - 20))
-  window.setHasShadow(mode === 'panel')
-  window.setResizable(mode === 'panel')
-  window.setAlwaysOnTop(mode === 'pet', 'floating')
-  windowModes.set(window, mode)
-  if (mode === 'pet') startGlobalKeyboardHook(window)
-  else stopGlobalKeyboardHook(window)
+
+  window.setMinimumSize(Math.min(MIN_PANEL_SIZE.width, workArea.width - 20), Math.min(MIN_PANEL_SIZE.height, workArea.height - 20))
+  window.setHasShadow(true)
+  window.setResizable(true)
+  window.setAlwaysOnTop(false)
+  if (saved) window.setContentBounds({ x, y, width, height })
+  else window.setBounds({ x, y, width, height })
+  windowModes.set(window, 'panel')
+  const maximizedRestore=savedMaximized.get(window)
+  if(maximizedRestore){savedMaximized.delete(window);panelRestoreBounds.set(window,maximizedRestore);window.setBounds(screen.getDisplayMatching(window.getBounds()).workArea);return true}
+  return false
 }
 
 function createWindow(): void {
@@ -229,8 +272,10 @@ function createWindow(): void {
       windowY: bounds.y
     })
   }, 33)
-  window.once('closed', () => clearInterval(cursorPoll))
+  window.once('closed', () => {clearInterval(cursorPoll);petWindows.get(window)?.dispose()})
   window.once('closed', () => stopGlobalKeyboardHook(window))
+  window.on('minimize',()=>{petWindows.get(window)?.end();stopGlobalKeyboardHook(window)})
+  window.on('restore',()=>{if(windowModes.get(window)==='pet')startGlobalKeyboardHook(window)})
 
   window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
     const allowed = contents === window.webContents && permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.includes('audio') === true && !details.mediaTypes.includes('video')
@@ -242,35 +287,20 @@ function createWindow(): void {
     return { action: 'deny' }
   })
 
-  // Let Web Serial's chooser list ports inside Electron when the user clicks Connect ESP32.
-  type LumiSerialPort = { portId: string; displayName: string }
-  const serialEvents = window.webContents as unknown as {
-    on: (
-      event: 'select-serial-port',
-      listener: (
-        event: { preventDefault: () => void },
-        ports: LumiSerialPort[],
-        callback: (portId: string) => void
-      ) => void
-    ) => unknown
-  }
-  serialEvents.on('select-serial-port', (event, ports, callback) => {
-    event.preventDefault()
-    if (ports.length === 0) {
-      callback('')
-      return
-    }
-    void dialog.showMessageBox(window, {
-      type: 'question',
-      title: 'Connect an ESP32',
-      message: 'Choose the serial device for LUMI.',
-      buttons: [...ports.map((port) => port.displayName || port.portId), 'Cancel'],
-      cancelId: ports.length,
-      noLink: true
-    }).then(({ response }) => {
-      callback(response < ports.length ? ports[response].portId : '')
-    }).catch(() => callback(''))
+  // Web Serial selection belongs to the Session, not WebContents. Never auto-pick a device.
+  const session=window.webContents.session
+  session.setPermissionCheckHandler((contents,permission,_origin,details)=>{
+    if(contents!==window.webContents)return false
+    return permission==='serial'||(permission==='media'&&details.mediaType==='audio')
   })
+  const selectSerial=(event:Electron.Event,ports:Electron.SerialPort[],contents:Electron.WebContents,callback:(portId:string)=>void):void=>{
+    if(contents!==window.webContents)return
+    event.preventDefault()
+    if(ports.length===0){callback('');return}
+    void dialog.showMessageBox(window,{type:'question',title:'Connect an ESP32',message:'Choose the serial device for LUMI.',buttons:[...ports.map(p=>p.displayName||p.portId),'Cancel'],cancelId:ports.length,defaultId:ports.length,noLink:true}).then(({response})=>callback(response<ports.length?ports[response].portId:'')).catch(()=>callback(''))
+  }
+  session.on('select-serial-port',selectSerial)
+  window.once('closed',()=>session.removeListener('select-serial-port',selectSerial))
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     void window.loadURL(process.env['ELECTRON_RENDERER_URL'])
@@ -293,16 +323,29 @@ if (!app.isPackaged && process.platform === 'win32') {
   }
 }
 
-app.whenReady().then(() => {
+const acquiredProfile=app.requestSingleInstanceLock()
+if(!acquiredProfile)app.quit()
+else app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.lumi.cognitive-companion')
 
   // Local-only task storage. No LLM output is allowed to write to it directly.
-  const cognitive = new CognitiveService(join(app.getPath('userData'), 'lumi-tasks.sqlite'))
+  const legacyPath=join(app.getPath('userData'),'lumi-tasks.sqlite')
+  const vault=new TaskVault(legacyPath,{available:()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||safeStorage.getSelectedStorageBackend()!=='basic_text'),encrypt:text=>safeStorage.encryptString(text),decrypt:bytes=>safeStorage.decryptString(bytes)})
+  const cognitive = new CognitiveService(legacyPath,vault)
+  const archive=new ChatArchive(join(app.getPath('userData'),'lumi-chat-archive-v1.enc'))
+  archive.list()
   const devModels = join(process.cwd(), '.lumi-local-dev')
   const models = new LocalModels(process.env.LUMI_LOCAL_MODELS_DIR || (!app.isPackaged && existsSync(join(devModels,'voice')) ? devModels : app.getPath('userData')))
   const ai = new AIService(app.getPath('userData'))
   const chat = new ConversationService(cognitive, messages => models.chat(messages,ai.localContext(messages.at(-1)?.content??''),ai.status().settings.personality), (text,approved,onDelta)=>ai.cloudChat(text,approved,onDelta),{remember:text=>{ai.addMemory(text)},list:()=>ai.status().memories.map(m=>m.text),forget:text=>ai.forgetExact(text)},text=>models.extractTaskTitle(text))
   let chatting = false
+  let dataOperation=false
+  const privacy=new PrivacyService(cognitive,archive,ai)
+  const labels={tasks:'tasks, reminder history and task preferences',chats:'saved conversations',memories:'long-term memories',activity:'local cloud activity log',key:'saved API key',session:'current conversation and unsaved drafts'} as const
+  const resetContext=():void=>{chat.reset();ai.resetHistory()}
+  const confirmData=async(win:BrowserWindow,message:string,detail:string,action:string):Promise<boolean>=> (await dialog.showMessageBox(win,{type:'warning',title:'Privacy & Data',message,detail,buttons:['Cancel',action],defaultId:0,cancelId:0,noLink:true})).response===1
+  const withDataOperation=async(event:Electron.IpcMainInvokeEvent,action:(win:BrowserWindow)=>Promise<unknown>):Promise<unknown>=>{const win=BrowserWindow.fromWebContents(event.sender);if(!win||chatting||dataOperation)throw new Error('Finish the current conversation or data operation first.');dataOperation=true;try{return await action(win)}finally{dataOperation=false}}
+  const fileOutsideProfile=(path:string):boolean=>{const rel=relative(app.getPath('userData'),resolve(path));return !!rel&&!isAbsolute(rel)&&(rel==='..'||rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))) || isAbsolute(rel)}
   app.once('before-quit', () => { ai.close(); models.close(); cognitive.close() })
   ipcMain.handle('lumi:voice:speak', (_event, text:unknown, language:unknown) => models.speak(text,language))
   ipcMain.handle('lumi:voice:local-synthesis', (_event, text:unknown)=>models.synthesize(text,ai.status().settings.speed,ai.status().settings.localVoice))
@@ -320,6 +363,41 @@ app.whenReady().then(() => {
   ipcMain.handle('lumi:ai:memory:edit',(_e,id:unknown,text:unknown)=>ai.editMemory(id,text))
   ipcMain.handle('lumi:ai:memory:delete',(_e,value:unknown)=>ai.deleteMemory(value))
   ipcMain.handle('lumi:ai:memory:clear',()=>ai.clearMemory())
+  ipcMain.handle('lumi:archive:list',()=>archive.list())
+  ipcMain.handle('lumi:archive:save',(_e,value:unknown)=>archive.save(value))
+  ipcMain.handle('lumi:archive:delete',(_e,id:unknown)=>archive.delete(id))
+  ipcMain.handle('lumi:archive:retention',(_e,days:unknown)=>archive.retention(days))
+
+  ipcMain.handle('lumi:privacy:status',()=>privacy.status())
+  ipcMain.handle('lumi:privacy:backup',(event,category:unknown,pass:unknown)=>withDataOperation(event,async win=>{
+    if(!validCategory(category))throw new Error('Choose a data category.')
+    if(typeof pass!=='string'||pass.length<12||pass.length>256||!pass.trim())throw new Error('Use a backup password of 12–256 characters.')
+    const file=await dialog.showSaveDialog(win,{title:'Save encrypted LUMI backup',defaultPath:'LUMI-'+category+'-'+new Date().toISOString().slice(0,10)+'.lumibak',filters:[{name:'Encrypted LUMI backup',extensions:['lumibak']}]})
+    if(file.canceled||!file.filePath)return {ok:false}
+    if(extname(file.filePath).toLowerCase()!=='.lumibak'||!fileOutsideProfile(file.filePath))throw new Error('Choose a .lumibak file outside the LUMI profile.')
+    if(chatting)throw new Error('Finish the current response first.')
+    privacy.backup(category,pass,file.filePath);return {ok:true,category}
+  }))
+  ipcMain.handle('lumi:privacy:restore',(event,pass:unknown)=>withDataOperation(event,async win=>{
+    if(typeof pass!=='string'||pass.length<12||pass.length>256||!pass.trim())throw new Error('Enter the backup password.')
+    const file=await dialog.showOpenDialog(win,{title:'Open encrypted LUMI backup',properties:['openFile'],filters:[{name:'Encrypted LUMI backup',extensions:['lumibak']}]})
+    if(file.canceled||!file.filePaths[0])return {ok:false}
+    const result=privacy.readBackup(file.filePaths[0],pass),category=result.payload.category
+    if(!await confirmData(win,'Restore '+labels[category]+'?',result.count+' records in this backup. This replaces the current data in this category only. Export a backup of the current data first if needed. API key and usage limits are unchanged.','Replace data'))return {ok:false}
+    if(chatting)throw new Error('Finish the current response first.')
+    privacy.restore(result.payload);if(category!=='chats')resetContext();return {ok:true,category}
+  }))
+  ipcMain.handle('lumi:privacy:clear',(event,category:unknown)=>withDataOperation(event,async win=>{
+    if(typeof category!=='string'||!Object.hasOwn(labels,category))throw new Error('Unknown data category.')
+    const k=category as keyof typeof labels
+    const detail=k==='activity'?'The local log is removed, but today’s request count and external provider records are not reset.':k==='tasks'?'Tasks and their decisions and reminder history are removed. Your reminder preferences are kept. Other data categories are unchanged.': 'Only this category is removed. Previously exported files and cloud provider records are not affected.'
+    if(!await confirmData(win,'Clear '+labels[k]+'?',detail+' This is not a forensic disk erase.','Clear data'))return {ok:false}
+    if(chatting)throw new Error('Finish the current response first.')
+    privacy.clear(k);if(k!=='activity'&&k!=='chats')resetContext();return {ok:true,category:k}
+  }))
+  ipcMain.handle('lumi:demo:reminder',(_e,minutes:unknown,scenario:unknown)=>demoReminder(minutes,scenario))
+  ipcMain.handle('lumi:data:export-tasks',async event=>{const win=BrowserWindow.fromWebContents(event.sender);if(!win)return false;const answer=await dialog.showMessageBox(win,{type:'warning',message:'Export task data as readable JSON?',detail:'The exported file is not encrypted. Store it in a private location.',buttons:['Cancel','Export'],cancelId:0,defaultId:0});if(answer.response!==1)return false;const file=await dialog.showSaveDialog(win,{defaultPath:'LUMI-task-export.json',filters:[{name:'JSON',extensions:['json']}]});if(file.canceled||!file.filePath)return false;writeFileSync(file.filePath,JSON.stringify(cognitive.store.exportTasks(),null,2),'utf8');return true})
+  ipcMain.handle('lumi:data:delete-tasks',async event=>{const win=BrowserWindow.fromWebContents(event.sender);if(!win||chatting)return false;const answer=await dialog.showMessageBox(win,{type:'warning',message:'Delete all local task records?',detail:'Task records, associated decisions and reminder history will be removed from the active database. This is not a secure disk erase. Saved conversations, memory and API settings are unchanged.',buttons:['Cancel','Delete all tasks'],cancelId:0,defaultId:0});if(answer.response!==1||chatting)return false;cognitive.clearTasks();chat.reset();ai.resetHistory();return true})
   ipcMain.handle('lumi:ai:reset-chat',()=>{if(chatting)throw new Error('Wait for the current response.');chat.reset();ai.resetHistory()})
   ipcMain.handle('lumi:ai:cancel',()=>ai.cancel())
   ipcMain.handle('lumi:live:start',(event,approved:unknown)=>ai.startLive(approved,value=>{if(!event.sender.isDestroyed())event.sender.send('lumi:live:event',value)}))
@@ -329,7 +407,7 @@ app.whenReady().then(() => {
   ipcMain.handle('lumi:voice:transcribe', (_event, bytes: unknown, language: unknown) => models.transcribe(bytes, language))
   ipcMain.handle('lumi:chat:turn', async (_event, text: unknown, source: unknown, cloudApproved:unknown) => {
     if (source !== 'text' && source !== 'voice') throw new Error('Invalid input source.')
-    if (chatting) throw new Error('LUMI is already responding.')
+    if (chatting||dataOperation) throw new Error('LUMI is already responding or managing data.')
     ai.stopLive()
     chatting = true
     try { return await chat.turn(text, source, new Date(), ai.sessionApproved(cloudApproved),chunk=>{if(!_event.sender.isDestroyed())_event.sender.send('lumi:ai:chat-delta',chunk)}) } finally { chatting = false }
@@ -404,10 +482,44 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  ipcMain.handle('lumi:set-window-mode', (event, value: unknown) => {
-    if (value !== 'pet' && value !== 'panel') return
+  ipcMain.handle('lumi:set-window-mode', (event, value: unknown, follow?: unknown, settings?:unknown) => {
+    if (value !== 'pet' && value !== 'panel') return false
     const window = BrowserWindow.fromWebContents(event.sender)
-    if (window && !window.isDestroyed()) setWindowMode(window, value)
+    if (window && !window.isDestroyed()) {
+      if (typeof follow === 'boolean') keyboardFollowEnabled.set(window, follow)
+      return setWindowMode(window, value, settings)
+    }
+    return false
+  })
+  ipcMain.handle('lumi:pet-drop',(event,follow:unknown,settings:unknown)=>{
+    const win=BrowserWindow.fromWebContents(event.sender)
+    if(!win||win.isDestroyed()||windowModes.get(win)!=='panel')return false
+    const cursor=screen.getCursorScreenPoint(),b=win.getBounds(),area=screen.getDisplayNearestPoint(cursor).workArea
+    const outside=cursor.x<b.x||cursor.x>=b.x+b.width||cursor.y<b.y||cursor.y>=b.y+b.height
+    const edge=panelRestoreBounds.has(win)&&(cursor.x-area.x<24||area.x+area.width-cursor.x<=24)
+    if(!outside&&!edge)return false
+    if(typeof follow==='boolean')keyboardFollowEnabled.set(win,follow)
+    setWindowMode(win,'pet',settings,cursor);return true
+  })
+  const petController=(event:Electron.IpcMainEvent|Electron.IpcMainInvokeEvent)=>{
+    const win=BrowserWindow.fromWebContents(event.sender)
+    return win&&!win.isDestroyed()&&windowModes.get(win)==='pet'?petWindows.get(win):undefined
+  }
+  ipcMain.on('lumi:pet-drag-start',(event,kind:unknown,edge:unknown,x:unknown,y:unknown,native:unknown)=>petController(event)?.start(kind,edge,x,y,native))
+  ipcMain.on('lumi:pet-drag-move',(event,x:unknown,y:unknown)=>petController(event)?.move(x,y))
+  ipcMain.on('lumi:pet-drag-end',event=>petController(event)?.end())
+  ipcMain.on('lumi:pet-size',(event,size:unknown)=>petController(event)?.resize(size))
+  ipcMain.on('lumi:pet-preferences',(event,dock:unknown,top:unknown)=>petController(event)?.preferences(dock,top))
+  ipcMain.on('lumi:pet-expand',event=>petController(event)?.expand())
+  ipcMain.on('lumi:pet-hold',(event,hold:unknown)=>petController(event)?.keepOpen(hold))
+  ipcMain.handle('lumi:pet-quick',(event,open:unknown,kind:unknown)=>{const pet=petController(event);if(!pet)return false;pet.quick(open,kind);return true})
+  ipcMain.handle('lumi:keyboard-follow', (event, enabled: unknown) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || window.isDestroyed() || typeof enabled !== 'boolean') return false
+    keyboardFollowEnabled.set(window, enabled)
+    if (enabled && windowModes.get(window) === 'pet') startGlobalKeyboardHook(window)
+    else stopGlobalKeyboardHook(window)
+    return enabled
   })
 
   // A transparent frameless window uses explicit work-area bounds for reliable Windows maximize/restore.
@@ -436,6 +548,7 @@ app.whenReady().then(() => {
     if (typeof edge !== 'string' || !RESIZE_EDGES.includes(edge as ResizeEdge) ||
         typeof startX !== 'number' || typeof startY !== 'number' ||
         !Number.isFinite(startX) || !Number.isFinite(startY)) return
+    lastPanelBounds.delete(win)
     panelResizeSessions.set(win, { edge: edge as ResizeEdge, startX, startY, bounds: win.getBounds() })
   })
   ipcMain.on('lumi:resize-edge-move', (event, cursorX: unknown, cursorY: unknown) => {
@@ -478,11 +591,12 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+  app.on('second-instance',()=>{const win=BrowserWindow.getAllWindows()[0];if(win){if(win.isMinimized())win.restore();win.show();win.focus()}})
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
+}).catch(error=>{console.error('LUMI secure storage startup failed:',error instanceof Error?error.message:'Unknown error');dialog.showErrorBox('LUMI secure storage','LUMI could not safely open its local task storage. Close older LUMI versions and check OS encryption or contact support. Existing data was not intentionally reset.');app.quit()})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

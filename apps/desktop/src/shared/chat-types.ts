@@ -1,5 +1,5 @@
 export type ChatAnalysis = {
-  intent: 'create' | 'edit' | 'query' | 'complete' | 'focus' | 'conversation' | 'undo' | 'memory'
+  intent: 'create' | 'edit' | 'delete' | 'query' | 'complete' | 'focus' | 'conversation' | 'undo' | 'memory'
   title?: string; dueAt?: string; importance?: number; workloadHours?: number
   remindMinutes?: number; conflicts?: {title:string;dueAt:string;kind:string;message:string}[]; assumptions?: string[]; missing?: string[]; priority?: string; score?: number; reason?: string
 }
