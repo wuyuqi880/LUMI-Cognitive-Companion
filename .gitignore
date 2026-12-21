@@ -33,3 +33,14 @@ Thumbs.db
 # Unpublished UI template snapshots
 **/*.template-backup.txt
 **/*.original.txt
+
+# Local encrypted AI settings vault
+**/lumi-ai-v1.json*
+
+# LUMI private data and user-created backup/export files
+**/*.sqlite-*
+**/*.sqlite3-*
+**/lumi-*.enc*
+**/*.lumibak
+**/*.lumibak.*
+**/LUMI-task-export*.json

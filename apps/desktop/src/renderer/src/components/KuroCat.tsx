@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+export type CompanionSkin = 'rabbit' | 'kurocat' | 'cloud'
+export type KeyboardSkin = 'lavender' | 'matcha' | 'midnight'
+export const keyboardSkins: {id:KeyboardSkin;label:string;description:string}[] = [
+  {id:'lavender',label:'Lavender Cream',description:'Lavender case, cream keycaps'},
+  {id:'matcha',label:'Matcha Milk',description:'Sage case, warm ivory keycaps'},
+  {id:'midnight',label:'Midnight Blue',description:'Slate case, periwinkle accents'}
+]
 
 type PetMode = 'panel' | 'pet'
 
 declare global {
   interface Window {
     KUROCAT_ASSET_BASE?: string
+    LumiPetArt?: { drawPortrait:(canvas:HTMLCanvasElement,id:CompanionSkin,mood:string)=>void; drawKeyboardPreview:(canvas:HTMLCanvasElement,id:KeyboardSkin)=>void }
     KuroWebPet?: {
+      setLumiAppearance:(character:CompanionSkin,keyboard:KeyboardSkin,enabled:boolean,movie:boolean,showKeyboard:boolean,showMouse:boolean)=>void
       setPose: (pose: string) => void
       look: (x: number, y: number) => void
       keyDown: (code: string) => void
@@ -24,18 +34,41 @@ function loadKuroScript(name: string): Promise<void> {
   })
 }
 
-/** Hosts KuroCat's own Canvas renderer and web interaction driver. */
+let enginePromise: Promise<void> | undefined
+function loadEngine():Promise<void>{
+  if(!enginePromise)enginePromise=(async()=>{window.KUROCAT_ASSET_BASE='kurocat/';await loadKuroScript('spec.js');await loadKuroScript('renderer.js');await loadKuroScript('lumi-scene.js');await loadKuroScript('web-pet.js')})().catch(error=>{enginePromise=undefined;throw error});
+  return enginePromise
+}
+
+/** Original character artwork preview, rendered by the same art module as desktop mode. */
+export function CompanionArt({character,mood='happy',fallback}:{character:CompanionSkin;mood?:string;fallback:React.ReactNode}):React.JSX.Element{
+  const ref=useRef<HTMLCanvasElement>(null);const [ready,setReady]=useState(false);
+  useEffect(()=>{const draw=()=>{if(ref.current&&window.LumiPetArt){window.LumiPetArt.drawPortrait(ref.current,character,mood);setReady(true)}};draw();window.addEventListener('lumi-pet-art-ready',draw);return()=>window.removeEventListener('lumi-pet-art-ready',draw)},[character,mood]);
+  return <div className="lumi-art-preview"><canvas className="lumi-art-canvas" ref={ref} width={600} height={480} aria-hidden="true" style={{visibility:ready?'visible':'hidden'}}/>{!ready&&<div className="lumi-art-fallback">{fallback}</div>}</div>
+}
+export function KeyboardArt({keyboard}:{keyboard:KeyboardSkin}):React.JSX.Element{
+  const ref=useRef<HTMLCanvasElement>(null);useEffect(()=>{const draw=()=>{if(ref.current&&window.LumiPetArt)window.LumiPetArt.drawKeyboardPreview(ref.current,keyboard)};draw();window.addEventListener('lumi-pet-art-ready',draw);return()=>window.removeEventListener('lumi-pet-art-ready',draw)},[keyboard]);
+  return <canvas className="lumi-keyboard-preview" ref={ref} width={450} height={188} aria-hidden="true"/>
+}
+
+/** Hosts KuroCat's motion engine with original LUMI companion artwork. */
 export function KuroCat({
   mode,
   enabled,
   movieMode,
   reactionSignal,
+  character = 'kurocat', keyboard = 'lavender', followTyping = true, showKeyboard = true, showMouse = true,
   onOpenPanel
 }: {
   mode: PetMode
   enabled: boolean
   movieMode: boolean
   reactionSignal: number
+  character?: CompanionSkin
+  keyboard?: KeyboardSkin
+  followTyping?: boolean
+  showKeyboard?: boolean
+  showMouse?: boolean
   onOpenPanel: () => void
 }): React.JSX.Element {
   const openPanelRef = useRef(onOpenPanel)
@@ -53,21 +86,15 @@ export function KuroCat({
   }, [])
 
   useEffect(() => {
-    let cancelled = false
-    window.KUROCAT_ASSET_BASE = 'kurocat/'
-    void (async () => {
-      try {
-        await loadKuroScript('spec.js')
-        await loadKuroScript('renderer.js')
-        if (!cancelled) await loadKuroScript('web-pet.js')
-      } catch (error) {
-        console.error('KuroCat renderer failed to load.', error)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
+    void loadEngine().catch(error=>console.error('LUMI pet renderer failed to load.',error))
   }, [])
+
+  useEffect(() => {
+    const apply=()=>window.KuroWebPet?.setLumiAppearance(character,keyboard,enabled&&mode==='pet'&&followTyping,movieMode,showKeyboard,showMouse)
+    apply()
+    window.addEventListener('kuro:ready',apply)
+    return()=>window.removeEventListener('kuro:ready',apply)
+  },[character,keyboard,enabled,mode,movieMode,followTyping,showKeyboard,showMouse])
 
   useEffect(() => {
     if (reactionSignal === 0) return
@@ -76,31 +103,18 @@ export function KuroCat({
     return () => window.clearTimeout(timer)
   }, [reactionSignal])
 
-  useEffect(() => {
-    if (!enabled || mode !== 'pet' || !window.api?.onDesktopCursor) return
-    return window.api.onDesktopCursor((position) => {
-      const canvas = document.getElementById('livePetCanvas')
-      if (!(canvas instanceof HTMLCanvasElement)) return
-      const rect = canvas.getBoundingClientRect()
-      if (rect.width === 0 || rect.height === 0) return
-      const cursorX = position.screenX - position.windowX
-      const cursorY = position.screenY - position.windowY
-      const x = (cursorX - rect.left - rect.width * 0.5) / Math.max(220, window.innerWidth * 0.42)
-      const y = (cursorY - rect.top - rect.height * 0.42) / Math.max(180, window.innerHeight * 0.42)
-      window.KuroWebPet?.look(x, y)
-    })
-  }, [enabled, mode])
+  // Desktop pets respond to deliberate clicks and typing, not passive cursor tracking.
 
   useEffect(() => {
-    if (!enabled || mode !== 'pet' || !window.api?.onGlobalKeyActivity) return
+    if (!enabled || !followTyping || mode !== 'pet' || !window.api?.onGlobalKeyActivity) return
     return window.api.onGlobalKeyActivity(({ type, code }) => {
       if (type === 'down') window.KuroWebPet?.keyDown(code)
       else window.KuroWebPet?.keyUp(code)
     })
-  }, [enabled, mode])
+  }, [enabled, mode, followTyping])
 
   useEffect(() => {
-    if (mode !== 'pet') return
+    if (mode !== 'pet' || !enabled) return
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       openPanel()
@@ -110,7 +124,7 @@ export function KuroCat({
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [mode, openPanel])
+  }, [mode, enabled, openPanel])
 
   return (
     <div
@@ -126,25 +140,13 @@ export function KuroCat({
             id="livePetCanvas"
             width="720"
             height="640"
-            aria-label="KuroCat classic black cat; press Escape to open the LUMI workbench"
+            role="button"
+            tabIndex={enabled && mode==='pet' ? 0 : -1}
+            aria-label="Interactive typing companion; click or press Enter to open LUMI"
+            onClickCapture={event=>{if(enabled&&mode==='pet'&&event.button===0)openPanel()}}
+            onKeyDown={event=>{if(enabled&&mode==='pet'&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openPanel()}}}
           />
-          {movieMode && (
-            <svg className="kurocat-movie-accessories" viewBox="0 0 360 320" aria-hidden="true">
-              <g fill="#17191d" stroke="#f0d891" strokeWidth="3.5">
-                <path d="M136 112h43q6 0 7 7l-3 15q-1 5-7 5h-30q-6 0-7-6z" />
-                <path d="M182 119q3-7 8-7h43l-3 21q-1 6-7 6h-30q-6 0-7-5z" />
-                <path d="M180 120q5-4 10 0" fill="none" />
-              </g>
-              <g className="kurocat-popcorn-art">
-                <path d="M264 210h42l-6 48h-30z" fill="#d8934c" stroke="#fff0c8" strokeWidth="3" />
-                <path d="M266 224h38m-36 13h36m-34 13h32" stroke="#fff8e8" strokeWidth="5" />
-                <g fill="#fff8e8">
-                  <circle cx="270" cy="207" r="10" /><circle cx="284" cy="202" r="11" />
-                  <circle cx="299" cy="207" r="10" />
-                </g>
-              </g>
-            </svg>
-          )}
+
         </div>
       </div>
       <div id="petFloatMount" hidden />

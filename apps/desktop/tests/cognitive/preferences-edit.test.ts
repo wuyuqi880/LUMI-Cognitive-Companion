@@ -6,7 +6,7 @@ const tempBase = join(process.cwd(), '.lumi-test-temp')
 mkdirSync(tempBase, { recursive: true })
 import { CognitiveService } from '../../src/main/cognitive/store.ts'
 import {
-  DEFAULT_PREFERENCES, isQuietTime, shouldDeliverReminder, validatePreferences
+  DEFAULT_PREFERENCES, isQuietTime, shouldDeliverReminder, validatePreferences, decideReminder
 } from '../../src/main/cognitive/preferences.ts'
 
 const now = new Date('2026-12-19T01:00:00Z')
@@ -141,4 +141,14 @@ test('reminder catch-up is bounded and completed tasks are not announced', () =>
   assert.equal(shouldDeliverReminder(task, { ...DEFAULT_PREFERENCES }, new Date(now.getTime() + 15 * 3_600_000)), false)
   assert.equal(shouldDeliverReminder({ ...task, status: 'completed' }, { ...DEFAULT_PREFERENCES }, now), false)
   assert.equal(shouldDeliverReminder(task, { ...DEFAULT_PREFERENCES, notificationsEnabled: false }, now), false)
+})
+
+// Phase C: workload-slack pressure scenarios, with focus and quiet-hours safety.
+test('workload slack can trigger silent reminder without interrupting focus unnecessarily',()=>{
+  const t=new Date(2026,11,20,10), dueAt=new Date(+t+6*3600000).toISOString()
+  const prefs={...DEFAULT_PREFERENCES,focusUntil:new Date(+t+2*3600000).toISOString()}
+  const task={title:'Fictional assignment',dueAt,remindMinutes:420,status:'pending' as const,importance:4,workloadHours:5}
+  assert.equal(decideReminder(task,prefs,t).rule,'CTX-09')
+  assert.equal(decideReminder({...task,workloadHours:1},prefs,t).action,'defer')
+  assert.equal(decideReminder(task,{...prefs,quietHoursEnabled:true,quietHoursStart:'09:00',quietHoursEnd:'12:00'},t).action,'defer')
 })

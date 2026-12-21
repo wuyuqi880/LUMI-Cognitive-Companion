@@ -36,7 +36,9 @@ export type PriorityDecision = {
   method: 'mamdani-centroid-v1'
 }
 
+export type ScheduleConflict = { title:string; dueAt:string; kind:'same-deadline'|'estimated-work-overlap'; message:string }
 export type TaskPreview = {
+  conflicts: ScheduleConflict[]
   draft: TaskDraft
   decision: PriorityDecision
   policyRules: string[]
@@ -249,10 +251,16 @@ export function inferPriority(draft: TaskDraft, now: Date = new Date()): Priorit
   }
 }
 
+export function scheduleConflicts(draft:TaskDraft,existing:(Pick<TaskDraft,'title'|'dueAt'>&Partial<Pick<TaskDraft,'workloadHours'>>&{status?:string})[],now:Date):ScheduleConflict[]{
+  const end=Date.parse(draft.dueAt),start=Math.max(now.getTime(),end-draft.workloadHours*3600000);const out:ScheduleConflict[]=[]
+  for(const task of existing){if(task.status==='completed')continue;const otherEnd=Date.parse(task.dueAt);if(!Number.isFinite(otherEnd)||otherEnd<=now.getTime())continue;const hours=task.workloadHours;const same=otherEnd===end;const overlap=typeof hours==='number'&&Number.isFinite(hours)&&hours>0&&Math.max(start,now.getTime(),otherEnd-hours*3600000)<Math.min(end,otherEnd);if(same||overlap)out.push({title:task.title,dueAt:task.dueAt,kind:same?'same-deadline':'estimated-work-overlap',message:same?'Same deadline as '+task.title+'.':'Estimated work time may overlap '+task.title+'. Review your workload.'})}
+  return out.slice(0,8)
+}
+
 /** Preview must precede an explicit confirmation; this function never saves. */
 export function previewTask(
   input: unknown,
-  existing: Pick<TaskDraft, 'title' | 'dueAt'>[] = [],
+  existing: (Pick<TaskDraft,'title'|'dueAt'>&Partial<Pick<TaskDraft,'workloadHours'>>&{status?:string})[] = [],
   now: Date = new Date()
 ): PreviewResult {
   const { draft, issues } = validateDraft(input, now, existing)
@@ -261,6 +269,7 @@ export function previewTask(
     ok: true,
     preview: {
       draft,
+      conflicts: scheduleConflicts(draft,existing,now),
       decision: inferPriority(draft, now),
       policyRules: [
         'POL-002',

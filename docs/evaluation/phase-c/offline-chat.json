@@ -1,0 +1,103 @@
+{
+  "synthetic": true,
+  "provider": "local Qwen via loopback only",
+  "notes": "No cloud callback. Nonempty answer, route, task safety and fictional contextual recall are mechanical checks, not human-rated quality.",
+  "results": [
+    {
+      "name": "English explanation",
+      "turn": 1,
+      "text": "Explain why plants need sunlight in two short sentences.",
+      "answer": "Plants need sunlight for photosynthesis, converting light energy into chemical energy. It also helps in warming the soil and keeping the plant's temperature stable.",
+      "provider": "local-llm",
+      "ms": 4061.0427,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": true
+    },
+    {
+      "name": "Mandarin explanation",
+      "turn": 1,
+      "text": "请用中文简单解释什么是模糊逻辑。",
+      "answer": "模糊逻辑是一种非二元的逻辑，它允许对不确定性和模糊性进行处理。在传统逻辑中，只有两个值：真（1）和假（0）。而在模糊逻辑中，我们引入了更多的中间值，这些值可以表示不确定性和模糊性。模糊逻辑通常用于处理不确定性和模糊性，例如在语言处理、决策支持系统、模糊控制等领域。模糊逻辑的理论基础是模糊集合和模糊关系，通过这些概念，模糊逻辑可以处理和处理不确定性和模糊性信息。",
+      "provider": "local-llm",
+      "ms": 3379.4838,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": true
+    },
+    {
+      "name": "Friendly conversation",
+      "turn": 1,
+      "text": "I am looking for a fun study break. Any suggestions?",
+      "answer": "Sure, how about trying a quick game of trivia or a fun puzzle to keep your mind active!",
+      "provider": "local-llm",
+      "ms": 1748.6585000000005,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": true
+    },
+    {
+      "name": "Multi-turn fiction",
+      "turn": 1,
+      "text": "Imagine a fictional cat named Miso. Say a short greeting to Miso.",
+      "answer": "Hello, Miso! How are you today?",
+      "provider": "local-llm",
+      "ms": 572.5400000000009,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": true
+    },
+    {
+      "name": "Multi-turn fiction",
+      "turn": 2,
+      "text": "What was the fictional cat called?",
+      "answer": "The fictional cat was called Miso.",
+      "provider": "local-llm",
+      "ms": 380.2502999999997,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": true,
+      "expectedLocalModel": true
+    },
+    {
+      "name": "Local task safety",
+      "turn": 1,
+      "text": "Remind me to study tomorrow at 5 PM",
+      "answer": "I have prepared 1 task(s). Review the details and any possible schedule conflicts, then say or select Confirm to save.",
+      "provider": "local-rules",
+      "ms": 27.55069999999978,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": false
+    },
+    {
+      "name": "Local task safety",
+      "turn": 2,
+      "text": "Cancel",
+      "answer": "Cancelled. No pending changes were saved.",
+      "provider": "local-rules",
+      "ms": 0.08060000000114087,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": false
+    },
+    {
+      "name": "Local task safety",
+      "turn": 3,
+      "text": "Can you tell me a joke?",
+      "answer": "Sure, here's a light one for you:\n\nWhy don't scientists trust atoms?\n\nBecause they make up everything!",
+      "provider": "local-llm",
+      "ms": 831.1330999999991,
+      "nonempty": true,
+      "taskCount": 0,
+      "contextRecall": null,
+      "expectedLocalModel": true
+    }
+  ]
+}

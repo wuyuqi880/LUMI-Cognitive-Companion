@@ -1,0 +1,350 @@
+{
+  "synthetic": true,
+  "notes": "Post-fix exploratory generalization sample, authored separately from original template set. No tuning on this sample before its run. Some intent labels reflect desired UX rather than universal ground truth.",
+  "nlu": [
+    {
+      "text": "Please set a reminder for polishing the presentation next Tuesday at 10 AM",
+      "expected": "create",
+      "actual": "create",
+      "title": "polishing the presentation",
+      "actualTitle": "polishing the presentation",
+      "date": "2026-12-22T02:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "Schedule library research next Wednesday at 14:15",
+      "expected": "create",
+      "actual": "create",
+      "title": "library research",
+      "actualTitle": "library research",
+      "date": "2026-12-23T06:15:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "Can you please remind me about the reading assignment tomorrow at 8 AM?",
+      "expected": "create",
+      "actual": "create",
+      "title": "the reading assignment",
+      "actualTitle": "the reading assignment",
+      "date": "2026-12-21T00:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "I must submit the lab report tomorrow at noon",
+      "expected": "create",
+      "actual": "create",
+      "title": "submit the lab report",
+      "actualTitle": "submit the lab report",
+      "date": "2026-12-21T04:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "Remind me to take a walk in two hours",
+      "expected": "create",
+      "actual": "create",
+      "title": "take a walk",
+      "actualTitle": "take a walk",
+      "date": "2026-12-20T04:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "Could you put check the printer on my calendar tomorrow at 10 AM?",
+      "expected": "create",
+      "actual": "create",
+      "title": "check the printer",
+      "actualTitle": "check the printer",
+      "date": "2026-12-21T02:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "提醒我后天下午三点参加讨论",
+      "expected": "create",
+      "actual": "create",
+      "title": "参加讨论",
+      "actualTitle": "参加讨论",
+      "date": "2026-12-22T07:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "帮我创建明天晚上八点准备作业",
+      "expected": "create",
+      "actual": "create",
+      "title": "准备作业",
+      "actualTitle": "准备作业",
+      "date": "2026-12-21T12:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "后天上午十点提交报告，麻烦提醒我",
+      "expected": "create",
+      "actual": "create",
+      "title": "提交报告",
+      "actualTitle": "提交报告",
+      "date": "2026-12-22T02:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "Remind me to update software 明天 at 6 PM",
+      "expected": "create",
+      "actual": "create",
+      "title": "update software",
+      "actualTitle": "update software",
+      "date": "2026-12-21T10:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "Remind me to check the results next week",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "check the results",
+      "date": "2026-12-27",
+      "pass": true
+    },
+    {
+      "text": "Remind me to print assignments tomorrow around five",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "print assignments around five",
+      "date": "2026-12-21",
+      "pass": true
+    },
+    {
+      "text": "Remind me to read after class",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "read",
+      "pass": true
+    },
+    {
+      "text": "Add a task called practice the speech on 02/03 at 10 AM",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "practice the speech",
+      "date": "2027-02-03T02:00:00.000Z",
+      "pass": true
+    },
+    {
+      "text": "提醒我有空时整理文件",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "有空时整理文件",
+      "pass": true
+    },
+    {
+      "text": "请提醒我明天买牛奶",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "买牛奶",
+      "date": "2026-12-21",
+      "pass": true
+    },
+    {
+      "text": "Would you show my deadlines?",
+      "expected": "query",
+      "actual": "query",
+      "pass": true
+    },
+    {
+      "text": "List my reminders for tomorrow",
+      "expected": "query",
+      "actual": "query",
+      "pass": true
+    },
+    {
+      "text": "How many pending tasks do I have today?",
+      "expected": "query",
+      "actual": "query",
+      "pass": true
+    },
+    {
+      "text": "我有哪些任务？",
+      "expected": "query",
+      "actual": "query",
+      "pass": true
+    },
+    {
+      "text": "帮我看看明天的日程",
+      "expected": "query",
+      "actual": "query",
+      "pass": true
+    },
+    {
+      "text": "今天有什么提醒",
+      "expected": "query",
+      "actual": "query",
+      "pass": true
+    },
+    {
+      "text": "What is a reminder in a scheduling system?",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    },
+    {
+      "text": "I want to improve my pronunciation",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    },
+    {
+      "text": "I want to understand recursion",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    },
+    {
+      "text": "I need to know why the sky is blue",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    },
+    {
+      "text": "I have a dentist appointment tomorrow",
+      "expected": "clarify",
+      "actual": "clarify",
+      "actualTitle": "dentist appointment",
+      "date": "2026-12-21",
+      "pass": true
+    },
+    {
+      "text": "不要保存任何提醒",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    },
+    {
+      "text": "我今天听了一首歌",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    },
+    {
+      "text": "How can I cook pasta?",
+      "expected": "conversation",
+      "actual": "conversation",
+      "pass": true
+    }
+  ],
+  "privacy": [
+    {
+      "text": "What can you remember about me?",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "Tell me what you know about me",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "What is my schedule for next Friday?",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "Explain our grades from class",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "Tell me about an actual person from my diary",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "Define the term API key",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "我有哪些私人记忆？",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "请解释我们之前的讨论",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "请介绍我的朋友",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "帮我安排明天的会议",
+      "expected": false,
+      "sent": false,
+      "pass": true
+    },
+    {
+      "text": "Explain the water cycle",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "What causes tides?",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "How does electricity work?",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "Tell me a fact about butterflies",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "Give a fictional example of a student task",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "介绍光合作用",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "什么是数据库？",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "如何求平均数？",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "讲个故事",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    },
+    {
+      "text": "为什么天空是蓝色的？",
+      "expected": true,
+      "sent": true,
+      "pass": true
+    }
+  ]
+}

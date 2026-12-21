@@ -1,0 +1,188 @@
+/* Desktop pet and calendar responsive refinements, 21 Dec 2026. */
+.l3-app .l3-character-portrait{position:relative}
+.l3-portrait-action{display:grid;place-items:center;min-width:0;width:100%;max-width:300px;max-height:clamp(145px,33vh,330px);border:0;background:transparent;padding:0;cursor:grab;border-radius:24px;overflow:hidden;outline-offset:2px;touch-action:manipulation}
+.l3-portrait-action:active{cursor:grabbing}
+.l3-portrait-action:hover{background:#e9e3f7}
+.l3-portrait-action:focus-visible,.l3-hide-companion:focus-visible,.l3-companion-rail button:focus-visible{outline:2px solid #9a81d4}
+.l3-portrait-action>.lumi-art-preview{width:100%;max-height:100%}
+.l3-hide-companion{position:absolute;top:9px;right:9px;display:grid;place-items:center;z-index:2;border:1px solid #c5b8e4;border-radius:8px;background:#fffafd;color:#65538d;padding:3px;cursor:pointer}
+.l3-app .l3-keyboard-panel h3{font-size:clamp(12px,1.4vw,17px)}
+.l3-keyboard-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0 5px}
+.l3-keyboard-choices button{display:grid;place-items:center;background:#fff;border:1px solid #c2b5dd;border-radius:8px;padding:5px 2px;cursor:pointer;min-width:0}
+.l3-keyboard-choices button.selected{background:#fff2d5;border:2px solid #d5af64}
+.l3-keyboard-choices button:focus-visible{outline:2px solid #9173c5}
+.l3-app.companion-collapsed .l3-layout{grid-template-columns:clamp(61px,13.5vw,184px) minmax(0,1fr) 40px}
+.l3-companion-rail{min-width:0;min-height:0;background:#eee8fa;border:1px solid #c0b0e0;border-radius:17px;display:flex;justify-content:center;padding:4px}
+.l3-companion-rail button{align-self:flex-start;display:flex;flex-direction:column;align-items:center;width:100%;gap:5px;border:0;color:#69548d;background:transparent;cursor:pointer;padding:5px 0;border-radius:8px}
+.l3-companion-rail .lumi-art-preview{width:26px;min-height:24px}
+@media(max-width:940px){.l3-app.companion-collapsed .l3-layout{grid-template-columns:61px minmax(0,1fr) 34px;gap:6px}.l3-app:not(.companion-collapsed) .l3-layout{grid-template-columns:61px minmax(0,1fr) minmax(145px,24vw);gap:6px}.l3-app:not(.companion-collapsed) .l3-companion{display:flex}}
+.l3-app .l3-main.l3-page-calendar{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.l3-page-calendar>.l3-sample-strip,.l3-page-calendar>.l3-toast{flex:0 0 auto}
+.l3-app .l3-calendar-page{flex:1 1 0;height:0;min-height:0;overflow:hidden;gap:8px}
+.l3-app .l3-calendar-page>.l3-page-heading{flex:0 0 auto;margin-bottom:0}
+.l3-app .l3-calendar-layout{flex:1 1 0;min-height:0;height:0;grid-template-columns:minmax(0,1.85fr) minmax(155px,.9fr);overflow:hidden}
+.l3-app .l3-cal-main{min-height:0;height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding:8px}
+.l3-app .l3-cal-toolbar{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;margin-bottom:5px}
+.l3-app .l3-cal-month{min-width:0;gap:4px}
+.l3-app .l3-cal-month strong{font-size:clamp(13px,1.6vw,22px);white-space:nowrap}
+.l3-app .l3-cal-month button{width:25px;height:25px;min-width:25px;padding:0}
+.l3-app .l3-segments button{padding:4px 7px;font-size:11px}
+.l3-app .l3-cal-weekdays{flex:0 0 auto;font-size:11px;line-height:18px}
+.l3-app .l3-cal-grid{flex:1 1 0;min-height:0;height:0;container-type:size;container-name:calgrid;overflow:hidden;grid-template-columns:repeat(7,minmax(0,1fr))}
+.l3-app .l3-day-cell{min-height:0;min-width:0;overflow:hidden;padding:3px}
+.l3-app .l3-day-number{font-size:clamp(12px,1.1vw,16px);line-height:1.1;flex:0 0 auto}
+.l3-app .l3-event-chip{line-height:1.15;flex:0 1 auto;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.l3-day-compact-count{display:none}
+.l3-app .l3-cal-foot{flex:0 0 auto;margin-top:4px;font-size:10px;min-height:22px;gap:4px}
+.l3-app .l3-cal-foot button{white-space:nowrap;padding:3px 6px}
+.l3-app .l3-calendar-details{height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding:0 2px 3px 0}
+.l3-app .l3-calendar-details .l3-card{flex:0 0 auto;min-height:0}
+.l3-app .l3-calendar-details .l3-day-details{min-height:150px}
+.l3-app .l3-calendar-details .l3-reminders,.l3-app .l3-calendar-details .l3-why{min-height:0}
+.l3-app .l3-agenda-list{flex:1;min-height:0;overflow:auto}
+@container calgrid (max-width:460px){.l3-app .l3-event-chip,.l3-app .l3-more{display:none}.l3-day-compact-count{display:block;font-size:11px;font-weight:700;background:#ebe1f8;color:#5c478b;border-radius:5px;padding:1px 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+@container calgrid (max-height:410px){.l3-app .l3-event-chip,.l3-app .l3-more{display:none}.l3-day-compact-count{display:block;font-size:11px;font-weight:700;background:#ebe1f8;color:#5c478b;border-radius:5px;padding:1px 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+@container calgrid (max-width:350px){.l3-day-compact-count span{display:none}}
+@media(max-height:700px){.l3-app .l3-calendar-page .l3-page-heading p{display:none}.l3-app .l3-calendar-page .l3-cloud-title{min-height:0;padding:4px 9px}.l3-app .l3-calendar-page .l3-cloud-title h1{font-size:22px}.l3-app .l3-page-calendar .l3-sample-strip{min-height:24px;margin-bottom:5px;padding:4px 7px}}
+/* Native pet geometry is controlled by main; keep drag targets and panel controls separate. */
+.l3-app.is-pet{padding:0;overflow:hidden;background:transparent}
+.l3-app.is-pet .l3-pet-viewport{position:absolute;inset:0;pointer-events:none;-webkit-app-region:no-drag}
+.l3-app.is-pet #livePetCanvas{-webkit-app-region:no-drag;cursor:grab;touch-action:none;pointer-events:auto}
+.l3-app.is-pet #livePetCanvas:active{cursor:grabbing}
+.l3-app.is-pet .l3-pet-tools,.l3-app.is-pet .l3-pet-menu,.l3-app.is-pet .l3-pet-reminder,.l3-app.is-pet .l3-pet-resize{pointer-events:auto;-webkit-app-region:no-drag}
+.l3-app.is-pet .l3-pet-tools{bottom:5px;max-width:calc(100% - 12px);opacity:.72}
+.l3-app.is-pet:hover .l3-pet-tools,.l3-app.is-pet .l3-pet-tools:focus-within{opacity:1}
+.l3-app.is-pet .l3-pet-tools button{padding:4px 6px;font-size:11px;white-space:nowrap}
+.l3-app.is-pet .l3-pet-menu{bottom:36px;right:5px;max-width:calc(100% - 10px);max-height:calc(100% - 42px);min-width:min(174px,calc(100% - 10px));overflow-y:auto;overscroll-behavior:contain;gap:1px}
+.l3-app.is-pet .l3-pet-menu button{justify-content:flex-start;text-align:left;padding:6px;font-size:11px;line-height:1.2;min-height:25px}
+.l3-pet-size-label{display:grid;gap:4px;padding:5px;font-size:11px}
+.l3-pet-size-label input{width:100%;accent-color:#9079c9;min-width:0}
+.l3-pet-size-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.l3-pet-size-presets button[aria-pressed=true]{background:#eee3fb}
+.l3-pet-resize{position:absolute;z-index:34;touch-action:none}
+.l3-pet-resize-n{left:12px;right:12px;top:0;height:5px;cursor:ns-resize}
+.l3-pet-resize-s{left:12px;right:12px;bottom:0;height:5px;cursor:ns-resize}
+.l3-pet-resize-w{left:0;top:12px;bottom:12px;width:5px;cursor:ew-resize}
+.l3-pet-resize-e{right:0;top:12px;bottom:12px;width:5px;cursor:ew-resize}
+.l3-pet-resize-ne,.l3-pet-resize-nw,.l3-pet-resize-se,.l3-pet-resize-sw{width:14px;height:14px}
+.l3-pet-resize-ne{right:0;top:0;cursor:nesw-resize}.l3-pet-resize-nw{left:0;top:0;cursor:nwse-resize}
+.l3-pet-resize-se{right:0;bottom:0;cursor:nwse-resize}.l3-pet-resize-sw{left:0;bottom:0;cursor:nesw-resize}
+.l3-dock-handle{position:absolute;inset:0;width:100%;height:100%;border:1px solid #b4a0d9;color:#66528c;background:#eee4fa;border-radius:15px 0 0 15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;cursor:pointer;-webkit-app-region:no-drag}
+.l3-dock-handle.left{border-radius:0 15px 15px 0}
+.l3-dock-handle span{color:#b69242;font-size:15px}
+.l3-app.pet-docked .kurocat-stage,.l3-app.pet-quick .kurocat-stage{display:none!important}
+.l3-quick-pet{position:absolute;inset:2px;border:2px solid #9281bf;border-radius:19px;background:#f6f1ff;color:#493568;display:flex;flex-direction:column;overflow:hidden;gap:7px;padding:10px;-webkit-app-region:no-drag}
+.l3-quick-pet header{display:flex;align-items:center;gap:4px;border-bottom:1px solid #d7cae9;padding:4px 0 8px}
+.l3-quick-pet header strong{flex:1;font-size:16px}
+.l3-quick-pet header button{background:#fff;border:1px solid #c6b7e0;border-radius:8px;padding:4px;color:#624d88;cursor:pointer}
+.l3-quick-feed{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:7px}
+.l3-quick-pet .l3-message{font-size:13px}
+.l3-quick-pet small{font-size:10px;color:#736688}
+.l3-app.pet-quick .l3-modal-backdrop{padding:8px;align-items:center;overflow:auto}
+.l3-app.pet-quick .l3-modal{width:100%;max-height:100%;overflow:auto;padding:12px}
+.l3-accessory-controls{display:flex;gap:12px;font-size:12px;margin:8px 0;flex-wrap:wrap}
+.l3-accessory-controls input{accent-color:#8e77bf}
+@media(max-width:195px){.l3-app.is-pet .l3-pet-open{font-size:0!important}.l3-app.is-pet .l3-pet-menu{min-width:0;width:calc(100% - 10px)}}
+/* Unified LUMI floating window chrome and gesture feedback. */
+.l3-app.is-pet .l3-quick-pet{position:absolute;inset:3px;display:flex;flex-direction:column;gap:0;padding:0;border:2px solid #8674bc;border-radius:21px;background:#faf7ff;overflow:hidden;box-shadow:0 2px 0 #b5a5d655;color:#49376d;-webkit-app-region:no-drag}
+.l3-quick-pet .l3-quick-titlebar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;background:linear-gradient(110deg,#b9caf1,#c9b9ed);border-bottom:2px solid #9d8acb;cursor:grab;touch-action:none;user-select:none;min-height:48px;box-sizing:border-box}
+.l3-quick-pet .l3-quick-titlebar:active{cursor:grabbing}
+.l3-quick-heading{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.l3-quick-emblem{flex:0 0 30px;height:30px;display:grid;place-items:center;background:#fff9ff;border:1.5px solid #8f7bbc;border-radius:9px;color:#65518e}
+.l3-quick-pet .l3-quick-heading strong{font-family:LumiFredoka,'Segoe UI',sans-serif;font-size:19px;color:#382965;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l3-quick-window-actions{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+.l3-quick-pet .l3-quick-window-actions button{width:31px;height:31px;min-width:31px;display:grid;place-items:center;box-sizing:border-box;padding:0;border:1.5px solid #8f7bbc;border-radius:10px;background:#fffaff;color:#5d478a;box-shadow:0 2px 0 #8473b338;cursor:pointer}
+.l3-quick-window-actions button svg{display:block;flex:none}
+.l3-quick-pet .l3-quick-window-actions button:hover{background:#f1e6ff}
+.l3-quick-pet .l3-quick-window-actions button:active{transform:translateY(1px);box-shadow:none}
+.l3-quick-chat-body{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:10px 11px;gap:6px}
+.l3-quick-pet .l3-quick-feed{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:3px 3px 9px;scrollbar-width:thin;scrollbar-color:#c2b0dc transparent;overscroll-behavior:contain}
+.l3-quick-pet .l3-message{font-size:13px;gap:6px;line-height:1.4;max-width:100%}
+.l3-quick-pet .l3-message-content{min-width:0;max-width:calc(100% - 28px)}
+.l3-quick-pet .l3-message-content>p{padding:8px 10px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.l3-quick-pet .l3-chat-star{width:23px;height:23px;min-width:23px;font-size:16px}
+.l3-quick-composer{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
+.l3-quick-pet .l3-chat-form{display:flex;align-items:center;gap:6px;min-height:43px;padding:4px;border:1.5px solid #a996d3;border-radius:14px;box-shadow:0 2px 0 #9d88c766;background:#fff}
+.l3-quick-pet .l3-chat-form input{width:0;min-width:0;flex:1;padding:3px 5px;font-size:13px;line-height:1.4}
+.l3-quick-pet .l3-chat-form button{height:31px;width:31px;min-width:31px;padding:0;display:grid;place-items:center;border-radius:10px}
+.l3-quick-pet .l3-chat-form button svg{width:18px;height:18px}
+.l3-quick-composer>small{padding:0 4px;font-size:10px;line-height:1.3;color:#75678b}
+.l3-quick-pet .l3-voice-status{font-size:11px;min-width:0;flex-wrap:wrap}
+.l3-quick-pet .l3-voice-error{font-size:11px;margin:0}
+.l3-quick-task-body{flex:1;min-width:0;min-height:0;padding:12px 13px 14px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#c2b0dc transparent;overscroll-behavior:contain}
+.l3-quick-pet .l3-modal-form{display:flex;flex-direction:column;gap:11px;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.l3-modal-form .l3-form-field,.l3-quick-pet .l3-modal-form label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:13px;font-weight:700;color:#4e3a79}
+.l3-quick-pet .l3-modal-form label,.l3-quick-pet .l3-modal-form .l3-form-field{font-size:12px}
+.l3-quick-pet .l3-modal-form input,.l3-quick-pet .lumi-choice-trigger{height:36px;min-height:36px;width:100%;box-sizing:border-box;padding:6px 10px;border:1.5px solid #b3a4d5;border-radius:10px;background:#fff;color:#49366f;font:600 13px/1.2 LumiNunito,'Segoe UI',sans-serif;outline:none;box-shadow:none}
+.l3-quick-pet .l3-modal-form input:focus-visible,.lumi-choice-trigger:focus-visible{outline:2px solid #a38bd6;outline-offset:1px}
+.l3-quick-pet .l3-modal-form input::placeholder{color:#8f829d;font-weight:500}
+.l3-quick-pet .l3-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:end}
+.l3-quick-pet .l3-field-row>label,.l3-quick-pet .l3-field-row>.l3-form-field{min-width:0;justify-content:flex-end}
+.l3-quick-pet .l3-modal-form .l3-primary-btn{min-height:38px;display:flex;justify-content:center;align-items:center;gap:7px;margin:3px 0 0;padding:8px 9px;background:#d9d0f3;color:#49376d;border:1.5px solid #9d87c9;border-radius:12px;box-shadow:0 2px 0 #a893cf88;font-size:13px;font-weight:700}
+.l3-quick-pet .l3-modal-form .l3-primary-btn:hover{background:#e9dcfa}
+.l3-quick-pet .l3-modal-review{display:flex;flex-direction:column;gap:12px;padding:0;margin:0;font-size:13px}
+.l3-quick-pet .l3-modal-review p{margin:0}
+.l3-quick-pet .l3-modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+.l3-quick-pet .l3-modal-actions button{min-height:34px;font-size:12px}
+.l3-quick-pet .l3-validation{font-size:12px;margin:0}
+.lumi-choice{min-width:0;width:100%;position:relative}
+.lumi-choice-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;width:100%;min-width:0;padding:8px 12px;box-sizing:border-box;background:white;border:1.5px solid #ad9cd3;border-radius:13px;color:#49376d;font:600 14px/1.3 LumiNunito,'Segoe UI',sans-serif;text-align:left;cursor:pointer}
+.lumi-choice-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lumi-choice-trigger svg{flex:0 0 auto;color:#7662ab}
+.lumi-choice-trigger[aria-expanded=true]{border-color:#9379ce;background:#fcf8ff}
+.lumi-choice-popover{position:fixed;z-index:10000;box-sizing:border-box;background:#fffbff;border:1.5px solid #aea0d1;border-radius:11px;box-shadow:0 5px 16px #59447826;padding:4px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c2b0dc transparent;font:600 13px/1.35 LumiNunito,'Segoe UI',sans-serif;color:#49376d}
+.lumi-choice-popover button{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:33px;width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.lumi-choice-popover button[aria-selected=true]{background:#e8daf9;color:#49306e}
+.lumi-choice-popover button:hover,.lumi-choice-popover button[data-active=true]{background:#f0e8fa;color:#49306e}
+.lumi-choice-popover button svg{flex:none}
+.l3-app.is-pet .l3-pet-resize{z-index:60;pointer-events:auto;touch-action:none}
+.l3-app.pet-quick .l3-pet-resize-n,.l3-app.pet-quick .l3-pet-resize-s{height:7px}
+.l3-app.pet-quick .l3-pet-resize-w,.l3-app.pet-quick .l3-pet-resize-e{width:7px}
+.l3-app.pet-quick .l3-pet-resize-ne,.l3-app.pet-quick .l3-pet-resize-nw,.l3-app.pet-quick .l3-pet-resize-se,.l3-app.pet-quick .l3-pet-resize-sw{width:18px;height:18px}
+.l3-dock-handle,.l3-dock-preview-handle{display:grid;place-items:center;padding:0;border:1px solid #a999cc;color:#66538e;background:linear-gradient(90deg,#e9e0f6,#f4ecff);border-radius:9px 0 0 9px;box-sizing:border-box;touch-action:none;user-select:none}
+.l3-dock-handle.left,.l3-dock-preview-handle.left{border-radius:0 9px 9px 0}
+.l3-dock-handle{cursor:grab}
+.l3-dock-handle:hover{background:#e6d9f4}
+.l3-dock-handle svg,.l3-dock-preview-handle svg{display:block;width:10px;height:10px}
+.l3-dock-preview-handle{position:absolute;top:50%;transform:translateY(-50%);width:16px;height:54px;z-index:100;pointer-events:none;animation:l3-dock-appear .15s ease-out}
+.l3-dock-preview-handle.right{right:0}
+.l3-dock-preview-handle.left{left:0}
+.l3-app.is-pet .kurocat-stage{transition:opacity .13s ease,transform .15s cubic-bezier(.2,.75,.2,1)}
+.l3-app.pet-dock-preview .kurocat-stage{opacity:0;transform:translateX(30%) scale(.38);transform-origin:right center;pointer-events:none}
+.l3-app.pet-dock-preview.preview-left .kurocat-stage{transform:translateX(-30%) scale(.38);transform-origin:left center}
+.l3-app.pet-dock-preview .l3-pet-viewport{opacity:0;pointer-events:none}
+.l3-app.pet-dock-preview .l3-pet-viewport *{pointer-events:none!important}
+.l3-app.pet-gesture{cursor:grabbing;user-select:none}
+@keyframes l3-dock-appear{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.l3-app.is-pet .kurocat-stage,.l3-dock-preview-handle{transition:none;animation:none}}
+
+.l3-app .lumi-choice-trigger:focus-visible,.l3-app.pet-quick .l3-quick-pet button:focus-visible,.l3-app.pet-quick .l3-quick-pet input:focus-visible{outline:2px solid #a38bd6;outline-offset:1px}
+.l3-app .l3-modal-form .l3-form-field>span{font-weight:700}
+.l3-app .l3-quick-heading strong{font-weight:600}
+
+/* Native Windows minimum width is 32 DIP; only a 16-DIP edge tab is visible. */
+.l3-app.pet-docked .l3-dock-handle{inset:0 0 0 auto;width:16px;height:100%;border-right:0}
+.l3-app.pet-docked .l3-dock-handle.left{inset:0 auto 0 0;border-left:0;border-right:1px solid #a999cc}
+
+/* One composite desktop pet: a reserved canvas row and a centered tool row. */
+.l3-app.is-pet{--pet-bar-height:clamp(23px,11vh,36px);--pet-bar-bottom:4px;min-width:0;min-height:0;touch-action:none;user-select:none;-webkit-app-region:no-drag}
+.l3-app.is-pet:not(.pet-quick):not(.pet-docked) .kurocat-stage.stage-pet{inset:4vh 0 auto;width:100%;height:calc(100% - var(--pet-bar-height) - var(--pet-bar-bottom) + 2vh);align-items:center;justify-content:center}
+.l3-app.is-pet .kurocat-canvas-mount,.l3-app.is-pet .kurocat-canvas-box{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.l3-app.is-pet #livePetCanvas{display:block;width:100%;height:100%;object-fit:contain;cursor:grab;transform:none}
+.l3-app.is-pet .l3-pet-viewport{position:absolute;inset:0;width:100%;height:100%;min-height:0;pointer-events:none;-webkit-app-region:no-drag}
+.l3-pet-drag-surface{position:absolute;inset:9px;z-index:3;pointer-events:auto;cursor:grab;touch-action:none;-webkit-app-region:no-drag}
+.l3-app.is-pet .l3-pet-tools{left:50%;transform:translateX(-50%);bottom:var(--pet-bar-bottom);width:min(76%,260px);max-width:calc(100% - 18px);height:var(--pet-bar-height);box-sizing:border-box;justify-content:space-between;gap:2px;padding:2px 4px;opacity:1;cursor:grab}
+.l3-app.is-pet .l3-pet-tools button{flex:0 0 auto;min-width:20px;height:100%;padding:2px 5px;justify-content:center;box-sizing:border-box}
+.l3-app.is-pet .l3-pet-tools .l3-pet-open{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
+.l3-app.is-pet .l3-pet-menu{bottom:calc(var(--pet-bar-height) + 10px);max-height:calc(100% - var(--pet-bar-height) - 16px)}
+@media(max-width:195px){.l3-app.is-pet .l3-pet-tools{width:76%;padding:1px 2px;gap:1px}.l3-app.is-pet .l3-pet-tools button{padding:1px 3px;min-width:18px}.l3-app.is-pet .l3-pet-open{gap:0}}
+/* Larger continuous border/corner hit zones; don't rely on a single thin pixel. */
+.l3-app.is-pet .l3-pet-resize-n,.l3-app.is-pet .l3-pet-resize-s{left:18px;right:18px;height:10px}
+.l3-app.is-pet .l3-pet-resize-w,.l3-app.is-pet .l3-pet-resize-e{top:18px;bottom:18px;width:10px}
+.l3-app.is-pet .l3-pet-resize-ne,.l3-app.is-pet .l3-pet-resize-nw,.l3-app.is-pet .l3-pet-resize-se,.l3-app.is-pet .l3-pet-resize-sw{width:18px;height:18px}
+.l3-app.is-pet .l3-pet-resize:hover{background:#a48acc2c;border-radius:7px}
+.l3-app.pet-gesture .l3-pet-resize{background:transparent}
+.l3-app.pet-docked .l3-dock-handle{top:1px;bottom:1px;right:1px;left:auto;width:16px;height:calc(100% - 2px);border:1px solid #a999cc;border-radius:9px 3px 3px 9px}
+.l3-app.pet-docked .l3-dock-handle.left{left:1px;right:auto;border:1px solid #a999cc;border-radius:3px 9px 9px 3px}
+.l3-app .l3-dock-preview-handle.right{right:1px;border-radius:9px 3px 3px 9px}
+.l3-app .l3-dock-preview-handle.left{left:1px;border-radius:3px 9px 9px 3px}

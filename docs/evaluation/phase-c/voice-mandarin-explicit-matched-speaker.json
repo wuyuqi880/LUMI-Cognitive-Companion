@@ -1,0 +1,93 @@
+{
+  "synthetic": true,
+  "models": {
+    "voice": true,
+    "chat": true,
+    "chatRunning": false,
+    "tts": true
+  },
+  "note": "Kokoro-generated audio, not human microphone or subjective quality; no cloud.",
+  "languageMode": "explicit Mandarin",
+  "planned": 6,
+  "completed": 6,
+  "results": [
+    {
+      "id": 7,
+      "language": "zh",
+      "reference": "提醒我明天下午五点复习笔记",
+      "transcribed": "提醒我明天下午五點,复习比借。",
+      "detected": "zh",
+      "editDistance": 3,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "复习比借",
+      "actualDate": "2026-12-21T09:00:00.000Z",
+      "sttMs": 1912.9726999999993,
+      "ms": 5834.1392000000005
+    },
+    {
+      "id": 8,
+      "language": "zh",
+      "reference": "提醒我明天上午九点准备材料",
+      "transcribed": "提醒我明天上午9點準備材料。",
+      "detected": "zh",
+      "editDistance": 4,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "準備材料",
+      "actualDate": "2026-12-21T01:00:00.000Z",
+      "sttMs": 1720.2309999999998,
+      "ms": 5361.369900000001
+    },
+    {
+      "id": 9,
+      "language": "zh",
+      "reference": "帮我安排明天下午三点整理书桌",
+      "transcribed": "幫我安排明天下午三點整理輸注。",
+      "detected": "zh",
+      "editDistance": 4,
+      "referenceUnits": 14,
+      "slotOk": false,
+      "sttMs": 1731.179900000001,
+      "ms": 5568.6675
+    },
+    {
+      "id": 10,
+      "language": "zh",
+      "reference": "提醒我明天晚上七点阅读课本",
+      "transcribed": "提醒我明天晚上7點閱讀課本。",
+      "detected": "zh",
+      "editDistance": 5,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "actualTitle": "閱讀課本",
+      "actualDate": "2026-12-21T11:00:00.000Z",
+      "sttMs": 1771.1466,
+      "ms": 8319.300199999998
+    },
+    {
+      "id": 11,
+      "language": "zh",
+      "reference": "明天下午四点练习吉他，提醒我",
+      "transcribed": "明天下午4點練習吉他,提醒我~",
+      "detected": "zh",
+      "editDistance": 5,
+      "referenceUnits": 13,
+      "slotOk": false,
+      "sttMs": 1754.8295999999973,
+      "ms": 7306.358099999998
+    },
+    {
+      "id": 12,
+      "language": "zh",
+      "reference": "明天有什么任务？",
+      "transcribed": "宁天有神满任務",
+      "detected": "zh",
+      "editDistance": 4,
+      "referenceUnits": 7,
+      "slotOk": false,
+      "sttMs": 1692.0483999999997,
+      "ms": 4776.954700000002
+    }
+  ]
+}

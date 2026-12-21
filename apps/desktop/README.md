@@ -1,6 +1,6 @@
 # LUMI Desktop
 
-LUMI combines its cognitive companion workbench with a transparent desktop pet. The default desktop character uses KuroCat's original Classic Black skin and Canvas renderer, with its web interaction driver integrated into the Electron renderer. The original rabbit remains available in Style.
+LUMI combines its cognitive companion workbench with a transparent desktop pet. LUMI uses original matte, 2.5D Canvas character artwork with the existing KuroCat keyboard, paw-motion and interaction engine. In **Characters**, choose any of three companions (Bunny Bot, Star Cat, Mochi Cloud) and three keyboards (Lavender Cream, Matcha Milk, Midnight Blue) independently. Preferences are retained locally.
 
 ## Run on Windows
 
@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Choose **Desktop pet** to show only the selected character on the desktop. KuroCat's renderer supplies its native animation and keyboard reactions; LUMI also forwards the Windows desktop cursor so the cat can follow the pointer beyond its small pet window. Double-click either desktop pet to open the LUMI workbench, or press Escape while the pet window is focused. In the workbench, **Movie mode** adds the glasses-and-popcorn state; this manual toggle works for an in-person demo with any video player.
+Choose **Desktop pet** to show the selected character and keyboard on the desktop. The local Windows keyboard activity helper reacts to physical scan codes even while another window is focused; focused pet input uses DOM keyboard events. **Follow typing** in Characters or the pet's right-click menu enables or disables this behavior. It is enabled by default, only runs in desktop-pet mode, and does not save or upload typed text. Click the character, use **Open LUMI**, use the right-click menu, or press Escape while the pet window is focused to return to the workbench. **Movie mode** adds glasses and popcorn to the desktop pet.
 
 ## ESP32
 
@@ -22,7 +22,7 @@ The example uses an ESP32-WROOM, DHT22, an LDR voltage divider and a capacitive 
 
 ## Source and license
 
-See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for KuroCat attribution and its MIT license. The four earlier `xiaohei-*.png` assets are kept in the source tree but are not used for the Classic Black cat.
+See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for KuroCat attribution and its MIT license. LUMI's current visual layer is `src/renderer/public/kurocat/pet/lumi-scene.js`; it reuses the bundled KuroCat interaction state rather than the original character drawing.
 
 ## Build checks
 
@@ -30,4 +30,7 @@ See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for KuroCat attribution a
 npm run typecheck
 npm run lint
 npm run build
+npm run test:cognitive
+node tests/cognitive/interaction-ui-smoke.mjs
+node tests/cognitive/pet-art-smoke.mjs
 ```
