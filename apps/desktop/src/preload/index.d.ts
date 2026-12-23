@@ -60,12 +60,14 @@ interface LumiDesktopAPI {
   cognitivePreviewEdit: (taskId: string, draft: { title: string; dueAt: string; importance: number; workloadHours: number }) => Promise<unknown>
   cognitiveGetPreferences: () => Promise<unknown>
   cognitiveSavePreferences: (value: unknown) => Promise<unknown>
-  cognitiveConfirm: (previewId: string) => Promise<unknown>
+  cognitiveConfirm: (previewId: string, offsets?:number[]) => Promise<unknown>
   cognitiveCancel: (previewId: string) => Promise<void>
   cognitiveListTasks: () => Promise<unknown>
+  cognitiveWorkflow: (id:string,workflow:'todo'|'doing'|'done')=>Promise<unknown>
+  cognitiveFocus: (action:'start'|'pause'|'resume'|'reset'|'finish',seconds?:number)=>Promise<unknown>
   cognitiveComplete: (id: string, completed: boolean) => Promise<unknown>
   cognitiveDelete: (id: string) => Promise<void>
-  cognitiveReminder: (id: string, minutes: number) => Promise<unknown>
+  cognitiveReminder: (id: string, minutes: number | number[]) => Promise<unknown>
   cognitiveReminderContext: (id: string) => Promise<unknown>
   cognitiveListTraces: (taskId: string) => Promise<unknown>
   onReminderFired: (listener: (task: { id: string; title: string; dueAt: string; explanation?: string; silent?: boolean }) => void) => () => void

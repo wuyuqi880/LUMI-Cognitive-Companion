@@ -155,12 +155,14 @@ try{
  for(let i=0;i<12;i++){if(await run('document.querySelectorAll(".l3-day-cell").length===42'))break;await click('[aria-label="Next month"]');await pause(80)}
  assert.equal(await run('document.querySelectorAll(".l3-day-cell").length'),42)
  await checkCalendar('calendar-small-six-rows')
- await click('[aria-label="Show companion"]');await pause(200);assert.ok(await run('document.querySelector(".l3-companion").getBoundingClientRect().width>100&&getComputedStyle(document.querySelector(".l3-companion")).display!=="none"'),'Companion visible after manual expand');await checkCalendar('calendar-small-expanded-companion')
+ assert.ok(await run('!document.querySelector(".l3-companion,.l3-companion-rail")'),'Calendar has no companion rail')
+ await click('.l3-nav-btn[title="Home"]');await wait('!!document.querySelector("[aria-label=\\"Show companion\\"]")','Home collapsed companion')
+ await click('[aria-label="Show companion"]');await pause(200);assert.ok(await run('document.querySelector(".l3-companion").getBoundingClientRect().width>100'),'Home companion can expand')
  await click('[aria-label="Hide companion pane"]');await click('.l3-nav-btn[title="Settings"]');await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("Use automatic layout")).click()')
  await click('.l3-nav-btn[title="Calendar"]')
  await cdp('Emulation.clearDeviceMetricsOverride');await pause(250)
  await click('[aria-label="Maximize window"]');await wait('!!document.querySelector(".is-maximized")','Maximization');await checkCalendar('calendar-max')
- await click('.l3-portrait-action');await wait('!!document.querySelector(".l3-pet-tools")','Portrait in maximize');await click('.l3-pet-open');await wait('!!document.querySelector(".is-maximized")','Restore maximized')
+ await click('.l3-nav-btn[title="Home"]');await click('.l3-portrait-action');await wait('!!document.querySelector(".l3-pet-tools")','Portrait in maximize');await click('.l3-pet-open');await wait('!!document.querySelector(".is-maximized")','Restore maximized')
  await click('.l3-nav-btn[title="Settings"]');await wait('!!document.querySelector(".l3-preferences")','Settings');assert.ok(await run('!document.body.innerText.includes("Theme color")'))
  console.log('PASS pet size, accessories, quick panels, docking, portrait, calendar and stored settings. Evidence:',root)
 }finally{socket?.close();child.kill()}

@@ -1,3 +1,4 @@
+import { estimateTask } from '../../shared/task-estimates.ts'
 import * as chrono from 'chrono-node'
 import { publicTextEligible } from './ai-policy.ts'
 import { normalizeChineseCommandVocabulary } from '../../shared/chat-routing.ts'
@@ -80,6 +81,7 @@ export function extractCandidate(input: string, now: Date): Candidate {
     .replace(/(?:[.,;!?。；，！]+\s*|\s+)(?:(?:it(?:'s| is)|this is|it's|and|please|due|at|by|on|for|remind me)\s*)+$/gi,'')
     .replace(/^[\s.,;:!?。；，！-]+|[\s.,;:!?。；，！-]+$/g,'').replace(/\s+/g,' ').trim()
   text = text.replace(/(?:\s|[.,;])+(?:due|deadline|it is|it's|remind me)\s*$/i,'').replace(/^(?:a[n]?|to|about)\s+/i,'').replace(/\s+after class$/i,'').trim()
+  const estimated=estimateTask(text);if(!im)importance=estimated.importance;if(!explicitWorkload)workloadHours=estimated.workloadHours
   return {title:text, day:parts.day, clock:parts.clock, importance, workloadHours, explicitImportance:!!im, explicitWorkload, remindMinutes, reminderOnly, ambiguous:parts.ambiguous || (!!rem && remindMinutes === undefined)}
 }
 const splitCommands = (text: string): string[] => text.split(/(?:[;\n；]+\s*|[.!。！]\s+|,\s*|\s+and\s+(?:also\s+)?)(?=(?:please\s+)?(?:create|add|schedule|remind me to|i need to|i have|i must|帮我|提醒我|创建|添加|安排))/i).map(x=>x.trim()).filter(Boolean)
@@ -97,7 +99,7 @@ function asDraft(candidate: Candidate): TaskDraft {
   return {title:candidate.title, dueAt:new Date(candidate.day+'T'+candidate.clock).toISOString(), importance:candidate.importance, workloadHours:candidate.workloadHours}
 }
 function partialAnalysis(c: Candidate, now: Date): ChatAnalysis {
-  return {intent:'create',title:c.title, dueAt:c.day && c.clock ? new Date(c.day+'T'+c.clock).toISOString() : c.day, importance:c.importance, workloadHours:c.workloadHours, remindMinutes:c.remindMinutes, assumptions:[...(!c.explicitImportance?['Importance defaults to 3/5']:[]),...(!c.explicitWorkload?['Estimated effort defaults to 2 hours']:[])],missing:missingFor(c,now)}
+  return {intent:'create',title:c.title, dueAt:c.day && c.clock ? new Date(c.day+'T'+c.clock).toISOString() : c.day, importance:c.importance, workloadHours:c.workloadHours, remindMinutes:c.remindMinutes, assumptions:[...(!c.explicitImportance?['Estimated importance: '+c.importance+'/5']:[]),...(!c.explicitWorkload?['Estimated effort: '+c.workloadHours+' hours']:[])],missing:missingFor(c,now)}
 }
 const greeting = /^(?:hi|hello|hey|good (?:morning|evening|afternoon)|你好|早上好)[.!。！ ]*$/i
 type ChatModel = (messages: {role:'user'|'assistant';content:string}[]) => Promise<string>
@@ -153,8 +155,8 @@ export class ConversationService {
       const analysis={...partialAnalysis(candidate,now),conflicts,remindMinutes:minutes,priority:prepared.preview.decision.priority,score:prepared.preview.decision.score,reason:(candidate.remindMinutes===undefined?suggested.reason:'Explicit reminder requested.')+' '+prepared.preview.decision.explanation}
       this.ready.push({prepared,minutes,analysis})
     }
-    // Speech and model output prepare drafts; only an explicit confirmation can write tasks.
-    void source
+    // Opt-in local voice commands only: complete, unambiguous and conflict-free drafts.
+    if(source==="voice"&&this.cognitive.store.getPreferences().autoCreateVoice&&this.ready.every(r=>!r.analysis.conflicts?.length))return this.saveReady(now,true)
     return {text:'I have prepared '+this.ready.length+' task(s). Review the details and any possible schedule conflicts, then say or select Confirm to save.',analysis:this.ready.map(x=>x.analysis),pending:true,confirmable:true,model:'local-rules'}
   }
   async turn(input: unknown, source: ChatSource, now=new Date(), cloudApproved=false,onDelta?:(text:string)=>void): Promise<ChatReply> {
@@ -174,7 +176,7 @@ export class ConversationService {
         const pending=this.mutation;this.clearPending()
         try{
           const current=this.cognitive.store.getTask(pending.task.id)
-          const fingerprint=(t:TaskRecord)=>JSON.stringify([t.title,t.dueAt,t.status,t.importance,t.workloadHours,t.remindMinutes])
+          const fingerprint=(t:TaskRecord)=>JSON.stringify([t.title,t.dueAt,t.status,t.importance,t.workloadHours,t.remindMinutes,t.reminderOffsets])
           if(now.getTime()-pending.issuedAt>15*60_000||fingerprint(current)!==fingerprint(pending.task))throw new Error('The task changed or the preview expired. Review it again.')
           if(pending.kind==='delete'){this.cognitive.store.removeTask(current.id);if(this.selectedTask?.id===current.id)this.selectedTask=null;this.lastQuery=this.lastQuery.filter(t=>t.id!==current.id);return {text:'Deleted '+current.title+'.',changed:true,model:'local-rules'}}
           const saved=this.cognitive.store.setReminder(current.id,pending.minutes!);this.selectedTask=saved
@@ -255,7 +257,7 @@ export class ConversationService {
     if(focus || /^(?:stop|end|cancel)\s+focus(?: mode| session)?$/i.test(text)) {
       const minutes=focus?Number(focus[1]):0
       if(minutes<0||minutes>180||focus&&minutes<1) return {text:'Choose a focus session between 1 and 180 minutes.',model:'local-rules'}
-      this.cognitive.store.savePreferences({...this.cognitive.store.getPreferences(),focusUntil:minutes?new Date(now.getTime()+minutes*60_000).toISOString():null},now)
+      this.cognitive.store.savePreferences({...this.cognitive.store.getPreferences(),focusUntil:minutes?new Date(now.getTime()+minutes*60_000).toISOString():null,focusSeconds:minutes&&minutes<=180?minutes*60:undefined,focusPausedSeconds:null},now)
       return {text:minutes?'Focus started for '+minutes+' minutes. Nonurgent reminders will wait.':'Focus ended. Eligible reminders can resume.',analysis:[{intent:'focus'}],changed:true,model:'local-rules'}
     }
     const complete=text.match(/^(?:mark |complete |finish )(?:task )?(.+?)(?: as (?:done|complete|completed))?[.!]?$/i)

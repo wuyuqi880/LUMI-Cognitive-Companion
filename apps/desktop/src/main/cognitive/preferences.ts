@@ -8,6 +8,8 @@ export type UserPreferences = {
   defaultReminderMinutes: number
   contextualReminders: boolean
   focusUntil: string | null
+  focusSeconds?: number
+  focusPausedSeconds?: number | null
   autoCreateVoice: boolean
   speakReplies: boolean
 }
@@ -32,10 +34,16 @@ export function validatePreferences(input: unknown): UserPreferences {
   if (value.quietHoursEnabled && value.quietHoursStart === value.quietHoursEnd) throw new Error('Quiet hours must have different start and end times.')
   if (!REMINDER_OPTIONS.includes(value.defaultReminderMinutes as (typeof REMINDER_OPTIONS)[number])) throw new Error('Choose a supported default reminder duration.')
   if (value.focusUntil !== null && (typeof value.focusUntil !== 'string' || !Number.isFinite(Date.parse(value.focusUntil)))) throw new Error('Invalid focus end time.')
+  const validSeconds=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>0&&n<=10800
+  if(value.focusSeconds!==undefined&&!validSeconds(value.focusSeconds))throw new Error('Invalid focus duration.')
+  if(value.focusPausedSeconds!==undefined&&value.focusPausedSeconds!==null&&!validSeconds(value.focusPausedSeconds))throw new Error('Invalid paused duration.')
+  if(value.focusUntil&&value.focusPausedSeconds)throw new Error('Focus cannot be running and paused.')
   return {
     notificationsEnabled: value.notificationsEnabled as boolean, quietHoursEnabled: value.quietHoursEnabled as boolean,
     quietHoursStart: value.quietHoursStart, quietHoursEnd: value.quietHoursEnd,
     defaultReminderMinutes: value.defaultReminderMinutes as number, contextualReminders: value.contextualReminders as boolean,
+    ...(value.focusSeconds===undefined?{}:{focusSeconds:value.focusSeconds as number}),
+    ...(value.focusPausedSeconds===undefined?{}:{focusPausedSeconds:value.focusPausedSeconds as number|null}),
     focusUntil: value.focusUntil as string | null, autoCreateVoice: value.autoCreateVoice as boolean, speakReplies: value.speakReplies as boolean
   }
 }

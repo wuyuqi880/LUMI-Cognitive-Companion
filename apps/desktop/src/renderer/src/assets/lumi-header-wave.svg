@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 128" preserveAspectRatio="none">
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0.75" y2="1"><stop stop-color="#bbd1fb"/><stop offset="0.53" stop-color="#a8bff2"/><stop offset="1" stop-color="#b5adeb"/></linearGradient></defs>
-  <path d="M3 65 C19 31 66 21 110 24 C181 23 215 57 295 55 C369 54 434 39 511 48 C593 57 624 49 681 42 C749 35 789 49 827 40 C891 24 934 15 997 39 C1067 61 1101 40 1159 35 C1216 28 1260 48 1324 39 C1390 30 1425 42 1437 67 L1437 126 L3 126 Z" fill="url(#sky)" stroke="#6d5caf" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M2 65 C19 31 66 21 110 24 C181 23 215 57 295 55 C369 54 434 39 511 48 C593 57 624 49 681 42 C749 35 789 49 827 40 C891 24 934 15 997 39 C1067 61 1101 40 1159 35 C1216 28 1260 48 1324 39 C1390 30 1425 42 1438 67 L1438 128 L2 128 Z" fill="url(#sky)" stroke="#6d5caf" stroke-width="4" stroke-linejoin="round"/>
   <path d="M17 67 C37 42 74 33 109 35 C180 36 218 67 296 65 C373 64 434 49 509 59 C593 68 623 59 680 52 C746 45 785 59 829 50 C891 34 932 26 997 50 C1066 73 1100 51 1158 46 C1216 39 1260 58 1325 50 C1388 42 1418 52 1426 70" fill="none" stroke="#f8fbff" stroke-opacity="0.62" stroke-width="3.3" stroke-linecap="round"/>
-  <path d="M3 125 H1437" fill="none" stroke="#7060b4" stroke-width="3"/>
+  <path d="M2 126 H1438" fill="none" stroke="#7060b4" stroke-width="3"/>
 </svg>

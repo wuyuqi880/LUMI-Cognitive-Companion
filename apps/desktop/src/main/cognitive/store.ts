@@ -16,7 +16,9 @@ export type TaskRecord = TaskDraft & {
   status: 'pending' | 'completed'
   createdAt: string
   remindMinutes: number
+  reminderOffsets?: number[]
   priority?: string
+  inProgress?: boolean
 }
 export type RecordedDecision = {
   id: string
@@ -34,8 +36,19 @@ type TaskRow = {
   status: 'pending' | 'completed'
   created_at: string
   remind_minutes: number
+  reminder_offsets?: string|null
+  sent_offsets?: string|null
+  reminded_at?: string|null
   priority?: string
+  in_progress?: number
 }
+const normalizedOffsets=(minutes:number|number[]):number[]=>{
+  const offsets=Array.isArray(minutes)?minutes:minutes===0?[]:[minutes]
+  if(offsets.length>20||offsets.some(n=>!validReminderMinutes(n)||n===0))throw new Error('Unsupported reminder setting.')
+  return [...new Set(offsets)].sort((a,b)=>b-a)
+}
+const offsetsOf = (row: TaskRow): number[] => row.reminder_offsets ? JSON.parse(row.reminder_offsets) : row.remind_minutes===0?[]:[row.remind_minutes]
+const sentOf = (row: TaskRow): number[] => row.sent_offsets ? JSON.parse(row.sent_offsets) : row.reminded_at?offsetsOf(row):[]
 const fromRow = (row: TaskRow): TaskRecord => ({
   id: row.id,
   title: row.title,
@@ -44,8 +57,8 @@ const fromRow = (row: TaskRow): TaskRecord => ({
   workloadHours: row.workload_hours,
   status: row.status,
   createdAt: row.created_at,
-  remindMinutes: row.remind_minutes,
-  priority: row.priority
+  remindMinutes: row.remind_minutes, reminderOffsets: offsetsOf(row),
+  priority: row.priority, ...(row.in_progress === 1 ? {inProgress:true} : {})
 })
 
 export class CognitiveStore {
@@ -99,6 +112,11 @@ export class CognitiveStore {
     if (!columns.some((column) => column.name === 'reminded_at')) {
       this.db.exec('ALTER TABLE tasks ADD COLUMN reminded_at TEXT')
     }
+    if (!columns.some(column => column.name === 'in_progress')) {
+      this.db.exec('ALTER TABLE tasks ADD COLUMN in_progress INTEGER NOT NULL DEFAULT 0 CHECK (in_progress IN (0,1))')
+    }
+    if (!columns.some(c=>c.name==='reminder_offsets')) this.db.exec('ALTER TABLE tasks ADD COLUMN reminder_offsets TEXT')
+    if (!columns.some(c=>c.name==='sent_offsets')) this.db.exec('ALTER TABLE tasks ADD COLUMN sent_offsets TEXT')
     if(vault)vault.initialize(this.db)
     }catch(error){this.db.close();throw error}
   }
@@ -130,8 +148,8 @@ export class CognitiveStore {
       this.db.exec('BEGIN IMMEDIATE')
       try{
         this.db.exec('DELETE FROM tasks; DELETE FROM app_preferences;')
-        const task=this.db.prepare('INSERT INTO tasks(id,title,due_at,importance,workload_hours,status,created_at,remind_minutes,reminded_at) VALUES(?,?,?,?,?,?,?,?,?)')
-        for(const r of data.tasks)task.run(r.id,r.title,r.due_at,r.importance,r.workload_hours,r.status,r.created_at,r.remind_minutes,r.reminded_at)
+        const task=this.db.prepare('INSERT INTO tasks(id,title,due_at,importance,workload_hours,status,created_at,remind_minutes,reminded_at,in_progress,reminder_offsets,sent_offsets) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+        for(const r of data.tasks)task.run(r.id,r.title,r.due_at,r.importance,r.workload_hours,r.status,r.created_at,r.remind_minutes,r.reminded_at,r.in_progress??0,r.reminder_offsets??null,r.sent_offsets??null)
         const trace=this.db.prepare('INSERT INTO decision_traces(id,task_id,score,priority,method,trace_json,created_at) VALUES(?,?,?,?,?,?,?)')
         for(const r of data.traces)trace.run(r.id,r.task_id,r.score,r.priority,r.method,r.trace_json,r.created_at)
         const reminder=this.db.prepare('INSERT INTO reminder_context_events(id,task_id,decision_json,delivered_at) VALUES(?,?,?,?)')
@@ -185,12 +203,12 @@ export class CognitiveStore {
     }))
   }
 
-  saveConfirmed(preview: TaskPreview, now: Date = new Date(), reminderMinutes = this.getPreferences().defaultReminderMinutes): TaskRecord {
+  saveConfirmed(preview: TaskPreview, now: Date = new Date(), reminderMinutes: number|number[] = this.getPreferences().defaultReminderMinutes): TaskRecord {
     return this.durable(()=>this.writeConfirmed(preview,now,reminderMinutes))
   }
 
-  private writeConfirmed(preview: TaskPreview, now: Date, reminderMinutes: number): TaskRecord {
-    if (!validReminderMinutes(reminderMinutes)) throw new Error('Invalid reminder duration.')
+  private writeConfirmed(preview: TaskPreview, now: Date, reminderMinutes: number|number[]): TaskRecord {
+    const offsets=normalizedOffsets(reminderMinutes)
     const taskId = randomUUID()
     const traceId = randomUUID()
     const createdAt = now.toISOString()
@@ -199,8 +217,8 @@ export class CognitiveStore {
       this.db
         .prepare(
           `
-        INSERT INTO tasks (id, title, due_at, importance, workload_hours, created_at, remind_minutes)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks (id, title, due_at, importance, workload_hours, created_at, remind_minutes, reminder_offsets)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `
         )
         .run(
@@ -210,7 +228,7 @@ export class CognitiveStore {
           preview.draft.importance,
           preview.draft.workloadHours,
           createdAt,
-          reminderMinutes
+          offsets[0]??0, JSON.stringify(offsets)
         )
       this.db
         .prepare(
@@ -238,7 +256,7 @@ export class CognitiveStore {
       ...preview.draft,
       status: 'pending',
       createdAt,
-      remindMinutes: reminderMinutes,
+      remindMinutes: offsets[0]??0, reminderOffsets:offsets,
       priority: preview.decision.priority
     }
   }
@@ -246,19 +264,20 @@ export class CognitiveStore {
   /** Transactional update: preserve identity + status, reset the reminder receipt,
    * and append a new explainable trace. The Preview/Confirm service controls access.
    */
-  updateConfirmed(taskId: string, preview: TaskPreview, now: Date = new Date()): TaskRecord {
-    return this.durable(()=>this.writeUpdate(taskId,preview,now))
+  updateConfirmed(taskId: string, preview: TaskPreview, now: Date = new Date(), reminders?:number[]): TaskRecord {
+    return this.durable(()=>this.writeUpdate(taskId,preview,now,reminders))
   }
 
-  private writeUpdate(taskId: string, preview: TaskPreview, now: Date): TaskRecord {
+  private writeUpdate(taskId: string, preview: TaskPreview, now: Date, reminders?:number[]): TaskRecord {
     const previous = this.getTask(taskId)
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const updated = this.db.prepare(`UPDATE tasks
-        SET title = ?, due_at = ?, importance = ?, workload_hours = ?, reminded_at = NULL
+        SET title = ?, due_at = ?, importance = ?, workload_hours = ?, reminded_at = CASE WHEN due_at = ? THEN reminded_at ELSE NULL END, sent_offsets = CASE WHEN due_at = ? THEN sent_offsets ELSE NULL END
         WHERE id = ?`).run(preview.draft.title, preview.draft.dueAt,
-          preview.draft.importance, preview.draft.workloadHours, taskId)
+          preview.draft.importance, preview.draft.workloadHours, preview.draft.dueAt, preview.draft.dueAt, taskId)
       if (updated.changes !== 1) throw new Error('Task not found.')
+      if(reminders!==undefined)this.writeReminderOffsets(taskId,normalizedOffsets(reminders))
       this.db.prepare(`INSERT INTO decision_traces
         (id, task_id, score, priority, method, trace_json, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)`)
@@ -279,11 +298,34 @@ export class CognitiveStore {
   }
 
   private writeCompleted(taskId: string, completed: boolean): TaskRecord {
-    const result = this.db.prepare("UPDATE tasks SET status = ? WHERE id = ?")
+    const result = this.db.prepare("UPDATE tasks SET status = ?, in_progress = 0 WHERE id = ?")
       .run(completed ? 'completed' : 'pending', taskId)
     if (result.changes !== 1) throw new Error('Task not found.')
     const row = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow
     return fromRow(row)
+  }
+
+  setWorkflow(taskId:string, workflow:'todo'|'doing'|'done'):TaskRecord {
+    return this.durable(()=>{
+      const change=this.db.prepare('UPDATE tasks SET status=?, in_progress=? WHERE id=?')
+        .run(workflow==='done'?'completed':'pending', workflow==='doing'?1:0, taskId)
+      if(change.changes!==1)throw new Error('Task not found.')
+      return this.getTask(taskId)
+    })
+  }
+
+  controlFocus(action:'start'|'pause'|'resume'|'reset'|'finish',seconds?:number, now:Date=new Date()):UserPreferences {
+    const prefs=this.getPreferences()
+    const remaining=prefs.focusUntil?Math.max(0,Math.ceil((Date.parse(prefs.focusUntil)-now.getTime())/1000)):prefs.focusPausedSeconds??0
+    if(action==='start'){
+      if(typeof seconds!=='number'||!Number.isInteger(seconds)||seconds<60||seconds>10800)throw new Error('Choose 1 to 180 minutes.')
+      return this.savePreferences({...prefs,focusUntil:new Date(now.getTime()+seconds*1000).toISOString(),focusSeconds:seconds,focusPausedSeconds:null},now)
+    }
+    if(action==='pause'&&prefs.focusUntil&&remaining>0)return this.savePreferences({...prefs,focusUntil:null,focusSeconds:prefs.focusSeconds??remaining,focusPausedSeconds:remaining},now)
+    if(action==='resume'&&!prefs.focusUntil&&remaining>0)return this.savePreferences({...prefs,focusUntil:new Date(now.getTime()+remaining*1000).toISOString(),focusPausedSeconds:null},now)
+    if(action==='finish'&&remaining>0)return this.savePreferences({...prefs,focusUntil:now.toISOString(),focusPausedSeconds:null},now)
+    if(action==='reset')return this.savePreferences({...prefs,focusUntil:null,focusSeconds:undefined,focusPausedSeconds:null},now)
+    return prefs
   }
 
   exportTasks(){return {version:1,exportedAt:new Date().toISOString(),tasks:this.listTasks().map(task=>({task,traces:this.listDecisionTraces(task.id),reminders:this.getReminderContext(task.id).delivered})),preferences:this.getPreferences()}}
@@ -298,46 +340,52 @@ export class CognitiveStore {
     if (result.changes !== 1) throw new Error('Task not found.')
   }
 
-  setReminder(taskId: string, minutes: number): TaskRecord {
-    return this.durable(()=>this.writeReminder(taskId,minutes))
+  setReminder(taskId: string, minutes: number | number[]): TaskRecord {
+    const normalized=normalizedOffsets(minutes)
+    return this.durable(()=>this.writeReminderOffsets(taskId,normalized))
+  }
+  private writeReminderOffsets(taskId:string,normalized:number[]):TaskRecord{
+    const row=this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow|undefined
+    if(!row)throw new Error('Task not found.')
+    const sent=sentOf(row).filter(n=>normalized.includes(n))
+    this.db.prepare('UPDATE tasks SET remind_minutes=?, reminder_offsets=?, sent_offsets=?, reminded_at=NULL WHERE id=?').run(normalized[0]??0,JSON.stringify(normalized),JSON.stringify(sent),taskId)
+    return this.getTask(taskId)
   }
 
-  private writeReminder(taskId: string, minutes: number): TaskRecord {
-    if (!validReminderMinutes(minutes)) {
-      throw new Error('Unsupported reminder setting.')
-    }
-    const result = this.db.prepare('UPDATE tasks SET remind_minutes = ?, reminded_at = NULL WHERE id = ?')
-      .run(minutes, taskId)
-    if (result.changes !== 1) throw new Error('Task not found.')
-    return fromRow(this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow)
-  }
-
-  /** Only pending future tasks; at most one local notification per task and schedule. */
+  /** Each configured offset is persisted and acknowledged separately. */
   dueReminders(now: Date = new Date()): TaskRecord[] {
-    const rows = this.db.prepare("SELECT * FROM tasks WHERE status = 'pending' AND remind_minutes <> 0 AND reminded_at IS NULL").all() as TaskRow[]
+    const rows = this.db.prepare("SELECT * FROM tasks WHERE status = 'pending' AND remind_minutes <> 0").all() as TaskRow[]
     const preferences = this.getPreferences()
-    return rows.map(fromRow).filter((task) => shouldDeliverReminder(task, preferences, now))
+    return rows.flatMap(row=>{
+      const task=fromRow(row)
+      const next=offsetsOf(row).find(n=>!sentOf(row).includes(n)&&shouldDeliverReminder({...task,remindMinutes:n},preferences,now))
+      return next===undefined?[]:[{...task,remindMinutes:next}]
+    })
   }
 
   getReminderContext(taskId: string, now: Date = new Date()): {current: ReminderContext; delivered: {context: ReminderContext; at:string}[]} {
     const task=this.getTask(taskId)
     const delivered=this.db.prepare('SELECT decision_json, delivered_at FROM reminder_context_events WHERE task_id = ? ORDER BY delivered_at DESC LIMIT 10').all(taskId)
       .map(row=>({context:JSON.parse(String(row.decision_json)) as ReminderContext,at:String(row.delivered_at)}))
-    const receipt=this.db.prepare('SELECT reminded_at FROM tasks WHERE id = ?').get(taskId) as {reminded_at: string|null}
-    const current: ReminderContext=receipt.reminded_at ? {action:'off',rule:'CTX-09',explanation:'This reminder has already been delivered for the current schedule.'} : decideReminder(task,this.getPreferences(),now)
+    const row=this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow
+    const next=offsetsOf(row).find(n=>!sentOf(row).includes(n))
+    const current:ReminderContext=next===undefined&&offsetsOf(row).length?{action:'off',rule:'CTX-09',explanation:'All configured reminders have been delivered.'}:decideReminder({...task,remindMinutes:next??0},this.getPreferences(),now)
     return {current,delivered}
   }
-  markReminded(taskId: string, now: Date = new Date(), context?: ReminderContext): void {
-    this.durable(()=>this.writeReminded(taskId,now,context))
-  }
-
-  private writeReminded(taskId: string, now: Date, context?: ReminderContext): void {
-    this.db.exec('BEGIN IMMEDIATE')
-    try {
-      const result=this.db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL').run(now.toISOString(), taskId)
-      if(result.changes===1 && context)this.db.prepare('INSERT INTO reminder_context_events (id,task_id,decision_json,delivered_at) VALUES (?,?,?,?)').run(randomUUID(),taskId,JSON.stringify(context),now.toISOString())
-      this.db.exec('COMMIT')
-    }catch(error){this.db.exec('ROLLBACK');throw error}
+  markReminded(taskId: string, now: Date = new Date(), context?: ReminderContext, offset?: number): void {
+    this.durable(()=>{
+      const row=this.db.prepare('SELECT * FROM tasks WHERE id=?').get(taskId) as TaskRow|undefined
+      if(!row)return
+      const offsets=offsetsOf(row),sent=sentOf(row),n=offset??offsets.find(x=>!sent.includes(x))
+      if(n===undefined||!offsets.includes(n)||sent.includes(n))return
+      sent.push(n)
+      this.db.exec('BEGIN IMMEDIATE')
+      try {
+        this.db.prepare('UPDATE tasks SET reminded_at=?, sent_offsets=? WHERE id=?').run(sent.length===offsets.length?now.toISOString():null,JSON.stringify(sent),taskId)
+        if(context)this.db.prepare('INSERT INTO reminder_context_events (id,task_id,decision_json,delivered_at) VALUES (?,?,?,?)').run(randomUUID(),taskId,JSON.stringify(context),now.toISOString())
+        this.db.exec('COMMIT')
+      }catch(error){this.db.exec('ROLLBACK');throw error}
+    })
   }
 
   close(): void {
@@ -381,14 +429,14 @@ export class CognitiveService {
     const previewId = randomUUID()
     this.pending.set(previewId, {
       preview: outcome.preview, issuedAt: now.getTime(), editTaskId: taskId,
-      originalSnapshot: JSON.stringify([original.title, original.dueAt, original.importance, original.workloadHours, original.status, original.remindMinutes])
+      originalSnapshot: JSON.stringify([original.title, original.dueAt, original.importance, original.workloadHours, original.status, original.remindMinutes, original.reminderOffsets])
     })
     return { ok: true, previewId, preview: outcome.preview }
   }
 
   /** No task can be written without a live, explicit preview/confirmation token. */
-  confirm(previewId: string, now: Date = new Date(), reminderMinutes?: number): TaskRecord {
-    if (reminderMinutes !== undefined && !validReminderMinutes(reminderMinutes)) throw new Error('Invalid reminder duration.')
+  confirm(previewId: string, now: Date = new Date(), reminderMinutes?: number|number[]): TaskRecord {
+    if(reminderMinutes!==undefined)normalizedOffsets(reminderMinutes)
     const prepared = this.pending.get(previewId)
     if (!prepared) throw new Error('Unknown or already-used preview. Preview the task first.')
     this.pending.delete(previewId)
@@ -396,14 +444,14 @@ export class CognitiveService {
       throw new Error('Preview expired. Please preview again.')
     if (prepared.editTaskId) {
       const original = this.store.getTask(prepared.editTaskId)
-      const snapshot = JSON.stringify([original.title, original.dueAt, original.importance, original.workloadHours, original.status, original.remindMinutes])
+      const snapshot = JSON.stringify([original.title, original.dueAt, original.importance, original.workloadHours, original.status, original.remindMinutes, original.reminderOffsets])
       if (snapshot !== prepared.originalSnapshot) throw new Error('Task changed since preview. Review the updated task first.')
     }
     const existing = this.store.listTasks().filter(x => x.id !== prepared.editTaskId)
     const updated = previewTask(prepared.preview.draft, existing, now)
     if (!updated.ok) throw new Error(updated.issues.map((x) => x.message).join(' '))
     return prepared.editTaskId
-      ? this.store.updateConfirmed(prepared.editTaskId, updated.preview, now)
+      ? this.store.updateConfirmed(prepared.editTaskId, updated.preview, now,Array.isArray(reminderMinutes)?reminderMinutes:undefined)
       : this.store.saveConfirmed(updated.preview, now, reminderMinutes)
   }
 

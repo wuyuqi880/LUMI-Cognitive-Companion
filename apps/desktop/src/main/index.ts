@@ -413,9 +413,9 @@ else app.whenReady().then(() => {
     try { return await chat.turn(text, source, new Date(), ai.sessionApproved(cloudApproved),chunk=>{if(!_event.sender.isDestroyed())_event.sender.send('lumi:ai:chat-delta',chunk)}) } finally { chatting = false }
   })
   ipcMain.handle('lumi:cognitive:preview', (_event, draft: unknown) => cognitive.preview(draft))
-  ipcMain.handle('lumi:cognitive:confirm', (_event, previewId: unknown) => {
-    if (typeof previewId !== 'string') throw new Error('Invalid confirmation token.')
-    return cognitive.confirm(previewId)
+  ipcMain.handle('lumi:cognitive:confirm', (_event, previewId: unknown, offsets?: unknown) => {
+    if (typeof previewId !== 'string' || (offsets!==undefined&&!Array.isArray(offsets))) throw new Error('Invalid confirmation token or reminders.')
+    return cognitive.confirm(previewId,new Date(),offsets as number[]|undefined)
   })
   ipcMain.handle('lumi:cognitive:cancel', (_event, previewId: unknown) => {
     if (typeof previewId !== 'string') return
@@ -432,12 +432,20 @@ else app.whenReady().then(() => {
     if (typeof id !== 'string' || typeof value !== 'boolean') throw new Error('Invalid status request.')
     return cognitive.store.setCompleted(id, value)
   })
+  ipcMain.handle('lumi:cognitive:workflow', (_event,id:unknown,workflow:unknown)=>{
+    if(typeof id!=='string'||(workflow!=='todo'&&workflow!=='doing'&&workflow!=='done'))throw new Error('Invalid workflow.')
+    return cognitive.store.setWorkflow(id,workflow)
+  })
+  ipcMain.handle('lumi:cognitive:focus', (_event,action:unknown,seconds:unknown)=>{
+    if(action!=='start'&&action!=='pause'&&action!=='resume'&&action!=='reset'&&action!=='finish')throw new Error('Invalid focus action.')
+    return cognitive.store.controlFocus(action,typeof seconds==='number'?seconds:undefined)
+  })
   ipcMain.handle('lumi:cognitive:delete', (_event, id: unknown) => {
     if (typeof id !== 'string') throw new Error('Invalid task ID.')
     cognitive.store.removeTask(id)
   })
   ipcMain.handle('lumi:cognitive:reminder', (_event, id: unknown, minutes: unknown) => {
-    if (typeof id !== 'string' || typeof minutes !== 'number') throw new Error('Invalid reminder setting.')
+    if (typeof id !== 'string' || (typeof minutes !== 'number' && !Array.isArray(minutes))) throw new Error('Invalid reminder setting.')
     return cognitive.store.setReminder(id, minutes)
   })
   // Persistent local reminders are checked at launch and while running. Quiet hours
@@ -463,7 +471,7 @@ else app.whenReady().then(() => {
             id: task.id, title: task.title, dueAt: task.dueAt, explanation: context.explanation, silent: context.action === 'silent'
           })
         }
-        cognitive.store.markReminded(task.id, timestamp, context)
+        cognitive.store.markReminded(task.id, timestamp, context, task.remindMinutes)
       }
     } catch (error) { console.error('LUMI reminder check:', error) }
   }

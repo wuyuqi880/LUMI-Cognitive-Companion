@@ -181,3 +181,14 @@ test('casual conversation is not misclassified as task creation',async()=>{
     assert.equal(cognitive.store.listTasks().length,0)
   }finally{cognitive.close()}
 })
+test('opt-in clear voice commands auto-create; missing information still asks',async()=>{
+ const {cognitive,chat}=context()
+ try{
+  cognitive.store.savePreferences({...DEFAULT_PREFERENCES,autoCreateVoice:true})
+  const clear=await chat.turn('Remind me to finish my report tomorrow at 5 PM','voice',now)
+  assert.equal(clear.created?.length,1);assert.equal(clear.undoAvailable,true)
+  await chat.turn('Undo','text',now);assert.equal(cognitive.store.listTasks().length,0)
+  const missing=await chat.turn('Remind me to study tomorrow','voice',now)
+  assert.equal(missing.pending,true);assert.equal(cognitive.store.listTasks().length,0)
+ }finally{cognitive.close()}
+})

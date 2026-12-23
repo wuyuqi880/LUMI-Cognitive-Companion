@@ -1,0 +1,272 @@
+/* The selected skin is shared by the workbench and compact pet surfaces. */
+.l3-app { --nav-width:clamp(135px,13.5vw,184px); --skin-line:#b9accf; --skin-paper:#fffefd; --skin-wash:#eae3f3; --skin-header:#e6e0f0; --skin-ink:#443951; --skin-muted:#726781; --skin-accent:#88739f; }
+.l3-app.skin-classic { --skin-line:#8f7bbc; --skin-paper:#faf7ff; --skin-wash:#eae1fb; --skin-header:#bfc5ee; --skin-ink:#49376d; --skin-accent:#7866af; }
+.l3-app.skin-stationery { --skin-line:#a9a0bf; --skin-paper:#fffdf7; --skin-wash:#dcd4ee; --skin-header:#c5d8ed; --skin-ink:#33333c; --skin-muted:#646475; --skin-accent:#807099; }
+@media(max-width:1100px){.l3-app{--nav-width:66px}}
+@media(max-width:940px){.l3-app{--nav-width:61px}}
+/* Stable navigation rail across Home, Focus, and every other page. */
+.l3-app:not(.is-pet) .l3-window .l3-layout { grid-template-columns:var(--nav-width) minmax(0,1fr) clamp(205px,23.5vw,325px); gap:0; padding:0; }
+.l3-app:not(.is-pet).companion-collapsed .l3-window .l3-layout { grid-template-columns:var(--nav-width) minmax(0,1fr) 44px; }
+.l3-app:not(.is-pet).companion-hidden .l3-window .l3-layout { grid-template-columns:var(--nav-width) minmax(0,1fr); }
+@media(max-width:1100px){.l3-app:not(.is-pet):not(.companion-hidden):not(.companion-collapsed) .l3-window .l3-layout{grid-template-columns:var(--nav-width) minmax(0,1fr) minmax(145px,24vw)}}
+.l3-app:not(.is-pet) .l3-window .l3-layout .l3-sidebar { padding:14px 6px 10px; border-radius:0; width:100%; }
+.l3-app:not(.is-pet) .l3-window .l3-layout .l3-nav-items { padding:0 3px; }
+.l3-app:not(.is-pet) .l3-window .l3-main:not(.l3-page-focus){padding:14px 14px 12px; }
+.l3-app:not(.is-pet) .l3-window :is(.l3-companion,.l3-companion-rail){margin:12px 10px 12px 0;}
+@media(max-width:940px){.l3-app:not(.is-pet) .l3-window .l3-layout .l3-sidebar{padding:12px 3px 8px}.l3-app:not(.is-pet) .l3-window .l3-main:not(.l3-page-focus){padding:9px 8px 8px}.l3-app:not(.is-pet) .l3-window :is(.l3-companion,.l3-companion-rail){margin:8px 5px 8px 0}}
+/* A+D: stronger contours without raised cartoon bevels. */
+.l3-app.skin-refined:not(.is-pet){--ad-border:#cfc5dc;--ui-border:#cfc5dc}
+.l3-app.skin-refined:not(.is-pet) .l3-window::after{border-color:#a79ab9;border-width:1.8px}
+.l3-app.skin-refined:not(.is-pet) .l3-nav-btn{border-width:1.35px}
+.l3-app.skin-refined:not(.is-pet) .l3-nav-btn.active,.l3-app.skin-refined:not(.is-pet) .l3-nav-btn.active:hover{border-color:#b5a5cc;box-shadow:0 1px 3px #4a355d0d}
+.l3-app.skin-refined:not(.is-pet) :is(.l3-outline-action,.l3-env-tab,.l3-privacy-tab,.l3-task-filters button,.l3-task-search,.l3-task-sort select,.l3-chat-form,.l3-task-row,.l3-card,.l3-pref-toggle,.l3-character-card,.lumi-keyboard-card,.l3-header-actions button:not(.l3-window-small)){border-width:1.35px;border-color:#cfc5dc}
+.l3-app.skin-refined:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button){border-width:1.35px}
+/* Original paper stationery: cool blue ink washes, lavender tape, ivory paper. */
+.l3-app.skin-stationery:not(.is-pet){--ui-ink:#33333c;--ui-subtle:#666675;--ui-line:#a9a0bf;--ui-border:#c8c4d2;--ui-surface:#fffdf7;--ui-canvas:#efeff3;--ui-lilac:#e2d8ef;--ui-pink:#f5e6ec;--ui-peach:#faf5e8;--ad-accent:#807099;--ad-selection:#e0d6ee;--ad-border:#c9c4d1;--ad-muted:#666675;--ad-shadow:0 2px 0 #aaa4bb22,0 4px 10px #3932470b;--ink:#33333c;--navy:#57566a;--rim:#a9a0bf;--edge:#c8c4d2;--base:#efeff3;color:#33333c}
+.l3-app.skin-stationery:not(.is-pet) .l3-window{background:#efeff3}
+.l3-app.skin-stationery:not(.is-pet) .l3-window::after{border:1.6px solid #aaa2bd}
+.l3-app.skin-stationery:not(.is-pet) .l3-header{background-image:url('./lumi-header-wave-paper.svg')}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-header{background:#cadbed;border-bottom:1.5px solid #a9a5bc}
+.l3-app.skin-stationery:not(.is-pet) .l3-brand b{font-family:LumiNunito,'Segoe UI',sans-serif;font-weight:900;letter-spacing:-.04em;color:#33333c}
+.l3-app.skin-stationery:not(.is-pet) .l3-header-actions button:not(.l3-window-small),.l3-app.skin-stationery:not(.is-pet) .l3-brand-icon{background:#fffdf7;border:1.3px solid #aaa7bc;box-shadow:0 2px 0 #a7a2b32b;border-radius:8px}
+.l3-app.skin-stationery:not(.is-pet) .l3-sidebar{background:#e7e7ed;border-right:1.2px solid #c9c5d3}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn{border-radius:7px;color:#4e4d5a;font-weight:650}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active,.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active:hover{background:#fffdf7;border:1.4px solid #b5a5cb;box-shadow:0 2px 0 #bdb3cb55;color:#4d3f65}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active::before{background:#b2a0cf;width:4px;top:5px;height:calc(100% - 10px);border-radius:0 2px 2px 0}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud{filter:grayscale(.4);opacity:.65}
+.l3-app.skin-stationery:not(.is-pet) .l3-cloud-title h1{font-family:Georgia,'Segoe UI',serif;font-weight:600;letter-spacing:-.025em;color:#33333c}
+.l3-app.skin-stationery:not(.is-pet) .l3-cloud-title>.l3-icon{background:#d7e5f2;border:1px solid #bbcadb;border-radius:6px;color:#607c9d}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card,.l3-home-environment,.l3-cal-main,.l3-reason-tasks,.l3-decision-box,.l3-reason-empty,.l3-reason-intro,.l3-preferences,.l3-connections,.l3-companion,.l3-character-card,.lumi-keyboard-card){background:#fffdf7;border:1.3px solid #c8c4d2;border-radius:10px;box-shadow:var(--ad-shadow)}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading,.l3-app.skin-stationery:not(.is-pet) .l3-card-heading.cloud,.l3-app.skin-stationery:not(.is-pet) .l3-card-heading.compact,.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading,.l3-app.skin-stationery:not(.is-pet) .l3-calendar-details .l3-card-heading{background:#d9e6f3;border-bottom:1px solid #c0cddd;border-radius:8px 8px 0 0;padding:10px 13px;min-height:42px}
+.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading,.l3-app.skin-stationery:not(.is-pet) .l3-card-heading.pink{background:#efe5f0;border-bottom-color:#dfd3e5}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading h2{font-family:Georgia,'Segoe UI',serif;font-weight:600;color:#34323d}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading>span{background:#fffdf7;border:1px dashed #bcb0d0}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus .l3-card-content{background:repeating-linear-gradient(0deg,transparent 0 29px,#bdcce020 29px 30px);padding-top:10px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-focus-row,.l3-task-row){background:#fffefa;border:1px solid #d3cbd9;border-radius:7px}
+.l3-app.skin-stationery:not(.is-pet) .l3-task-row{border-left:3px solid #c6b6df}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-focus-check,.l3-check){border-radius:4px;border-color:#a59bb8}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button){background:#d8cbe9;color:#40334e;border:1.4px solid #aa97c6;border-radius:7px;box-shadow:0 2px 0 #ada0c233}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button):hover{background:#cbbbe2}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-outline-action,.l3-env-tab,.l3-privacy-tab,.l3-task-filters button,.l3-task-search,.l3-task-sort select,.l3-chat-form,.l3-pref-toggle,.l3-modal-form input,.l3-modal-form select){background:#fffdf7;border:1.3px solid #c4bbd0;border-radius:7px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-task-filters button.active,.l3-privacy-tab[aria-pressed=true],.l3-env-tab.active){background:#e4dbf1;border-color:#b9a7cf}
+.l3-app.skin-stationery:not(.is-pet) .l3-cal-grid{background:#d2d9e3;border-color:#c5cbd6;border-radius:5px}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell{background:#fffdf7}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.outside{background:#f0eff2}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.chosen{background:#e0d6ee;outline-color:#ac9bc6}
+.l3-app.skin-stationery:not(.is-pet) .l3-gallery-picture,.l3-app.skin-stationery:not(.is-pet) .l3-character-portrait{background:#e7edf5;border-radius:5px;border:1px solid #d3dae4}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-character-card,.lumi-keyboard-card){padding:10px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-character-card.selected,.lumi-keyboard-card.selected){background:#f3edf8;border-color:#aa97c6;box-shadow:0 0 0 1px #aa97c6}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion .l3-nameplate{background:repeating-linear-gradient(135deg,#d3dfed 0 5px,#fffdf7 5px 10px);border:1px solid #c1cddd;border-radius:4px;color:#433d50}
+.l3-app.skin-stationery:not(.is-pet) .l3-message.lumi .l3-message-content>p{background:#e4edf6;border-color:#c6d5e6}
+.l3-app.skin-stationery:not(.is-pet) .l3-message.user .l3-message-content>p{background:#e7dff2;border-color:#d2c4e4}
+.l3-app.skin-stationery:not(.is-pet) .l3-chat-form button{background:#9180af;border-color:#9180af}
+.l3-app.skin-stationery:not(.is-pet) .l3-chat-form .l3-mic-button{background:#e1eaf4;border-color:#c3d1e3;color:#647d9b}
+.l3-app.skin-stationery:not(.is-pet) .l3-modal{background:#fffdf7;border-color:#b6aac7;border-radius:10px}
+.l3-app.skin-stationery:not(.is-pet) .l3-modal-heading{background:#d9e6f3;border-color:#c0cddd}
+.l3-app.skin-stationery:not(.is-pet) .lp-lane{background:#e7e3ed;border-color:#c9c1d3}
+.l3-app.skin-stationery:not(.is-pet) .lp-board-card{background:#fffdf7;border-color:#cbc4d2;border-radius:7px}
+.l3-app.skin-stationery:not(.is-pet) .l3-sample-strip{background:#fffdf7;border:1px dashed #b8accd;color:#5e586b}
+/* Appearance picker with small original UI previews. */
+.l3-app .l3-skin-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.l3-app .l3-skin-option{display:flex;flex-direction:column;gap:7px;align-items:flex-start;padding:9px;text-align:left;background:var(--skin-paper);border:1.3px solid var(--skin-line);border-radius:10px;min-width:0;box-shadow:none;color:var(--skin-ink)}
+.l3-app .l3-skin-option[aria-pressed=true]{outline:2px solid var(--skin-accent);outline-offset:1px;background:var(--skin-wash)}
+.l3-app .l3-skin-option strong{font-size:13px;line-height:1.2}.l3-app .l3-skin-option small{font-size:11px;line-height:1.3;color:var(--skin-muted);font-weight:500}
+.l3-skin-preview{display:grid;grid-template-columns:22% 1fr;grid-template-rows:20% 1fr;gap:4px;width:100%;aspect-ratio:1.65;background:#f3eff8;border:1px solid #b6a9ce;border-radius:8px;overflow:hidden;padding:4px}
+.l3-skin-preview>i{grid-column:1/-1;background:#e4dcef;border-radius:3px}.l3-skin-preview>b{background:#dcd1ea;border-radius:3px}.l3-skin-preview>span{display:grid;grid-template-rows:1fr 1fr;gap:4px}.l3-skin-preview em{display:block;background:#fff;border:1px solid #d3cadf;border-radius:3px}
+.l3-skin-preview.classic{border:2px solid #8273c3;background:#f3ebff}.l3-skin-preview.classic>i{background:#b6c5f0}.l3-skin-preview.classic>b{background:#fff0bd}.l3-skin-preview.classic em{border:1.5px solid #9684c7;border-bottom-width:3px}
+.l3-skin-preview.stationery{background:#e6e6ed;border-color:#b0a5c4;border-radius:4px}.l3-skin-preview.stationery>i{background:#c4d9ed}.l3-skin-preview.stationery>b{background:repeating-linear-gradient(135deg,#cbbde3 0 4px,#f8f5fc 4px 8px)}.l3-skin-preview.stationery em{background:#fffdf7;border-color:#c4b8d7}
+@media(max-width:700px){.l3-app .l3-skin-picker{grid-template-columns:1fr}.l3-app .l3-skin-option{display:grid;grid-template-columns:100px 1fr;align-items:center}.l3-app .l3-skin-preview{grid-row:span 2}}
+/* Compact windows use the same skin and keep original pet art untouched. */
+.l3-app:not(.skin-classic).is-pet .l3-quick-pet{background:var(--skin-paper);border:1.5px solid var(--skin-line);color:var(--skin-ink);box-shadow:0 2px 6px #45395118}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-quick-titlebar{background:var(--skin-header);border-bottom:1.4px solid var(--skin-line)}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-quick-heading strong{font-family:LumiNunito,'Segoe UI',sans-serif;color:var(--skin-ink);font-weight:750}
+.l3-app:not(.skin-classic) .l3-quick-pet :is(.l3-quick-emblem,.l3-quick-window-actions button){background:var(--skin-paper);border:1.2px solid var(--skin-line);color:var(--skin-ink);box-shadow:none}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-message.lumi .l3-message-content>p{background:var(--skin-wash);border:1px solid var(--skin-line);color:var(--skin-ink)}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-message.user .l3-message-content>p{background:#e2ebf5;border:1px solid #bccbdc;color:#38475c}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-chat-form{border:1.4px solid var(--skin-line);box-shadow:none;background:#fff}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-chat-form button{background:var(--skin-wash);border:1.2px solid var(--skin-line);color:var(--skin-accent);box-shadow:none}
+.l3-app:not(.skin-classic) .l3-quick-pet :is(.l3-modal-form input,.lumi-choice-trigger){border:1.4px solid var(--skin-line);background:var(--skin-paper);color:var(--skin-ink)}
+.l3-app:not(.skin-classic) .l3-quick-pet .l3-modal-form .l3-primary-btn{background:var(--skin-wash);border:1.4px solid var(--skin-line);color:var(--skin-ink);box-shadow:none}
+.l3-app.skin-stationery.is-pet .l3-quick-pet{border-radius:13px}
+.l3-app.skin-stationery .l3-quick-pet .l3-quick-heading strong{font-family:Georgia,'Segoe UI',serif;font-weight:600}
+.l3-app.skin-stationery .l3-quick-pet .l3-message.lumi .l3-message-content>p{background:#e2ebf5;border-color:#c1cfdf}
+.l3-app:not(.skin-classic).is-pet :is(.l3-pet-menu,.l3-pet-tools,.l3-pet-reminder){background:var(--skin-paper);border-color:var(--skin-line);color:var(--skin-ink)}
+.l3-app:not(.skin-classic).is-pet :is(.l3-dock-handle,.l3-dock-preview-handle){background:var(--skin-wash);border-color:var(--skin-line);color:var(--skin-ink)}
+
+/* Paper details: perforated memo edge and a quiet strip of washi. */
+.l3-app.skin-stationery:not(.is-pet) .l3-sidebar{background-image:linear-gradient(90deg,#dfdce8 0 3px,transparent 3px)}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading.cloud{background-image:radial-gradient(circle,#fffdf7 1.3px,transparent 1.6px);background-size:12px 12px;background-repeat:repeat-x;background-position:top 1px left 7px;padding-top:14px}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading.cloud::after{display:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-task-row{border-left:5px solid #c6b6df}
+.l3-app.skin-stationery:not(.is-pet) .l3-skin-option[aria-pressed=true]{outline-color:#9a87b7}
+.l3-app.skin-stationery .l3-quick-pet .l3-quick-titlebar{background-image:radial-gradient(circle,#fffdf7 1.2px,transparent 1.5px);background-size:11px 11px;background-position:top left;background-repeat:repeat-x}
+
+/* Paper & Lavender / heirloom stationery: original raster paper fibers,
+   woven linen and embroidered openwork. Only this skin receives them. */
+.l3-app.skin-stationery{
+ --pl-paper:url('./lumi-paper-fiber.png');
+ --pl-linen:url('./lumi-linen-weave.png');
+ --pl-lace:url('./lumi-lace-trim.png');
+ --pl-gingham:repeating-linear-gradient(90deg,transparent 0 9px,#a0b2ce46 9px 18px),repeating-linear-gradient(0deg,transparent 0 9px,#a0b2ce46 9px 18px);
+ --pl-paper-shadow:0 1px 1px #50466014,0 3px 0 -1px #f8f4ff,0 4px 0 -1px #b8afc666,0 7px 14px #554b6412;
+}
+.l3-app.skin-stationery:not(.is-pet) .l3-window{background-color:#e5e3eb}
+.l3-app.skin-stationery:not(.is-pet) .l3-header{position:relative}
+.l3-app.skin-stationery:not(.is-pet) .l3-header::after{content:'';display:block;position:absolute;inset:0;pointer-events:none;mask:url('./lumi-header-wave-paper.svg') center/100% 100% no-repeat;background-image:var(--pl-linen),var(--pl-paper);background-size:192px 192px,384px 384px;opacity:.72;z-index:0}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-header::after{mask:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-header .l3-brand,.l3-app.skin-stationery:not(.is-pet) .l3-header .l3-header-actions{position:relative;z-index:1}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-layout .l3-sidebar{background-color:#dedee8;background-image:var(--pl-linen),linear-gradient(90deg,#fff5,transparent 8%,transparent 95%,#77699114);background-size:192px 192px,100% 100%;border-right:1px solid #bcb7c7}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-main:not(.l3-page-focus){background-color:#e9e6ed;background-image:var(--pl-paper);background-size:384px 384px}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active,.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active:hover{background-color:#fffdf7;background-image:var(--pl-paper);border:1.3px solid #9d90b2;border-radius:5px;box-shadow:inset 0 0 0 3px #f1eafa,0 2px 0 #b7afc379}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active::before{background-color:#b4a5d2;background-image:var(--pl-linen);width:5px}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud{height:clamp(60px,12vh,112px);bottom:0;right:0;opacity:1;filter:none;overflow:hidden;background-color:#e8e7f2;background-image:var(--pl-lace),var(--pl-linen),var(--pl-gingham);background-size:54px 30px,192px 192px,18px 18px,18px 18px;background-position:top left,center,center,center;background-repeat:repeat-x,repeat,repeat,repeat;border-top:1px solid #c0b9ce}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud svg{display:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud::after{content:'';position:absolute;left:18%;right:18%;bottom:17%;height:20%;background:linear-gradient(0deg,#a89bc4,#e9e0f5 48%,#b8a9d0);border:1px solid #b3a3c8;box-shadow:0 2px 3px #62557420;transform:rotate(-5deg);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card,.l3-home-environment,.l3-cal-main,.l3-reason-tasks,.l3-decision-box,.l3-reason-empty,.l3-reason-intro,.l3-preferences,.l3-connections,.l3-companion,.l3-character-card,.lumi-keyboard-card,.l3-modal){background-image:var(--pl-paper);background-size:384px 384px;border-color:#c6bfce;box-shadow:var(--pl-paper-shadow)}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card-heading,.l3-card-heading.cloud,.l3-card-heading.compact,.l3-upcoming .l3-card-heading,.l3-calendar-details .l3-card-heading,.l3-modal-heading){background-color:#cbdced;background-image:var(--pl-lace),var(--pl-linen),linear-gradient(95deg,#e4edf633,#a4bdd73b);background-size:54px 17px,192px 192px,100% 100%;background-position:bottom left,center,center;background-repeat:repeat-x,repeat,no-repeat;padding-bottom:18px;border-bottom:1px solid #aab9ce;border-radius:7px 7px 0 0}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-upcoming .l3-card-heading,.l3-card-heading.pink,.l3-calendar-details .l3-card-heading.pink){background-color:#ded2e8;background-image:var(--pl-lace),var(--pl-linen),linear-gradient(90deg,#f8ecf338,#a997c63b);border-bottom-color:#b9aacb}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading h2{color:#323345;font-weight:600;letter-spacing:-.015em}
+.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading{position:relative;padding-right:28px}
+.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading::after{content:'';display:block;position:absolute;right:12px;top:4px;width:10px;height:24px;border:1.5px solid #9892a6;border-bottom-color:#777181;border-radius:7px;box-shadow:inset 1px 0 1px #fff,1px 1px 2px #5f566a3d;transform:rotate(18deg);pointer-events:none;background:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus .l3-card-content{background-image:var(--pl-paper),repeating-linear-gradient(0deg,transparent 0 29px,#a2b1c436 29px 30px)}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-focus-row,.l3-task-row,.lp-board-card,.l3-day-cell){background-image:var(--pl-paper);background-size:384px 384px}
+.l3-app.skin-stationery:not(.is-pet) .l3-task-row{border-left:5px solid #bbaad4;box-shadow:0 2px 3px #5046600c}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button){background-image:var(--pl-linen),linear-gradient(#ffffff36,#a18bb72b);box-shadow:inset 0 1px #fff9,0 2px 0 #aea0c44d}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-gallery-picture,.l3-character-portrait){position:relative;background-color:#dbe4ef;background-image:var(--pl-paper),var(--pl-gingham);background-size:384px 384px,18px 18px,18px 18px;border:5px solid #fffdf7;box-shadow:0 0 0 1px #b5b9cb,inset 0 0 0 2px #fff9,0 3px 5px #5c52662b}
+.l3-app.skin-stationery:not(.is-pet) .l3-gallery-picture::after{content:'';position:absolute;right:9%;top:0;width:39px;height:13px;background-color:#c9badd;background-image:var(--pl-linen),repeating-linear-gradient(90deg,#fff7 0 4px,transparent 4px 8px);transform:rotate(8deg);box-shadow:0 1px 2px #594d7329;pointer-events:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion .l3-nameplate{background-color:#e9e4f0;background-image:var(--pl-linen),var(--pl-gingham);border:1px solid #b1a7c6;box-shadow:0 1px 2px #5a506a21}
+.l3-app.skin-stationery:not(.is-pet) .l3-message.lumi .l3-message-content>p,.l3-app.skin-stationery .l3-quick-pet .l3-message.lumi .l3-message-content>p{background-color:#e4ecf5;background-image:var(--pl-paper);border-color:#aebed2}
+.l3-app.skin-stationery.is-pet .l3-quick-pet{background-color:#fffdf7;background-image:var(--pl-paper);box-shadow:0 2px 6px #45395133,inset 0 0 0 3px #f0e9f6;border:1.5px solid #a397b6}
+.l3-app.skin-stationery .l3-quick-pet .l3-quick-titlebar{background-color:#c7d9ed;background-image:var(--pl-lace),var(--pl-linen);background-size:54px 18px,192px 192px;background-repeat:repeat-x,repeat;background-position:bottom left,center;padding-bottom:18px;border-bottom-color:#aebad0}
+.l3-app.skin-stationery .l3-quick-pet :is(.l3-chat-form,.l3-modal-form input,.lumi-choice-trigger){background-image:var(--pl-paper)}
+.l3-app.skin-stationery.is-pet :is(.l3-pet-menu,.l3-pet-tools,.l3-pet-reminder,.l3-dock-handle){background-image:var(--pl-paper)}
+.l3-skin-preview.stationery{background-image:url('./lumi-paper-fiber.png')}.l3-skin-preview.stationery>i{background-image:url('./lumi-lace-trim.png'),url('./lumi-linen-weave.png');background-repeat:repeat-x,repeat;background-size:24px 8px,96px 96px;background-position:bottom left,center}.l3-skin-preview.stationery>b{background-image:repeating-linear-gradient(90deg,transparent 0 4px,#9e8db64d 4px 8px),repeating-linear-gradient(0deg,#f6f0fb 0 4px,#d3c9e5 4px 8px)}
+@media(max-width:1100px){.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud{height:60px}.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading{padding-right:15px}.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading::after{display:none}}
+
+.l3-app.skin-stationery:not(.is-pet) .l3-header::after{height:auto;opacity:.75}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-layout .l3-sidebar{background-size:240px 240px,100% 100%}
+
+
+/* Paper & Lavender — cool paper, single contours and quiet fabric accents. */
+.l3-app.skin-stationery{--skin-paper:#fdfcff;--skin-line:#b7c5df;--skin-wash:#e9e4fa;--skin-header:#dce9fc;--skin-ink:#343b50;--skin-muted:#65738c;--skin-accent:#7766a6;--pl-paper-shadow:0 2px 5px #46618b0b;--pl-gingham:repeating-linear-gradient(90deg,transparent 0 8px,#91b3da22 8px 16px),repeating-linear-gradient(0deg,transparent 0 8px,#91b3da22 8px 16px)}
+.l3-app.skin-stationery:not(.is-pet){--ui-ink:#343b50;--ui-subtle:#65738c;--ui-line:#b7c5df;--ui-border:#ccd8e9;--ui-surface:#fdfcff;--ui-canvas:#f6f9ff;--ui-lilac:#ebe5fc;--ui-pink:#f3eaf8;--ui-peach:#eaf3ff;--ad-accent:#7766a6;--ad-selection:#e9e4fa;--ad-border:#ccd8e9;--ad-muted:#65738c;--ad-shadow:0 2px 5px #46618b0b;--base:#f6f9ff;--ink:#343b50;--navy:#536683;--rim:#b7c5df;--edge:#ccd8e9;color:#343b50;background:transparent}
+.l3-app.skin-stationery:not(.is-pet) .l3-window{background:transparent;border:none;box-shadow:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-window::after{display:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-layout{border:1px solid #b7c5df;border-top:0;border-radius:0 0 24px 24px;overflow:hidden;background:#f6f9ff}
+.l3-app.skin-stationery:not(.is-pet) .l3-header{background-color:transparent}
+.l3-app.skin-stationery:not(.is-pet) .l3-header::after{background-image:var(--pl-linen);background-size:144px 144px;opacity:.21}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-window{background:#f6f9ff;border:0}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-window .l3-layout{border:0;border-radius:0}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-header{background:#dce9fc;border-bottom:1px solid #b7c5df}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-main:not(.l3-page-focus){background-color:#f6f9ff;background-image:linear-gradient(#f6f9ff70,#f6f9ff70),var(--pl-paper);background-size:100% 100%,160px 160px}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-layout .l3-sidebar{background-color:#eaf2ff;background-image:linear-gradient(#eaf2ffb8,#eaf2ffb8),var(--pl-linen);background-size:100% 100%,160px 160px;border-right:1px solid #cbd8eb}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn{border:1px solid transparent;box-shadow:none;border-radius:8px;color:#455472}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active,.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active:hover{background:#e1e7fa;border:1px solid #a4b3d4;box-shadow:none;border-radius:8px;color:#403858}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn.active::before{background:#9c8bcf;width:3px;top:8px;height:calc(100% - 16px)}
+.l3-app.skin-stationery:not(.is-pet) .l3-nav-btn:not(.active):hover{background:#e3ebfb;border-color:#d5e0f0}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud{background-color:#edf4ff;background-image:var(--pl-lace),var(--pl-gingham);background-size:54px 22px,16px 16px,16px 16px;border-color:#cfdaec}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud::after{display:none}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card,.l3-home-environment,.l3-cal-main,.l3-reason-tasks,.l3-decision-box,.l3-reason-empty,.l3-reason-intro,.l3-preferences,.l3-connections,.l3-character-card,.lumi-keyboard-card,.l3-modal){background-color:#fdfcff;background-size:160px 160px;border:1px solid #c7d4e7;box-shadow:var(--pl-paper-shadow);border-radius:10px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card-heading,.l3-card-heading.cloud,.l3-card-heading.compact,.l3-upcoming .l3-card-heading,.l3-calendar-details .l3-card-heading,.l3-modal-heading){background-color:#dceafa;background-image:var(--pl-lace),linear-gradient(#ffffffb0,#ffffffb0),var(--pl-linen);background-size:54px 13px,100% 100%,140px 140px;background-position:bottom left,center,center;background-repeat:repeat-x,no-repeat,repeat;border-bottom:1px solid #c1d2e9;padding-bottom:15px;border-radius:9px 9px 0 0}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-upcoming .l3-card-heading,.l3-card-heading.pink,.l3-calendar-details .l3-card-heading.pink){background-color:#e5ddfa;border-bottom-color:#cfc4e8}
+.l3-app.skin-stationery:not(.is-pet) .l3-upcoming .l3-card-heading::after{display:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-card-heading>span{background:#fdfcff;border:1px solid #d3ddef}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus .l3-card-content{background-image:repeating-linear-gradient(0deg,transparent 0 29px,#c7d9ee40 29px 30px)}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-focus-row,.l3-task-row,.lp-board-card,.l3-reminder-row){background:#fdfcff;border:1px solid #d0daeb;box-shadow:none;border-radius:7px}
+.l3-app.skin-stationery:not(.is-pet) .l3-task-row{border-left:2px solid #b9addf}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-outline-action,.l3-env-tab,.l3-privacy-tab,.l3-task-filters button,.l3-task-search,.l3-task-sort select,.l3-chat-form,.l3-pref-toggle,.l3-modal-form input,.l3-modal-form select,.l3-header-actions button:not(.l3-window-small),.l3-brand-icon,.lumi-choice-trigger){background:#fdfcff;border:1px solid #bfcce1;box-shadow:none;border-radius:8px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button){background:#e1d8f8;border:1px solid #b2a2db;color:#43375f;box-shadow:none;border-radius:8px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button):hover{background:#d7caf5}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-task-filters button.active,.l3-privacy-tab[aria-pressed=true],.l3-env-tab.active){background:#e9e4fa;border-color:#b9addd}
+.l3-app.skin-stationery:not(.is-pet) .l3-sample-strip{background:#f3f8ff;border:1px dashed #b9c9e1;color:#536582}
+.l3-app.skin-stationery:not(.is-pet) .l3-cal-grid{background:#d4e0ef;border:1px solid #c6d5e9;border-radius:6px;gap:1px}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell{background:#fdfcff;border:0;border-radius:0;color:#394965;box-shadow:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.outside{background:#f0f5fc;color:#8192ab}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell:hover{background:#edf3ff}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.chosen{background:#e7edfc;outline:1px solid #a8b6d8;outline-offset:-1px;border-radius:0}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.today .l3-day-number{background:#8d7cbd;color:white}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-compact-count{background:#ece6fc;color:#55467f;border-radius:5px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-gallery-picture,.l3-character-portrait){background-color:#edf4ff;background-image:var(--pl-gingham);background-size:16px 16px,16px 16px;border:1px solid #c4d4ea;box-shadow:none;border-radius:10px}
+.l3-app.skin-stationery:not(.is-pet) .l3-gallery-picture::after{display:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion{background:transparent;border:0;box-shadow:none;padding:0;gap:10px}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion .l3-nameplate{background:none;border:0;box-shadow:none;min-width:0;color:#465477;padding:4px 8px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-character-choice,.l3-character-card,.lumi-keyboard-card){border:1px solid #ccd8e9;box-shadow:none;background:#fdfcff}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-character-choice.selected,.l3-character-card.selected,.lumi-keyboard-card.selected),.l3-app.skin-stationery:not(.is-pet) .l3-character-choice.selected:hover{border:1px solid #a99bd5;box-shadow:none;background:#eeeaff}
+.l3-app.skin-stationery:not(.is-pet) .lp-lane{background:#edf3fd;border-color:#cedaed}
+.l3-app.skin-stationery:not(.is-pet) .l3-chat-form button{background:#9685c7;border-color:#9685c7;box-shadow:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-chat-form .l3-mic-button{background:#e6effd;border-color:#c4d5ed;color:#566e98}
+.l3-app.skin-stationery:not(.is-pet) .l3-message.lumi .l3-message-content>p,.l3-app.skin-stationery .l3-quick-pet .l3-message.lumi .l3-message-content>p{background:#eaf2ff;border:1px solid #ceddf0}
+.l3-app.skin-stationery.is-pet .l3-quick-pet{background:#fdfcff;border:1px solid #b7c5df;box-shadow:0 2px 8px #46618b15;border-radius:13px}
+.l3-app.skin-stationery .l3-quick-pet .l3-quick-titlebar{background-color:#dce9fc;background-image:var(--pl-lace);background-size:54px 13px;padding-bottom:14px;border-color:#c1d2e9}
+.l3-app.skin-stationery.is-pet :is(.l3-pet-menu,.l3-pet-tools,.l3-pet-reminder,.l3-dock-handle,.l3-dock-preview-handle){background-image:none;border-color:#b7c5df;box-shadow:0 2px 6px #46618b16}
+.l3-skin-preview.stationery{background:#f6f9ff;border-color:#b7c5df}.l3-skin-preview.stationery>i{background-color:#dce9fc}.l3-skin-preview.stationery em{background:#fdfcff;border-color:#ccd8e9}
+
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-switch-panel,.l3-theme-panel){background:#fdfcff;border:1px solid #ccd8e9;box-shadow:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-choice-check{background:#e6dffc;border:1px solid #a99bd5;color:#67538e}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion :is(.l3-switch-panel,.l3-theme-panel) h3{color:#465477}
+.l3-app.skin-stationery:not(.is-pet).is-maximized{background:#f6f9ff}
+
+/* Keep accent colors visible without coarse woven stripes or yellowed controls. */
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card-heading,.l3-card-heading.cloud,.l3-card-heading.compact,.l3-calendar-details .l3-card-heading,.l3-modal-heading){background-color:#dceafa;background-image:var(--pl-lace),var(--pl-paper);background-size:54px 13px,160px 160px;background-repeat:repeat-x,repeat;background-position:bottom left,center}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-upcoming .l3-card-heading,.l3-card-heading.pink,.l3-calendar-details .l3-card-heading.pink){background-color:#e9e1fa;background-image:var(--pl-lace),var(--pl-paper);background-size:54px 13px,160px 160px;background-repeat:repeat-x,repeat;background-position:bottom left,center}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus-row:nth-child(n){background:#fdfcff}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus-row:nth-child(2){background:#f3f8ff}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus-row:nth-child(3){background:#f8f5ff}
+.l3-app.skin-stationery:not(.is-pet) .l3-keyboard-choices button{background:#fdfcff;border:1px solid #ccd8e9;box-shadow:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-keyboard-choices button.selected{background:#eeeaff;border:1px solid #a99bd5;box-shadow:none}
+.l3-app.skin-stationery:not(.is-pet) .l3-header{background-size:100% calc(100% + 2px)}
+
+/* Paper & Lavender — cold-pressed paper edition.
+   Blue stationery is the dominant surface, lavender reserved for small accents. */
+.l3-app.skin-stationery{--pl-relief:url('./lumi-paper-relief.png');--skin-header:#cde0f4;--skin-line:#aec5df;--skin-paper:#fcfdff;--skin-wash:#e5edfb;--pl-paper-shadow:0 2px 5px #46618b0b}
+.l3-app.skin-stationery:not(.is-pet){--ui-canvas:#f7fafc;--ui-surface:#fcfdff;--ui-border:#c3d5e7;--ad-border:#c3d5e7;--base:#f7fafc;--edge:#c3d5e7}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-layout{background:#f7fafc;border-color:#aec5df}
+.l3-app.skin-stationery:not(.is-pet) .l3-header::after{background-image:var(--pl-relief);background-size:270px 270px;opacity:.85}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-header{background:#cde0f4;border-bottom:1px solid #aec5df}
+.l3-app.skin-stationery:not(.is-pet).is-maximized .l3-window{background:#f7fafc}
+.l3-app.skin-stationery:not(.is-pet) .l3-window .l3-main:not(.l3-page-focus){background-color:#f7fafc;background-image:var(--pl-relief);background-size:270px 270px}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card,.l3-home-environment,.l3-cal-main,.l3-reason-tasks,.l3-decision-box,.l3-reason-empty,.l3-reason-intro,.l3-preferences,.l3-connections,.l3-character-card,.lumi-keyboard-card,.l3-modal){background-color:#fcfdff;background-image:var(--pl-relief);background-size:250px 250px;border-color:#c5d5e8}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-card-heading,.l3-card-heading.cloud,.l3-card-heading.compact,.l3-upcoming .l3-card-heading,.l3-calendar-details .l3-card-heading,.l3-modal-heading){background-color:#cde2f4;background-image:var(--pl-lace),var(--pl-relief);background-size:54px 22px,270px 270px;background-repeat:repeat-x,repeat;background-position:bottom left,center;padding-bottom:24px;border-bottom:1px solid #b2cce3}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-upcoming .l3-card-heading,.l3-card-heading.pink,.l3-calendar-details .l3-card-heading.pink){background-color:#d2e3f7;background-image:var(--pl-lace),var(--pl-relief);background-size:54px 22px,270px 270px;background-repeat:repeat-x,repeat;background-position:bottom left,center;border-bottom-color:#b8cde4}
+.l3-app.skin-stationery:not(.is-pet) .l3-side-cloud{background-color:#e5effb;background-image:var(--pl-lace),var(--pl-relief),var(--pl-gingham);background-size:54px 26px,270px 270px,16px 16px,16px 16px;background-position:top left,center,center,center;background-repeat:repeat-x,repeat,repeat,repeat}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus .l3-card-content{background-image:var(--pl-relief),repeating-linear-gradient(0deg,transparent 0 29px,#bdd2e747 29px 30px);background-size:270px 270px,100% 100%}
+.l3-app.skin-stationery:not(.is-pet) .l3-focus-row:nth-child(2){background:#eaf3fd}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button){background:#d1e3f7;border-color:#aec7e2;color:#334f72}
+.l3-app.skin-stationery:not(.is-pet) :is(.l3-primary-btn,.l3-cal-foot button):hover{background:#c1d9f2}
+.l3-app.skin-stationery:not(.is-pet) .l3-cloud-title>.l3-icon{background:#d4e5f7;border-color:#b8cee7}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion{background-color:#f2f7fd;background-image:var(--pl-relief);background-size:270px 270px;border:1px solid #aec5df;border-radius:12px;padding:7px;box-shadow:none;gap:8px}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion .l3-character-portrait{background-color:#eaf3fc;background-image:var(--pl-relief),var(--pl-gingham);background-size:270px 270px,16px 16px,16px 16px;border-color:#cfdeee}
+.l3-app.skin-stationery:not(.is-pet) .l3-companion :is(.l3-switch-panel,.l3-theme-panel){background-color:#f9fcff;background-image:var(--pl-relief);background-size:230px 230px;border-color:#d3e0ed}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell{background-color:#fcfdff;background-image:var(--pl-relief);background-size:230px 230px}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.outside{background-color:#eef4fa}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.chosen{background-color:#e2eefb;outline-color:#9fbcd9}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-cell.today .l3-day-number{background:#789bc3;color:white}
+.l3-app.skin-stationery:not(.is-pet) .l3-day-compact-count{background:#dceafa;color:#416387}
+.l3-app.skin-stationery:not(.is-pet) .l3-chat-form button:not(.l3-mic-button){background:#90b4dc;border-color:#90b4dc}
+.l3-app.skin-stationery:not(.is-pet) .l3-message.lumi .l3-message-content>p,.l3-app.skin-stationery .l3-quick-pet .l3-message.lumi .l3-message-content>p{background:#e2effc;border-color:#c2d8ee}
+.l3-app.skin-stationery.is-pet .l3-quick-pet{background-color:#fcfdff;background-image:var(--pl-relief);background-size:250px 250px}
+.l3-app.skin-stationery .l3-quick-pet .l3-quick-titlebar{background-color:#cde0f4;background-image:var(--pl-lace),var(--pl-relief);background-size:54px 21px,270px 270px;background-position:bottom left,center;background-repeat:repeat-x,repeat;padding-bottom:23px;border-color:#b2cce3}
+.l3-skin-preview.stationery{background-color:#edf5fc;background-image:url('./lumi-paper-relief.png');background-size:180px 180px}
+.l3-skin-preview.stationery>i{background-color:#cde0f4}
+
+/* Shared task editor, independent of the selected skin. */
+.l3-app .l3-auto-estimate{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ui-subtle)}
+.l3-app .l3-auto-estimate button{font:inherit;color:var(--ad-accent,#7865ae);background:none;border:0;text-decoration:underline;cursor:pointer;padding:3px}
+.l3-app .l3-reminder-editor{display:grid;gap:9px;color:var(--ui-ink)}
+.l3-app .l3-reminder-chips{display:flex;gap:6px;flex-wrap:wrap;font-size:12px}
+.l3-app .l3-reminder-chips button,.l3-app .l3-reminder-add>button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--ui-border);background:var(--ui-lilac);color:var(--ui-ink);border-radius:10px;padding:7px 10px;cursor:pointer;font:inherit}
+.l3-app .l3-reminder-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.l3-app .l3-reminder-add>input{min-width:0;width:100%}
+.l3-app .l3-reminder-add>button:disabled{opacity:.45;cursor:not-allowed}
+.l3-app .l3-task-row:hover,.l3-app .l3-focus-row:hover{border-color:var(--ad-accent,#a695c4)}
+
+.l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .lp-timeline .lp-time-day.today .lp-date{background:transparent;color:var(--ui-ink);border-radius:0}
+.l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .lp-timeline .lp-date strong{font:500 27px/1 'Segoe UI Variable Display','Segoe UI',Arial,sans-serif}
+.l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .lp-timeline .lp-time-day.today .lp-date small{color:var(--ad-accent,#7865ae);font-weight:700}
+.lp-focus-wrap .lp-spotlight .lp-wheel-panel header .lp-round.confirm{color:#272139;background:#d2c3ed;border-color:#d2c3ed}
+.lp-focus-wrap .lp-spotlight .lp-wheel-panel header .lp-round{width:36px;height:36px}
+.lp-focus-wrap .lp-spotlight .lp-clock{font-weight:400}
+.l3-app .l3-event-chip{cursor:pointer}
+
+.l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .l3-segments button:not(.active){background:transparent;box-shadow:none}
+.l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .l3-segments button:not(.active):hover{background:var(--ui-lilac,#eee7fa)}

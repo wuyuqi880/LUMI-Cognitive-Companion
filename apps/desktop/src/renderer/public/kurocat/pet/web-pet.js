@@ -421,7 +421,7 @@
     var dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
-    if (activeSkin && (canvasOnScreen || isUndocked)) {
+    if (activeSkin && (canvasOnScreen || isUndocked || (canvas.closest(".stage-pet:not(.character-hidden)") && canvas.getClientRects().length))) {
       state.time += dt;
       var isPointerDragging = !!(live.draggingCat && live.draggingCat.engaged);
       var isDraggingNow = isPointerDragging || forcedPose === 'drag';
@@ -637,6 +637,7 @@
       if (window.LumiPetArt) window.LumiPetArt.drawScene(ctx, state, lumiCharacter, lumiKeyboard, lumiMovie, lumiShowKeyboard, lumiShowMouse);
       else Renderer.drawScene(ctx, activeSkin, state, {kbTheme:activeKbTheme,eyeTheme:activeEyeTheme,whiteOutline:true,eyeScale:1.14});
       // Only expose non-sensitive animation state for visual regression checks.
+      canvas.dataset.lastFrame = String(performance.now());
       canvas.dataset.activeCaps = String(Object.keys(state.keyGlow).length);
       canvas.dataset.pawActive = String(!!(state.leftPawActive || state.rightPawActive));
     }

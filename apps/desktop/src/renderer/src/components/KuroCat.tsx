@@ -103,6 +103,22 @@ export function KuroCat({
     return () => window.clearTimeout(timer)
   }, [reactionSignal])
 
+  // A visibility transition may delay the first animation frame. Keep the chosen
+  // companion visible with its own portrait until the live renderer resumes.
+  useEffect(() => {
+    if (!enabled || mode !== 'pet') return
+    const recover = () => {
+      const canvas = document.getElementById('livePetCanvas') as HTMLCanvasElement | null
+      if (!canvas || !window.LumiPetArt || !canvas.getClientRects().length) return
+      const last = Number(canvas.dataset.lastFrame || 0)
+      if (!last || performance.now() - last > 900) {
+        window.LumiPetArt.drawPortrait(canvas, character, 'happy')
+      }
+    }
+    const initial = window.setTimeout(recover, 300)
+    const timer = window.setInterval(recover, 950)
+    return () => { window.clearTimeout(initial); window.clearInterval(timer) }
+  }, [enabled, mode, character])
   // Desktop pets respond to deliberate clicks and typing, not passive cursor tracking.
 
   useEffect(() => {
