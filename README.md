@@ -88,7 +88,7 @@ The desktop application will manage conversations, tasks, local data, and reason
 | Application Core | Node.js |
 | Local Data Storage | SQLite |
 | Cognitive Reasoning | Knowledge Representation, Rule-Based Reasoning, Fuzzy Logic |
-| AI Conversation | Local Qwen2.5 + llama.cpp, rule-based task interpretation |
+| AI Conversation | Pretrained LLM API |
 | Hardware Controller | ESP32-WROOM |
 | Firmware | Arduino C++ |
 | Device Communication | USB Serial |
@@ -103,28 +103,12 @@ The desktop application will manage conversations, tasks, local data, and reason
 
 **7 December 2026** - Kept the LUMI window above other windows in both desktop-pet and workbench modes. Updated the desktop pet's global keyboard activity hook so it can react while another application is focused, fixed compatibility with the .NET runtime bundled with Windows PowerShell, and added hook startup diagnostics. TypeScript checks and the Electron production build pass; global keyboard behavior still needs a manual runtime check. Next: repair and verify movie mode.
 
+**13 December 2026** - Enhanced natural language and voice interaction with local speech recognition, contextual conversation, task management, and optional cloud-assisted dialogue. Integrated explainable task prioritisation and context-aware reminders.
+
+**17 December 2026** - Conducted systematic evaluation of natural language understanding, reminder decision-making, privacy routing, and system reliability. Added automated regression tests and documented experimental results.
+
+**19 December 2026** - Implemented privacy and data management features, including encrypted local storage, conversation history management, data export, backup, and recovery.
+
+**20 December 2026** - Redesigned the desktop companion with three characters and three interchangeable keyboards. Improved typing interaction, window resizing, edge docking, quick chat, task creation, and responsive calendar layouts. Passed 91 cognitive regression tests, 4 window geometry tests, and additional desktop interaction tests.
+
 [View desktop application source](apps/desktop).
-
-### Local voice and conversation development
-
-The desktop prototype includes explicit microphone capture with silence-based endpoint detection, local Whisper speech recognition, a local Qwen2.5-1.5B chat model, deterministic date/intent extraction, task preview and confirmation, and context-aware reminder decisions. An explicit and complete voice creation command may be saved automatically when the user enables that mode. Ambiguous commands require clarification. Task updates and completion require confirmation. LLM chat is isolated from task mutations. Audio is processed on the device and temporary WAV files are removed after transcription. The user can disable automatic voice creation in Style & Settings.
-
-On Windows x64, run these commands from the repository's `apps/desktop` directory:
-
-```powershell
-npm install
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local-models.ps1
-npm run dev
-````
-
-The setup script verifies pinned downloads and installs the models in `.lumi-local-dev` (excluded from Git). The local downloads require approximately 1.3 GB, plus runtime files. `-VoiceOnly` installs only Whisper. To use a separate directory, set `LUMI_LOCAL_MODELS_DIR` before launching the app. The models work offline after installation. Windows speech synthesis requires the corresponding installed language voice. No cloud key is required. English task commands are the primary tested scope; basic Mandarin dates and task commands are supported. Other utterances may require clarification or typed input.
-
-Examples:
-
-- Remind me to review my report tomorrow at 5 PM.
-- Add a task to study tomorrow at 5 PM, very important, remind me two hours before.
-- Reschedule review my report to Friday at 4 PM.
-- Show my tasks today.
-- Start focus for 25 minutes.
-
-Run `npm run test:cognitive` for the cognitive, language parsing, confirmation, voice encoding and reminder-policy tests. The local language and speech model installation is separate from the source repository. See [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Qwen2.5-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) and [chrono-node](https://github.com/wanasit/chrono) for upstream model/tool provenance.
