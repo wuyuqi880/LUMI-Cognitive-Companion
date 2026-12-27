@@ -19,8 +19,9 @@ export function useActivities(active:boolean){
       .finally(()=>{if(live)setBusy(false)})
     const refresh=()=>{void window.api.activityList().then(rows=>{if(live)setEntries(rows)}).catch(()=>{if(live)setError('Unable to refresh activity history.')})}
     window.addEventListener('lumi-sync-complete',refresh)
+    window.addEventListener('lumi-history-changed',refresh)
     const timer=setInterval(()=>setClock(Date.now()),10000)
-    return ()=>{live=false;clearInterval(timer);window.removeEventListener('lumi-sync-complete',refresh)}
+    return ()=>{live=false;clearInterval(timer);window.removeEventListener('lumi-sync-complete',refresh);window.removeEventListener('lumi-history-changed',refresh)}
   },[active])
   async function change(value:Partial<Activity>|string):Promise<boolean>{
     if(busy)return false

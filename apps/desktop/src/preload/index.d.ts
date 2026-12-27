@@ -83,6 +83,7 @@ interface LumiDesktopAPI {
   lifeGet: (id:string) => Promise<string>
   lifeCaption: (id:string,caption:string) => Promise<void>
   lifeRemove: (id:string) => Promise<boolean>
+  dailyPlanConfirm: (window:import('../shared/daily-plan').PlanWindow,blocks:import('../shared/daily-plan').DailyBlock[])=>Promise<import('../shared/activity').Activity[]>
   activityList: () => Promise<import('../shared/activity').Activity[]>
   activityAdd: (value:Partial<import('../shared/activity').Activity>) => Promise<import('../shared/activity').Activity[]>
   activityRemove: (id:string) => Promise<import('../shared/activity').Activity[]>

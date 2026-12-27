@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DEFAULT_PREFERENCES, validatePreferences, shouldDeliverReminder, validReminderMinutes, decideReminder, type ReminderContext, type UserPreferences } from './preferences.ts'
 import { type TaskVault, assertDatabase } from './task-vault.ts'
+import { dailyActivities, type PlanWindow, type DailyBlock } from '../../shared/daily-plan.ts'
 import { readActivity, type Activity } from '../../shared/activity.ts'
 import { readPlanItem, type PlanItem } from '../../shared/planner.ts'
 import { validateTaskSnapshot, type TaskSnapshot } from './task-snapshot.ts'
@@ -163,6 +164,18 @@ export class CognitiveStore {
     const a=readActivity({id:randomUUID(),kind:input.kind,start:manual?input.start:now.getTime(),
       end:manual?input.end:now.getTime(),ml:manual?0:input.ml,title:manual?input.title:''})
     return this.durable(()=>{this.insertActivity(a);return this.listActivities()})
+  }
+
+  confirmDailyPlan(window:PlanWindow,blocks:DailyBlock[],now=new Date()):Activity[] {
+    const p=this.getPreferences()
+    const safe={...window,quietStart:p.quietHoursEnabled?p.quietHoursStart:undefined,quietEnd:p.quietHoursEnabled?p.quietHoursEnd:undefined,focusUntil:p.focusUntil}
+    const rows=dailyActivities(this.listTasks(),this.listActivities(),safe,blocks,now.getTime(),()=>randomUUID().slice(0,8)).map(readActivity)
+    return this.durable(()=>{
+      this.db.exec('BEGIN IMMEDIATE')
+      try{for(const row of rows)this.insertActivity(row);this.db.exec('COMMIT')}
+      catch(error){this.db.exec('ROLLBACK');throw error}
+      return this.listActivities()
+    })
   }
 
   removeActivity(id:string):Activity[] {

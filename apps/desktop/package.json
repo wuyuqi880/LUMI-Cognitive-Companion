@@ -13,7 +13,7 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
-    "test:cognitive": "node --experimental-strip-types --test tests/cognitive/engine.test.ts tests/cognitive/preferences-edit.test.ts tests/cognitive/conversation-context.test.ts tests/cognitive/ai-integration.test.ts tests/cognitive/phase-d.test.ts tests/cognitive/phase-d3.test.ts tests/cognitive/productivity.test.ts tests/cognitive/sync-bridge.test.ts",
+    "test:cognitive": "node --experimental-strip-types --test tests/cognitive/engine.test.ts tests/cognitive/preferences-edit.test.ts tests/cognitive/conversation-context.test.ts tests/cognitive/ai-integration.test.ts tests/cognitive/phase-d.test.ts tests/cognitive/phase-d3.test.ts tests/cognitive/productivity.test.ts tests/cognitive/sync-bridge.test.ts tests/cognitive/daily-tools.test.ts",
     "test:productivity-ui": "node tests/cognitive/productivity-ui-smoke.mjs",
     "demo:cognitive": "node --experimental-strip-types tests/cognitive/demo.ts",
     "build": "npm run typecheck && electron-vite build",
@@ -21,7 +21,8 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win --publish never",
     "build:mac": "electron-vite build && electron-builder --mac",
-    "build:linux": "electron-vite build && electron-builder --linux"
+    "build:linux": "electron-vite build && electron-builder --linux",
+    "test:daily-tools-ui": "node tests/cognitive/daily-tools-ui-smoke.mjs"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

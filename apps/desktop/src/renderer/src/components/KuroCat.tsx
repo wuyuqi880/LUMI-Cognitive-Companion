@@ -56,7 +56,7 @@ export function KuroCat({
   mode,
   enabled,
   movieMode,
-  reactionSignal,
+  reactionSignal, accessory,
   character = 'kurocat', keyboard = 'lavender', followTyping = true, showKeyboard = true, showMouse = true,
   onOpenPanel
 }: {
@@ -64,6 +64,7 @@ export function KuroCat({
   enabled: boolean
   movieMode: boolean
   reactionSignal: number
+  accessory?: string
   character?: CompanionSkin
   keyboard?: KeyboardSkin
   followTyping?: boolean
@@ -161,7 +162,7 @@ export function KuroCat({
             aria-label="Interactive typing companion; click or press Enter to open LUMI"
             onClickCapture={event=>{if(enabled&&mode==='pet'&&event.button===0)openPanel()}}
             onKeyDown={event=>{if(enabled&&mode==='pet'&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openPanel()}}}
-          />
+          />{enabled&&mode==='pet'&&accessory&&<span className="daily-pet-charm" aria-label="Companion accessory">{accessory}</span>}
 
         </div>
       </div>

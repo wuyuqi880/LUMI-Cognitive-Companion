@@ -43,6 +43,7 @@ export function Planner({today,view,open,water}:Props): React.JSX.Element {
     setError('')
     try {
       setItems(await window.api.plannerSave({...item,id:item.id||crypto.randomUUID()},remove))
+      window.dispatchEvent(new Event('lumi-history-changed'))
       if(reset || (remove && editing?.id===item.id))setEditing(null)
       else if(editing?.id===item.id)setEditing({...editing,days:item.days,done:item.done,pinned:item.pinned})
       setDeleting('')

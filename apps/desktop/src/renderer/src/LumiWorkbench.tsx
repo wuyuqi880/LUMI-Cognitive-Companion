@@ -31,6 +31,8 @@ import { Planner, type PlanView } from './components/Planner'
 import { Journal } from './components/Journal'
 import { DayGallery, LifePanel, PhotoStack, useAlbum } from './components/Life'
 import { moodEmoji } from '../../shared/life'
+import { SmartPlan, GrowthPanel, Insights, useHistoryDetails, useGrowth } from './components/DailyTools'
+import { growthLedger, growthAccessories } from '../../shared/history'
 import { DailyTimeline, Water, useActivities } from './components/Activity'
 import { FocusClock, TaskCheck, TaskBoard, remainingSeconds, type FocusAction, type Workflow } from './components/Productivity'
 import './assets/lumi-refined.css'
@@ -445,7 +447,16 @@ export default function LumiWorkbench(): React.JSX.Element {
   },[today,selectedDay])
   const [journalOpen,setJournalOpen]=useState(false)
   const [galleryOpen,setGalleryOpen]=useState<{day:string;x:number;y:number}>()
-  const activityLog=useActivities(page==='calendar'&&(view==='timeline'||view==='life'))
+  const activityLog=useActivities(page==='home'||page==='characters'||mode==='pet'||(page==='calendar'&&(view==='timeline'||view==='life')))
+  const history=useHistoryDetails(page==='home'||page==='characters'||mode==='pet')
+  const growth=useGrowth()
+  const historyData=useMemo(()=>({tasks,activities:activityLog.entries,habits:history.habits,journals:history.journals}),[tasks,activityLog.entries,history.habits,history.journals])
+  const growthScore=useMemo(()=>growthLedger(historyData,growth.value.checkins,now.getTime()),[historyData,growth.value.checkins,now])
+  const charm=growth.value.enabled?growthAccessories.find(a=>a.id===growth.value.accessory&&a.points<=growthScore.points)?.symbol:undefined
+  const [dailyTool,setDailyTool]=useState<'plan'|'growth'|'insights'|null>(null)
+  const [growthPulse,setGrowthPulse]=useState(0)
+  const growthPrevious=useRef<number|null>(null)
+  useEffect(()=>{if(!history.ready||activityLog.busy)return;const previous=growthPrevious.current;growthPrevious.current=growthScore.points;if(previous!==null&&growthScore.points>previous&&growth.value.enabled&&growth.value.animate){setGrowthPulse(v=>v+1);setReactionSignal(v=>v+1)}},[history.ready,activityLog.busy,growthScore.points,growth.value.enabled,growth.value.animate])
   const focus = sorted.filter(task => task.status === 'pending'
     ? dayOf(task.dueAt) <= today
     : dayOf(task.completedAt ?? task.dueAt) === today)
@@ -728,7 +739,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     try{await window.api.cognitiveWorkflow(task.id,workflow);await refresh()}catch(e){setAlert(errorText(e))}
   }
   const focusAction=async(action:FocusAction,seconds?:number):Promise<void>=>{
-    try{const next=await window.api.cognitiveFocus(action,seconds) as UserPreferences;setPreferences(old=>({...old,focusUntil:next.focusUntil,focusSeconds:next.focusSeconds,focusPausedSeconds:next.focusPausedSeconds}));setAlert('')}
+    try{const next=await window.api.cognitiveFocus(action,seconds) as UserPreferences;setPreferences(old=>({...old,focusUntil:next.focusUntil,focusSeconds:next.focusSeconds,focusPausedSeconds:next.focusPausedSeconds}));window.dispatchEvent(new Event('lumi-history-changed'));setAlert('')}
     catch(e){setAlert(errorText(e))}
   }
   const setFocus = async (minutes:number):Promise<void>=>{await focusAction(minutes?'start':'reset',minutes*60)}
@@ -770,7 +781,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     <div className={"l3-character-portrait activity-"+petActivity.toLowerCase()}>
       <span className="l3-star-deco deco-a">✦</span><span className="l3-star-deco deco-b">✧</span>
       <button type="button" className="l3-portrait-action" draggable title="Drag to move LUMI onto the desktop" aria-label="Open desktop pet from companion" onDragStart={event=>{portraitDrag.current=true;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-lumi-companion','lumi');const canvas=event.currentTarget.querySelector('canvas');if(canvas)event.dataTransfer.setDragImage(canvas,canvas.clientWidth/2,canvas.clientHeight/2)}} onDragEnd={()=>{changeMode('pet',true);window.setTimeout(()=>{portraitDrag.current=false},250)}} onClick={()=>{if(!portraitDrag.current)changeMode('pet')}}><Portrait character={character} mood={petMood}/></button>
-      <div className="l3-nameplate">✧ &nbsp; LUMI &nbsp; ✧</div>
+      {charm&&<span aria-label="Companion accessory" className="daily-charm">{charm}</span>}{growthPulse>0&&growth.value.enabled&&growth.value.animate&&<span className="daily-celebrate" key={growthPulse} aria-hidden="true">\u2726</span>}<div className="l3-nameplate">✧ &nbsp; LUMI &nbsp; ✧</div>
       <p>{petActivity==='Idle'?'Click or drag to desktop':petActivity+'…'}</p><button className="l3-hide-companion" type="button" title="Hide companion pane" aria-label="Hide companion pane" onClick={()=>setCompanionChoice('closed')}><Icon name="chevron-right" size={16}/></button>
     </div>
     <section className="l3-switch-panel">
@@ -861,7 +872,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     onPointerDownCapture={petPointerDown} onPointerMoveCapture={petPointerMove} onPointerUpCapture={petPointerEnd} onPointerCancelCapture={petPointerEnd} onLostPointerCapture={petPointerEnd}
     onClickCapture={event=>{if(mode==='pet'&&swallowPetClick.current&&event.detail>0){swallowPetClick.current=false;event.preventDefault();event.stopPropagation()}}}
     onContextMenuCapture={event=>{if(mode==='pet'&&!petState.collapsed&&!quickPet){event.preventDefault();event.stopPropagation();openPetMenu()}}}>
-    <KuroCat mode={mode} enabled={mode==='pet'&&!petState.collapsed&&!quickPet} character={character} keyboard={keyboard} followTyping={followTyping} movieMode={movieMode} reactionSignal={reactionSignal} showKeyboard={showKeyboard} showMouse={showMouse} onOpenPanel={()=>changeMode('panel')}/>
+    <KuroCat mode={mode} enabled={mode==='pet'&&!petState.collapsed&&!quickPet} character={character} keyboard={keyboard} followTyping={followTyping} movieMode={movieMode} reactionSignal={reactionSignal} accessory={charm} showKeyboard={showKeyboard} showMouse={showMouse} onOpenPanel={()=>changeMode('panel')}/>
     {mode==='pet' ? petState.collapsed?<button type="button" className={'l3-dock-handle '+(petState.dock||'right')} aria-label="Expand desktop companion" title="Click or drag to expand LUMI" onClick={()=>window.api?.petExpand()}><Icon name={petState.dock==='left'?'chevron-right':'chevron-left'} size={12}/></button>:quickPet?<div className={'l3-quick-pet quick-'+quickPet} role="dialog" aria-label={quickPet==='chat'?'Quick chat':'Create task'}>
       <header className="l3-quick-titlebar"><div className="l3-quick-heading"><span className="l3-quick-emblem"><Icon name={quickPet==='chat'?'chat':'calendar'} size={19}/></span><strong>{quickPet==='chat'?'Chat with LUMI':'New Task'}</strong></div><div className="l3-quick-window-actions"><button type="button" title="Open full LUMI window" aria-label="Open LUMI" onClick={()=>changeMode('panel')}><Icon name="monitor" size={17}/></button><button type="button" title="Return to desktop pet" aria-label={quickPet==='reminder'?'Close form':'Close quick panel'} onClick={()=>{if(quickPet==='reminder')dismissModal();else closeQuickPet()}}><Icon name="close" size={17}/></button></div></header>
       {quickPet==='chat'?<div className="l3-quick-chat-body"><div className="l3-quick-feed">{chatMessages}<div ref={chatEnd}/></div><div className="l3-quick-composer">{chatActions}{chatVoiceFeedback}{chatForm}<small>{smartMode?'Smart Mode · cloud approval required':'Private Mode · on-device'}</small></div>{chatConsentDialog}</div>:<div className="l3-quick-task-body">{taskEditorContent}</div>}
@@ -920,7 +931,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           {alert && <div className="l3-toast" role="status">{alert}<button type="button" onClick={() => setAlert('')} aria-label="Dismiss"><Icon name="close" size={15}/></button></div>}
           {page === 'home' && <div className="l3-home">
             {intro&&<section className="l3-intro" aria-label="Welcome to LUMI"><div><strong>Welcome to LUMI</strong><p>Choose your companion, set up reminders, and make your first task.</p></div><button onClick={()=>{setIntro(false);localStorage.setItem('lumi-intro-dismissed','1');showPage('style')}}>Get started</button><button onClick={()=>{setIntro(false);localStorage.setItem('lumi-intro-dismissed','1')}} aria-label="Dismiss welcome">Skip</button></section>}
-            <div className="u2-header"><EnvironmentOverview env={environment} onDetails={()=>{showPage('reasoning');setReasoningTab('environment')}}/><Planner today={today} water={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}} open={view=>{setTaskView(view);showPage('tasks')}}/></div>
+            <div className="u2-header"><EnvironmentOverview env={environment} onDetails={()=>{showPage('reasoning');setReasoningTab('environment')}}/><Planner today={today} water={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}} open={view=>{setTaskView(view);showPage('tasks')}}/><div className="daily-tools"><div className="daily-shortcuts">{([['plan','Smart plan'],['growth',growth.value.enabled?'Companion · Lv '+growthScore.level:'Companion growth'],['insights','My insights']] as const).map(([key,label])=><button key={key} aria-expanded={dailyTool===key} onClick={()=>setDailyTool(old=>old===key?null:key)}>{label}</button>)}</div>{dailyTool==='plan'&&<SmartPlan tasks={tasks} activities={activityLog.entries} today={today} now={now.getTime()} quietStart={preferences.quietHoursEnabled?preferences.quietHoursStart:undefined} quietEnd={preferences.quietHoursEnabled?preferences.quietHoursEnd:undefined} focusUntil={preferences.focusUntil} openTimeline={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}}/>}{dailyTool==='growth'&&<GrowthPanel growth={growth} score={growthScore} today={today} celebrate={()=>{setGrowthPulse(v=>v+1);setReactionSignal(v=>v+1)}}/>}{dailyTool==='insights'&&<Insights data={historyData} now={now.getTime()} ready={history.ready&&!activityLog.busy} error={history.error||activityLog.error}/>}</div></div>
             <div className="l3-home-top">
               <section className="l3-card l3-focus">
                 <div className="l3-card-heading cloud"><Icon name="star" size={22}/><h2>Today&apos;s Focus</h2><span>{focus.length > 0 && <>{finishedCount}/{focus.length} &middot; </>}{prettyDay(now)}</span></div>

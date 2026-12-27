@@ -85,6 +85,7 @@ const api = {
   lifeGet: (id:string) => ipcRenderer.invoke('life:get',id),
   lifeCaption: (id:string,caption:string) => ipcRenderer.invoke('life:caption',id,caption),
   lifeRemove: (id:string) => ipcRenderer.invoke('life:remove',id),
+  dailyPlanConfirm: (window:unknown,blocks:unknown) => ipcRenderer.invoke('lumi:daily-plan:confirm',window,blocks),
   activityList: () => ipcRenderer.invoke('lumi:activity:list'),
   activityAdd: (value:unknown) => ipcRenderer.invoke('lumi:activity:add',value),
   activityRemove: (id:string) => ipcRenderer.invoke('lumi:activity:remove',id),
