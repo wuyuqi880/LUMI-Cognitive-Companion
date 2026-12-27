@@ -7,6 +7,9 @@ create table if not exists public.lumi_sync (
   primary key(owner,record_id)
 );
 alter table public.lumi_sync enable row level security;
+-- Explicit least-privilege grants for projects with automatic API grants disabled.
+revoke all on table public.lumi_sync from public, anon, authenticated;
+grant select, insert, update on table public.lumi_sync to authenticated;
 drop policy if exists lumi_read_own on public.lumi_sync;
 create policy lumi_read_own on public.lumi_sync for select to authenticated using (owner=auth.uid());
 drop policy if exists lumi_insert_own on public.lumi_sync;
