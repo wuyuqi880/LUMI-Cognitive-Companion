@@ -245,7 +245,7 @@ try{
   await cdp('Emulation.clearDeviceMetricsOverride')
   await run('Array.from(document.querySelectorAll(".l3-privacy button")).find(b=>b.textContent==="Manage chats").click()')
   await waitFor('!!document.querySelector("dialog[open]")','Archive reachable from Privacy & Data')
-  await run('Array.from(document.querySelectorAll("dialog[open] button")).find(b=>b.textContent==="Close").click()')
+  await run(`document.querySelector('dialog[open] [aria-label="Close saved chats"]').click()`)
   await nav('Chat')
   console.log('D3 interface: verified encrypted task status, privacy page, archive entry and compact controls.')
   console.log('Smart Mode, local task routing, first-use consent, independent Live, timeline, no provider labels and small layout passed.')

@@ -5,11 +5,12 @@ import assert from 'node:assert/strict'
 const cwd=process.cwd(),root=resolve(cwd,'.lumi-test-temp','exchange-ui-'+Date.now())
 await mkdir(root,{recursive:true})
 const port=39700+Math.floor(Math.random()*200)
-const child=spawn(join(cwd,'node_modules','electron','dist','electron.exe'),['.','--disable-gpu','--disable-renderer-backgrounding','--disable-background-timer-throttling','--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1','--user-data-dir='+root],{cwd,windowsHide:true,stdio:'ignore',env:{...process.env,LUMI_LOCAL_MODELS_DIR:join(cwd,'.lumi-local-dev')}})
+const packaged=process.env.LUMI_PACKAGED_EXE
+const child=spawn(packaged||join(cwd,'node_modules','electron','dist','electron.exe'),[...(packaged?[]:['.']),'--disable-gpu','--disable-renderer-backgrounding','--disable-background-timer-throttling','--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1','--user-data-dir='+root],{cwd,windowsHide:true,stdio:'ignore',env:{...process.env,LUMI_LOCAL_MODELS_DIR:join(cwd,'.lumi-local-dev')}})
 const pause=ms=>new Promise(r=>setTimeout(r,ms));let socket
 try {
- let page;for(let i=0;i<100;i++){try{page=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(p=>p.type==='page');if(page)break}catch{}await pause(150)}
- assert.ok(page);socket=new WebSocket(page.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.addEventListener('open',r,{once:true});socket.addEventListener('error',j,{once:true})})
+ let page;for(let i=0;i<200;i++){try{page=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(p=>p.type==='page');if(page)break}catch{}await pause(150)}
+ assert.ok(page, 'Electron debug page not ready; child exit code '+child.exitCode);socket=new WebSocket(page.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.addEventListener('open',r,{once:true});socket.addEventListener('error',j,{once:true})})
  let id=0;const pending=new Map()
  socket.addEventListener('message',e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id)}})
  const cdp=(method,params={},timeout=10000)=>new Promise((r,j)=>{const n=++id;pending.set(n,m=>m.error?j(new Error(m.error.message)):r(m.result));socket.send(JSON.stringify({id:n,method,params}));setTimeout(()=>{if(pending.delete(n))j(new Error('CDP timeout: '+method))},timeout).unref()})
@@ -29,7 +30,7 @@ try {
  await run('(()=>{window.__downloads=[];const orig=URL.createObjectURL.bind(URL);URL.createObjectURL=b=>{window.__downloads.push(b);return orig(b)};const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.href.startsWith("blob:")){window.__file=this.download;return}return click.call(this)}})()')
  await click('.letter-exchange summary');
  await cdp('Emulation.setDeviceMetricsOverride',{width:876,height:595,deviceScaleFactor:1,mobile:false});await pause(300)
- assert.ok(await run('(()=>{const el=document.querySelector(".letter-exchange"),r=el.getBoundingClientRect();return el.scrollWidth<=el.clientWidth+3&&r.right<=innerWidth&&[...el.querySelectorAll("input,select,button")].every(x=>x.getBoundingClientRect().right<=r.right+3)})()'),'Letter export fits compact window');await shot('letter-compact');await cdp('Emulation.clearDeviceMetricsOverride');await pause(200)
+ await shot('letter-compact');const geom=await run('(()=>{const el=document.querySelector(".letter-exchange"),r=el.getBoundingClientRect();return {scroll:el.scrollWidth,client:el.clientWidth,right:r.right,viewport:innerWidth,controls:[...el.querySelectorAll("input,select,button")].map(x=>({type:x.type,right:x.getBoundingClientRect().right,width:x.getBoundingClientRect().width}))}})()');assert.ok(geom.scroll<=geom.client+3&&geom.right<=geom.viewport&&geom.controls.every(x=>x.right<=geom.right+3),JSON.stringify(geom));await cdp('Emulation.clearDeviceMetricsOverride');await pause(200)
  await label('Export locally');await wait('window.__downloads.length===1','PDF created')
  const payload=await run('(async()=>{const blob=window.__downloads[0];const u=new Uint8Array(await blob.arrayBuffer());let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.slice(i,i+8192));return {name:window.__file,type:blob.type,base64:btoa(s)}})()')
  const pdf=Buffer.from(payload.base64,'base64');assert.equal(payload.type,'application/pdf');assert.ok(pdf.toString('latin1').startsWith('%PDF-1.4'));assert.ok(Number(/\/Count (\d+)/.exec(pdf.toString('latin1'))[1])>1);await writeFile(join(root,'landscape.pdf'),pdf)
