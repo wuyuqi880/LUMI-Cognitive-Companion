@@ -1,9 +1,11 @@
+import { readActivity, type Activity } from '../../shared/activity.ts'
+import { readPlanItem, type PlanItem } from '../../shared/planner.ts'
 import { validReminderMinutes, validatePreferences } from './preferences.ts'
-type TaskRow={id:string;title:string;due_at:string;importance:number;workload_hours:number;status:string;created_at:string;remind_minutes:number;reminded_at:string|null;in_progress?:number;reminder_offsets?:string|null;sent_offsets?:string|null}
+type TaskRow={id:string;title:string;due_at:string;importance:number;workload_hours:number;status:string;completed_at?:string|null;created_at:string;remind_minutes:number;reminded_at:string|null;in_progress?:number;reminder_offsets?:string|null;sent_offsets?:string|null}
 type TraceRow={id:string;task_id:string;score:number;priority:string;method:string;trace_json:string;created_at:string}
 type ReminderRow={id:string;task_id:string;decision_json:string;delivered_at:string}
 type PrefRow={id:1;data_json:string;updated_at:string}
-export type TaskSnapshot={tasks:TaskRow[];traces:TraceRow[];reminders:ReminderRow[];preferences:PrefRow[]}
+export type TaskSnapshot={activities?:Activity[];planner?:PlanItem[];tasks:TaskRow[];traces:TraceRow[];reminders:ReminderRow[];preferences:PrefRow[]}
 const invalid=():never=>{throw new Error('Invalid task backup; no current data changed.')}
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:invalid()
 const arr=(v:unknown,max:number):unknown[]=>Array.isArray(v)&&v.length<=max?v:invalid()
@@ -39,8 +41,10 @@ export function validateTaskSnapshot(value:unknown):TaskSnapshot{
   const tasks=arr(s.tasks,20000).map(item=>{
     const r=record(item),taskId=id(r.id),title=str(r.title,120,3),due=date(r.due_at),importance=num(r.importance,1,5)
     if(ids.has(taskId)||keys.has(title.toLowerCase()+'\0'+due)||!Number.isInteger(importance)||!validReminderMinutes(r.remind_minutes))invalid()
+    const completedAt = r.completed_at == null ? null : date(r.completed_at)
+    if (completedAt && r.status !== 'completed') invalid()
     ids.add(taskId);keys.add(title.toLowerCase()+'\0'+due)
-    return {id:taskId,title,due_at:due,importance,workload_hours:num(r.workload_hours,.5,40),status:choice(r.status,['pending','completed']),created_at:date(r.created_at),remind_minutes:r.remind_minutes as number,reminded_at:r.reminded_at===null?null:date(r.reminded_at),...(r.reminder_offsets===undefined?{}:{reminder_offsets:validOffsets(r.reminder_offsets)}),...(r.sent_offsets===undefined?{}:{sent_offsets:validOffsets(r.sent_offsets)}),...(r.in_progress===undefined?{}:{in_progress:r.in_progress===0||r.in_progress===1?r.in_progress:invalid()})}
+    return {id:taskId,title,completed_at:completedAt,due_at:due,importance,workload_hours:num(r.workload_hours,.5,40),status:choice(r.status,['pending','completed']),created_at:date(r.created_at),remind_minutes:r.remind_minutes as number,reminded_at:r.reminded_at===null?null:date(r.reminded_at),...(r.reminder_offsets===undefined?{}:{reminder_offsets:validOffsets(r.reminder_offsets)}),...(r.sent_offsets===undefined?{}:{sent_offsets:validOffsets(r.sent_offsets)}),...(r.in_progress===undefined?{}:{in_progress:r.in_progress===0||r.in_progress===1?r.in_progress:invalid()})}
   })
   const traces=arr(s.traces,100000).map(item=>{
     const r=record(item),traceId=id(r.id),taskId=id(r.task_id),score=num(r.score,0,100),p=priority(r.priority),method=choice(r.method,['mamdani-centroid-v1'])
@@ -56,5 +60,9 @@ export function validateTaskSnapshot(value:unknown):TaskSnapshot{
     const r=record(item);if(r.id!==1)invalid()
     return {id:1 as const,data_json:JSON.stringify(validatePreferences(json(r.data_json))),updated_at:date(r.updated_at)}
   })
-  return {tasks,traces,reminders,preferences}
+  const planner = s.planner === undefined ? [] : arr(s.planner,20000).map(readPlanItem)
+  if (new Set(planner.map(item=>item.id)).size !== planner.length) invalid()
+  const activities = s.activities === undefined ? [] : arr(s.activities,200000).map(readActivity)
+  if (new Set(activities.map(item=>item.id)).size !== activities.length) invalid()
+  return {tasks,traces,reminders,preferences,...(activities.length?{activities}:{}),...(planner.length ? {planner} : {})}
 }

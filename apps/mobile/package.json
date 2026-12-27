@@ -1,0 +1,19 @@
+{
+  "name": "mobile",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "preview": "node ../desktop/node_modules/vite/bin/vite.js preview --host 127.0.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "onnxruntime-web": "^1.22.0"
+  },
+  "private": true
+}

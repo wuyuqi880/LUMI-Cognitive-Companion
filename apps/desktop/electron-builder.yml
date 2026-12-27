@@ -11,7 +11,13 @@ files:
   - '!**/.env*'
   - '!**/lumi-ai-v1.json*'
   - '!**/LUMI-task-export*.json'
+extraResources:
+  - from: resources/clip-vision.onnx
+    to: clip-vision.onnx
+  - from: resources/u2netp.onnx
+    to: u2netp.onnx
 asarUnpack:
+  - node_modules/onnxruntime-node/bin/**
   - resources/**
 win:
   executableName: desktop

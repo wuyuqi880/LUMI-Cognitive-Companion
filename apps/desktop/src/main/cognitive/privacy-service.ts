@@ -11,7 +11,7 @@ export class PrivacyService{
   const count=(table:'tasks'|'decision_traces'|'reminder_context_events')=>Number(db.prepare('SELECT count(*) AS n FROM '+table).get()?.n??0)
   const a=this.archive.list(),s=this.ai.status()
   return {
-   task:{...this.cognitive.store.storageStatus(),count:count('tasks'),traces:count('decision_traces'),reminders:count('reminder_context_events')},
+   task:{...this.cognitive.store.storageStatus(),activities:Number(db.prepare('SELECT count(*) AS n FROM activities').get()?.n??0),planner:this.cognitive.store.listPlanner().length,count:count('tasks'),traces:count('decision_traces'),reminders:count('reminder_context_events')},
    archive:{available:a.available,count:a.state.entries.length,bytes:this.archive.storageBytes(),retentionDays:a.state.retentionDays},
    ai:{available:s.encryptionAvailable,memories:s.memories.length,bytes:this.ai.storageBytes(),retentionDays:s.settings.memoryRetentionDays,hasKey:s.hasKey,activityCount:s.activity.length,requestsToday:s.requestsToday,mode:s.settings.mode}
   }
@@ -24,7 +24,7 @@ export class PrivacyService{
  readBackup(path:string,pass:unknown):{payload:BackupPayload;count:number}{
   const payload=decodeBackup(readBounded(path),pass)
   switch(payload.category){
-   case 'tasks':{const data=validateTaskSnapshot(payload.data);return {payload:{category:'tasks',data},count:data.tasks.length}}
+   case 'tasks':{const data=validateTaskSnapshot(payload.data);return {payload:{category:'tasks',data},count:data.tasks.length+(data.planner?.length??0)+(data.activities?.length??0)}}
    case 'chats':{const data=validateArchiveState(payload.data);return {payload:{category:'chats',data},count:data.entries.length}}
    case 'memories':{const data=validateMemories(payload.data);return {payload:{category:'memories',data},count:data.length}}
   }

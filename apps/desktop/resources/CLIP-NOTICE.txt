@@ -1,0 +1,1 @@
+CLIP by OpenAI. Quantized ONNX model from https://huggingface.co/Xenova/clip-vit-base-patch32 (vision_model_quantized.onnx). Category vectors generated with the matching text encoder. See CLIP-LICENSE.txt.

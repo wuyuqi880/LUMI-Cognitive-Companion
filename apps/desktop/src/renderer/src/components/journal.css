@@ -1,0 +1,66 @@
+.lumi-journal{margin:auto;padding:18px;border:1px solid #d4c7e5;border-radius:22px;background:#f5f1fa;color:#514561;width:min(920px,90vw);max-height:86vh;overflow:auto;font-size:14px}
+.lumi-journal::backdrop{background:#30263d70}
+.lumi-journal header,.lumi-journal footer,.journal-fields,.life-correct{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.lumi-journal header strong{font-size:21px}
+.journal-spread{display:grid;grid-template-columns:minmax(165px,27%) minmax(0,1fr);gap:16px;margin-top:12px}
+.journal-spread aside,.journal-spread section{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
+.journal-spread aside{max-height:60vh;overflow:auto}
+.journal-spread section{border-radius:14px;border:1px solid #e8ddcf;background:#fffcf6;padding:18px}
+.lumi-journal :is(input,select,textarea,button),.life-correct select,.life-panel .journal-open{border:1px solid #ded5ea;background:white;color:#584d69;font:inherit;border-radius:9px;padding:8px;min-width:0}
+.lumi-journal button,.life-correct select{cursor:pointer}
+.lumi-journal button:hover,.lumi-journal [aria-pressed=true]{background:#e8dff4}
+.lumi-journal aside button{display:grid;text-align:left;gap:4px;border-left:5px solid #b5a2da}
+.lumi-journal small{color:#776d86}
+.lumi-journal .journal-title{font-size:21px;font-weight:700;border:0;background:none}
+.lumi-journal textarea{line-height:28px;min-height:150px;resize:vertical;border:none;background:repeating-linear-gradient(transparent 0 27px,#e4ded9 27px 28px);padding:0 8px}
+.lumi-journal .journal-save{background:#80689e;color:white}
+.lumi-journal .journal-save:hover{background:#70578e}
+.lumi-journal button:disabled{opacity:.55}
+.journal-photos{display:flex;gap:10px;overflow:auto;padding:6px}
+.journal-photos img{height:89px;max-width:150px;flex:none}
+.lumi-journal blockquote{margin:0;background:#f2ebfa;border-radius:12px;padding:10px;white-space:pre-wrap}
+.lumi-journal footer{margin-top:10px}
+.l3-app .life-panel .journal-open{background:#fff3da;color:#74543b}
+.l3-app .life-kinds button{padding:7px 4px;font-size:12px!important}
+.life-grid .l3-day-cell.has-entry:after{position:absolute;content:'';right:6px;top:6px;width:7px;height:10px;background:#ba90ba;clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)}
+.life-correct{margin:10px 0}
+
+@media(max-height:740px){
+ .lumi-journal{padding:12px;max-height:90vh}
+ .journal-spread section{padding:12px;gap:7px}
+ .journal-photos img{height:62px}
+ .lumi-journal textarea{min-height:112px}
+}
+
+.lumi-journal .journal-tools{display:flex;flex-direction:column;gap:8px}
+.journal-style-picker,.journal-format{display:flex;gap:6px;flex-wrap:wrap}
+.lumi-journal .paper-option{min-width:78px;min-height:38px;background-color:#f9f8f4;background-image:url('../assets/lumi-paper-fiber.png');background-size:180px}
+.lumi-journal .paper-option.lace{border:3px dotted #9bbbd2;background-color:#edf6fb}
+.lumi-journal .paper-option.linen{background-image:url('../assets/lumi-paper-relief.png');border:3px double #9baea3}
+.lumi-journal .journal-paper{align-self:center;box-sizing:border-box;position:relative;isolation:isolate;display:flex;flex-direction:column;gap:12px;width:100%;padding:28px 24px;min-height:360px;background:#fffcf5 url('../assets/lumi-paper-fiber.png') center/230px;box-shadow:0 3px 10px #4b6a7b22;border:5px double #d5c8b8;overflow:hidden}
+.lumi-journal .journal-paper.portrait{aspect-ratio:3/4;max-width:460px}
+.lumi-journal .journal-paper.landscape{aspect-ratio:4/3;max-width:100%}
+.lumi-journal .journal-paper.lace{border:9px solid #dcebf3;outline:2px dashed #a9c6da;outline-offset:-6px;background-color:#f9fcff}
+.lumi-journal .journal-paper.linen{border:8px double #acbfb4;background-image:url('../assets/lumi-paper-relief.png');background-color:#f9faf5;background-size:240px}
+.lumi-journal .journal-paper .journal-title{position:relative;z-index:1;width:100%;box-sizing:border-box}
+.lumi-journal .journal-paper textarea{flex:1;min-height:100px;width:100%;box-sizing:border-box;resize:none;background:repeating-linear-gradient(transparent 0 27px,#9a9eaa55 27px 28px)!important;position:relative;z-index:1}
+.lumi-journal .journal-paper.plain textarea{background:transparent!important}
+.lumi-journal .journal-paper .journal-photos{position:absolute;inset:0;padding:0;overflow:visible;display:block;pointer-events:none;z-index:2}
+.lumi-journal .journal-paper .journal-photos img{position:absolute;transform:translate(-50%,-50%);height:auto;width:auto;max-width:20%;max-height:19%;pointer-events:auto;touch-action:none;cursor:grab;user-select:none}
+.lumi-journal .journal-paper .journal-photos img:active{cursor:grabbing;z-index:5}
+
+.lumi-journal .journal-paper.lace:before,.lumi-journal .journal-paper.lace:after{content:"";position:absolute;left:0;right:0;height:18px;background:url('../assets/lumi-lace-trim.png') repeat-x center/120px 18px;pointer-events:none;opacity:.8}
+.lumi-journal .journal-paper.lace:before{top:0}
+.lumi-journal .journal-paper.lace:after{bottom:0;transform:rotate(180deg)}
+.lumi-journal .journal-paper.linen{background-image:url('../assets/lumi-linen-weave.png');background-size:180px}
+.lumi-journal .journal-paper.linen:before{content:"";position:absolute;width:52px;height:22px;right:8px;top:8px;transform:rotate(17deg);background:repeating-linear-gradient(90deg,#b9d0d380 0 5px,#fff8 5px 10px),repeating-linear-gradient(0deg,#a8c1c580 0 5px,#fff8 5px 10px);border-radius:2px;pointer-events:none}
+
+/* Original stationery details: scalloped blue lace, cotton deckle, woven tape. */
+.lumi-journal .journal-paper.cotton{border:1px solid #e1d8c9;box-shadow:0 2px 5px #6f62452a,inset 0 0 0 5px #f2ebdf88;background-blend-mode:multiply}
+.lumi-journal .journal-paper.cotton:before{content:"";position:absolute;inset:9px;border:1px solid #d8cdbd80;pointer-events:none}
+.lumi-journal .journal-paper.lace{border:0;outline:none;padding:32px 28px;background-color:#fdfefe;box-shadow:0 3px 12px #597f992e,inset 0 0 0 12px #c9e0ed,inset 0 0 0 14px #f7fbfd}
+.lumi-journal .journal-paper.lace:before,.lumi-journal .journal-paper.lace:after{height:19px;background-image:radial-gradient(circle at 7px 6px,#f8fdff 2px,transparent 2.8px),radial-gradient(circle at 7px 18px,#fff 8px,transparent 8.8px),url('../assets/lumi-lace-trim.png');background-size:14px 19px,14px 19px,120px 18px;background-repeat:repeat-x;opacity:1}
+.lumi-journal .journal-paper.lace .journal-title{border-bottom:1px dashed #bcd7e6;padding-bottom:10px}
+.lumi-journal .journal-paper.linen{border:0;padding:32px 26px;box-shadow:0 3px 12px #56706b2a,inset 0 0 0 10px #d9e4de,inset 0 0 0 12px #a5bdb2}
+.lumi-journal .journal-paper.linen:after{content:"";position:absolute;left:9px;bottom:8px;width:48px;height:16px;transform:rotate(-13deg);background:repeating-linear-gradient(90deg,#95b4c58a 0 4px,#fff8 4px 8px),repeating-linear-gradient(0deg,#92aebd8a 0 4px,#fff8 4px 8px);pointer-events:none}
+.l3-app .lumi-journal .journal-paper textarea:focus-visible{outline:1px dashed #86a2b5!important;outline-offset:1px}

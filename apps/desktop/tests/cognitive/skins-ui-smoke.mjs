@@ -29,9 +29,13 @@ try {
    const state=await run('(()=>{const a=document.querySelector(".l3-app"),m=document.querySelector(".l3-main"),nav=document.querySelector(".l3-nav-btn.active");return {skin:a.className,selected:nav.title,mainScroll:m.scrollWidth,mainClient:m.clientWidth,companion:!!document.querySelector(".l3-companion,.l3-companion-rail")}})()')
    assert.ok(state.skin.includes('skin-'+skin));assert.equal(state.selected,name);assert.equal(state.companion,name==='Home');assert.ok(state.mainScroll<=state.mainClient+3,JSON.stringify(state))
    const current=await navBounds();assert.ok(current.every((v,i)=>Math.abs(v-baseline[i])<1),JSON.stringify({skin,name,size,current,baseline}))
-   if(size==='normal')await shot(skin+'-'+name.toLowerCase());console.log(skin,size,name,'OK')
+   const geometry=await run(`(()=>{const header=document.querySelector('.l3-header').getBoundingClientRect(),layout=document.querySelector('.l3-layout'),body=layout.getBoundingClientRect(),style=getComputedStyle(layout),rail=document.querySelector('.l3-sidebar').getBoundingClientRect();return {width:rail.width,labels:[...document.querySelectorAll('.l3-nav-btn span')].map(el=>({name:el.textContent,visible:el.getBoundingClientRect().width>0,unclipped:el.scrollWidth<=el.clientWidth+1})),join:Math.max(Math.abs(header.bottom-body.top),Math.abs(header.left-body.left),Math.abs(header.right-body.right)),borderTop:parseFloat(style.borderTopWidth),borderLeft:parseFloat(style.borderLeftWidth),overlay:getComputedStyle(document.querySelector('.l3-window'),'::after').display}})()`)
+   assert.ok(geometry.width>=130&&geometry.labels.every(label=>label.visible&&label.unclipped),JSON.stringify(geometry))
+   assert.ok(geometry.join<=1&&geometry.borderTop===0&&geometry.borderLeft>0&&geometry.overlay==='none',JSON.stringify(geometry))
+   if(name==='Settings')assert.equal(await run('!!document.querySelector(".l3-palette-picker")'),false)
+   if(size==='normal'||name==='Settings'||name==='Home')await shot(skin+'-'+size+'-'+name.toLowerCase());console.log(skin,size,name,'OK')
  }
- for(const [skin,display] of [['classic','Classic LUMI'],['refined','Soft Minimal'],['stationery','Paper & Lavender']]){
+ for(const [skin,display] of [['refined','Soft Minimal'],['stationery','Paper & Lavender']]){
    await navigate('Settings');await click('[aria-label='+JSON.stringify(display)+']');await pause(150)
    assert.equal(await run('localStorage.getItem("lumi-ui-skin")'),skin)
    const baseline=await navBounds()
@@ -60,5 +64,5 @@ try {
  await navigate('Focus');await label('Immersive');await wait('!!document.querySelector(".lp-focus-wrap.immersive")','Focus immersive')
  assert.ok(await run('(()=>{const b=document.querySelector(".lp-spotlight").getBoundingClientRect();return b.x===0&&b.y===0&&Math.abs(b.width-innerWidth)<1&&Math.abs(b.height-innerHeight)<1})()'))
  await label('Exit immersive')
- console.log('PASS 3 skins, 8 pages x 2 sizes, stable navigation, quick surfaces, persistence and immersive. Evidence:',root)
+ console.log('PASS 2 skins, 8 pages x 2 sizes, stable navigation, quick surfaces, persistence and immersive. Evidence:',root)
 }finally{socket?.close();child.kill()}

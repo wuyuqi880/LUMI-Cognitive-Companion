@@ -1,0 +1,4 @@
+U-2-Net: Going Deeper with Nested U-Structure for Salient Object Detection
+Xuebin Qin et al. https://github.com/xuebinqin/U-2-Net
+Model: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+The model is bundled unmodified for offline inference. See U2NET-LICENSE.txt.

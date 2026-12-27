@@ -2,8 +2,6 @@
 .l3-app { --nav-width:clamp(135px,13.5vw,184px); --skin-line:#b9accf; --skin-paper:#fffefd; --skin-wash:#eae3f3; --skin-header:#e6e0f0; --skin-ink:#443951; --skin-muted:#726781; --skin-accent:#88739f; }
 .l3-app.skin-classic { --skin-line:#8f7bbc; --skin-paper:#faf7ff; --skin-wash:#eae1fb; --skin-header:#bfc5ee; --skin-ink:#49376d; --skin-accent:#7866af; }
 .l3-app.skin-stationery { --skin-line:#a9a0bf; --skin-paper:#fffdf7; --skin-wash:#dcd4ee; --skin-header:#c5d8ed; --skin-ink:#33333c; --skin-muted:#646475; --skin-accent:#807099; }
-@media(max-width:1100px){.l3-app{--nav-width:66px}}
-@media(max-width:940px){.l3-app{--nav-width:61px}}
 /* Stable navigation rail across Home, Focus, and every other page. */
 .l3-app:not(.is-pet) .l3-window .l3-layout { grid-template-columns:var(--nav-width) minmax(0,1fr) clamp(205px,23.5vw,325px); gap:0; padding:0; }
 .l3-app:not(.is-pet).companion-collapsed .l3-window .l3-layout { grid-template-columns:var(--nav-width) minmax(0,1fr) 44px; }
@@ -16,7 +14,6 @@
 @media(max-width:940px){.l3-app:not(.is-pet) .l3-window .l3-layout .l3-sidebar{padding:12px 3px 8px}.l3-app:not(.is-pet) .l3-window .l3-main:not(.l3-page-focus){padding:9px 8px 8px}.l3-app:not(.is-pet) .l3-window :is(.l3-companion,.l3-companion-rail){margin:8px 5px 8px 0}}
 /* A+D: stronger contours without raised cartoon bevels. */
 .l3-app.skin-refined:not(.is-pet){--ad-border:#cfc5dc;--ui-border:#cfc5dc}
-.l3-app.skin-refined:not(.is-pet) .l3-window::after{border-color:#a79ab9;border-width:1.8px}
 .l3-app.skin-refined:not(.is-pet) .l3-nav-btn{border-width:1.35px}
 .l3-app.skin-refined:not(.is-pet) .l3-nav-btn.active,.l3-app.skin-refined:not(.is-pet) .l3-nav-btn.active:hover{border-color:#b5a5cc;box-shadow:0 1px 3px #4a355d0d}
 .l3-app.skin-refined:not(.is-pet) :is(.l3-outline-action,.l3-env-tab,.l3-privacy-tab,.l3-task-filters button,.l3-task-search,.l3-task-sort select,.l3-chat-form,.l3-task-row,.l3-card,.l3-pref-toggle,.l3-character-card,.lumi-keyboard-card,.l3-header-actions button:not(.l3-window-small)){border-width:1.35px;border-color:#cfc5dc}
@@ -67,9 +64,9 @@
 .l3-app.skin-stationery:not(.is-pet) .lp-board-card{background:#fffdf7;border-color:#cbc4d2;border-radius:7px}
 .l3-app.skin-stationery:not(.is-pet) .l3-sample-strip{background:#fffdf7;border:1px dashed #b8accd;color:#5e586b}
 /* Appearance picker with small original UI previews. */
-.l3-app .l3-skin-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.l3-app .l3-skin-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .l3-app .l3-skin-option{display:flex;flex-direction:column;gap:7px;align-items:flex-start;padding:9px;text-align:left;background:var(--skin-paper);border:1.3px solid var(--skin-line);border-radius:10px;min-width:0;box-shadow:none;color:var(--skin-ink)}
-.l3-app .l3-skin-option[aria-pressed=true]{outline:2px solid var(--skin-accent);outline-offset:1px;background:var(--skin-wash)}
+.l3-app .l3-skin-option[aria-pressed=true]{border-color:var(--skin-accent);background:var(--skin-wash);box-shadow:none}
 .l3-app .l3-skin-option strong{font-size:13px;line-height:1.2}.l3-app .l3-skin-option small{font-size:11px;line-height:1.3;color:var(--skin-muted);font-weight:500}
 .l3-skin-preview{display:grid;grid-template-columns:22% 1fr;grid-template-rows:20% 1fr;gap:4px;width:100%;aspect-ratio:1.65;background:#f3eff8;border:1px solid #b6a9ce;border-radius:8px;overflow:hidden;padding:4px}
 .l3-skin-preview>i{grid-column:1/-1;background:#e4dcef;border-radius:3px}.l3-skin-preview>b{background:#dcd1ea;border-radius:3px}.l3-skin-preview>span{display:grid;grid-template-rows:1fr 1fr;gap:4px}.l3-skin-preview em{display:block;background:#fff;border:1px solid #d3cadf;border-radius:3px}
@@ -98,7 +95,7 @@
 .l3-app.skin-stationery:not(.is-pet) .l3-card-heading.cloud{background-image:radial-gradient(circle,#fffdf7 1.3px,transparent 1.6px);background-size:12px 12px;background-repeat:repeat-x;background-position:top 1px left 7px;padding-top:14px}
 .l3-app.skin-stationery:not(.is-pet) .l3-card-heading.cloud::after{display:none}
 .l3-app.skin-stationery:not(.is-pet) .l3-task-row{border-left:5px solid #c6b6df}
-.l3-app.skin-stationery:not(.is-pet) .l3-skin-option[aria-pressed=true]{outline-color:#9a87b7}
+.l3-app.skin-stationery:not(.is-pet) .l3-skin-option[aria-pressed=true]{border-color:#9a87b7}
 .l3-app.skin-stationery .l3-quick-pet .l3-quick-titlebar{background-image:radial-gradient(circle,#fffdf7 1.2px,transparent 1.5px);background-size:11px 11px;background-position:top left;background-repeat:repeat-x}
 
 /* Paper & Lavender / heirloom stationery: original raster paper fibers,
@@ -214,7 +211,7 @@
 .l3-app.skin-stationery:not(.is-pet) .l3-focus-row:nth-child(3){background:#f8f5ff}
 .l3-app.skin-stationery:not(.is-pet) .l3-keyboard-choices button{background:#fdfcff;border:1px solid #ccd8e9;box-shadow:none}
 .l3-app.skin-stationery:not(.is-pet) .l3-keyboard-choices button.selected{background:#eeeaff;border:1px solid #a99bd5;box-shadow:none}
-.l3-app.skin-stationery:not(.is-pet) .l3-header{background-size:100% calc(100% + 2px)}
+.l3-app.skin-stationery:not(.is-pet) .l3-header{background-size:100% 100%}
 
 /* Paper & Lavender — cold-pressed paper edition.
    Blue stationery is the dominant surface, lavender reserved for small accents. */
@@ -270,3 +267,57 @@
 
 .l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .l3-segments button:not(.active){background:transparent;box-shadow:none}
 .l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .l3-segments button:not(.active):hover{background:var(--ui-lilac,#eee7fa)}
+
+/* The wave and the actual layout share a single outer contour. */
+.l3-app.skin-classic{--shell-line:#6d5caf;--shell-width:2px}
+.l3-app.skin-refined{--shell-line:#a79ab9;--shell-width:1.5px}
+.l3-app.skin-stationery{--shell-line:#aec5df;--shell-width:1.2px}
+.l3-app:not(.is-pet) .l3-window::after{display:none}
+.l3-app:not(.is-pet):not(.is-maximized) .l3-window .l3-layout{
+  border:var(--shell-width) solid var(--shell-line);
+  border-top:0;
+  border-radius:0 0 26px 26px;
+  overflow:hidden;
+}
+.l3-app:not(.is-pet):not(.is-maximized) .l3-window .l3-header{
+  background-size:100% 100%;
+}
+.l3-app:not(.is-pet).is-maximized .l3-window,
+.l3-app:not(.is-pet).is-maximized .l3-window .l3-layout{
+  border:0;
+  border-radius:0;
+}
+.l3-app:not(.is-pet).is-maximized .l3-window .l3-header{border-bottom:0}
+.l3-app.skin-refined:not(.is-pet) .l3-window .l3-layout .l3-sidebar{border-right:0}
+.l3-app:not(.is-pet) .l3-window .l3-nav-btn{justify-content:flex-start}
+.l3-app:not(.is-pet) .l3-window .l3-nav-btn span{display:block;min-width:0}
+.l3-app.skin-refined:not(.is-pet) .l3-keyboard-choices button.selected{box-shadow:none}
+
+.l3-app:not(.is-pet) .l3-window button.task-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border: 1.5px solid #b6aaca;
+  border-radius: 50%;
+  background: white;
+  box-shadow: none;
+  cursor: pointer;
+}
+.l3-app:not(.is-pet) .l3-window button.task-check.checked {
+  background: #88af99;
+  border-color: #88af99;
+  color: white;
+}
+.l3-app .task-check svg { display: block; color: white; }
+.l3-app .task-overdue { color: #93465b; font-size: 11px; }
+.l3-app .l3-window :is(.l3-focus-row.completed .l3-focus-copy strong,
+  .l3-task-row.is-done .l3-task-info strong, .lp-time-events .done .lp-task-name,
+  .lp-lane.done .lp-task-name) {
+  text-decoration: line-through 1px;
+  text-decoration-color: #91889f;
+  color: #746c80;
+  opacity: 1;
+}

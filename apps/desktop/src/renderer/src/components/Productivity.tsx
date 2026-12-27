@@ -10,7 +10,7 @@ export const workflowOf = (t:ProductivityTask):Workflow => t.status==='completed
 const lanes: {id:Workflow;label:string}[] = [{id:'todo',label:'To do'},{id:'doing',label:'In progress'},{id:'done',label:'Done'}]
 const dateLabel = (iso:string) => new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric'})
 const timeLabel = (iso:string) => new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
-const localDay=(iso:string)=>new Date(iso).toDateString()
+
 
 export function TaskBoard<T extends ProductivityTask>({tasks,onMove,onOpen}:{tasks:T[];onMove:(t:T,lane:Workflow)=>Promise<void>;onOpen:(t:T)=>void}):React.JSX.Element {
   const [drag,setDrag]=useState<string|null>(null)
@@ -32,13 +32,18 @@ export function TaskBoard<T extends ProductivityTask>({tasks,onMove,onOpen}:{tas
   })}</div>
 }
 
-export function ScheduleTimeline<T extends ProductivityTask>({tasks,onCheck,onOpen}:{tasks:T[];onCheck:(t:T)=>void;onOpen:(t:T)=>void}):React.JSX.Element {
-  const groups=new Map<string,T[]>()
-  for(const t of [...tasks].sort((a,b)=>a.dueAt.localeCompare(b.dueAt))){const key=localDay(t.dueAt);groups.set(key,[...(groups.get(key)??[]),t])}
-  return <div className="lp-timeline">{groups.size===0&&<div className="l3-empty">Nothing scheduled yet.</div>}{[...groups].map(([day,rows])=>{
-    const date=new Date(rows[0].dueAt),today=day===new Date().toDateString()
-    return <section className={'lp-time-day'+(today?' today':'')} key={day}><div className="lp-date"><span>{date.toLocaleDateString('en-US',{month:'short'})}</span><strong>{date.getDate()}</strong><small>{today?'Today':date.toLocaleDateString('en-US',{weekday:'short'})}</small></div><div className="lp-time-events">{rows.map(t=><article key={t.id} className={t.status==='completed'?'done':''} onClick={e=>{if(!(e.target as HTMLElement).closest('button'))onOpen(t)}}><div className="lp-time-meta"><span>{timeLabel(t.dueAt)}</span><span>{workflowOf(t)==='doing'?'In progress':t.status==='completed'?'Done':'Due'}</span></div><div className="lp-time-title"><button className="lp-check" aria-label={(t.status==='completed'?'Reopen ':'Complete ')+t.title} onClick={()=>onCheck(t)}>{t.status==='completed'?'✓':''}</button><button className="lp-task-name" onClick={()=>onOpen(t)}>{t.title}</button></div></article>)}</div></section>
-  })}</div>
+export function TaskCheck({task, className, onCheck}: {
+  task: ProductivityTask
+  className: string
+  onCheck: () => void
+}): React.JSX.Element {
+  const done = task.status === 'completed'
+  return <button type="button" className={className + ' task-check' + (done ? ' checked' : '')}
+    aria-pressed={done} aria-label={(done ? 'Reopen ' : 'Complete ') + task.title} onClick={onCheck}>
+    {done && <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M4 10.5 8 14.5 16 5.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>}
+  </button>
 }
 
 export function remainingSeconds(focus:FocusState,now=Date.now()):number {

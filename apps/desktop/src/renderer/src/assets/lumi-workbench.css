@@ -137,7 +137,7 @@
 .l3-app.is-maximized .l3-resize-system{display:none}
 .l3-app .l3-resize-grip{display:none}
 
-/* Left navigation. A compact icon rail is used before labels would clip. */
+/* Keep the labeled navigation usable at the minimum panel size. */
 .l3-app .l3-sidebar{
   position:relative;display:flex;flex-direction:column;
   min-width:0;min-height:0;overflow:hidden;
@@ -288,6 +288,7 @@
   content:'';position:absolute;z-index:0;
   left:18px;top:21px;bottom:21px;width:2px;background:#bfb4de;
 }
+.l3-app .l3-upcoming .l3-upcoming-items:not(:has(.l3-upcoming-item))::before { display:none; }
 .l3-app .l3-upcoming .l3-upcoming-item{
   position:relative;z-index:1;
   flex:none;width:100%;min-height:51px;
@@ -494,15 +495,15 @@
 .l3-app .l3-task-row{overflow:visible}
 .l3-app .l3-task-info strong{font-weight:590}
 
-/* <=1100px: never allow the navigation names to spill into content.
-   Switch to an accessible icon rail with native title tooltips. */
+/* <=1100px: compact the padding while retaining navigation labels.
+   Navigation stays in the same grid column across pages. */
 @media(max-width:1100px){
   .l3-app .l3-layout{grid-template-columns:66px minmax(0,1fr) 205px;gap:9px;padding:9px 11px 12px 8px}
   .l3-app .l3-sidebar{padding:12px 2px}
   .l3-app .l3-nav-items{padding:0 4px;gap:8px}
-  .l3-app .l3-nav-btn{min-height:47px;padding:8px;justify-content:center}
-  .l3-app .l3-nav-btn span{display:none}
-  .l3-app .l3-nav-btn .l3-icon{width:25px;height:25px}
+  .l3-app .l3-nav-btn{min-height:43px;padding:8px;gap:7px;justify-content:flex-start}
+  .l3-app .l3-nav-btn span{display:block}
+  .l3-app .l3-nav-btn .l3-icon{width:20px;height:20px}
   .l3-app .l3-side-cloud{height:66px}
   .l3-app .l3-home-top{grid-template-columns:minmax(0,1.65fr) minmax(190px,.92fr);gap:9px}
   .l3-app .l3-home-bottom{gap:9px}

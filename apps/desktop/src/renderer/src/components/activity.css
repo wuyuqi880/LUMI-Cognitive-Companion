@@ -1,0 +1,43 @@
+.u3 {color:#50475f;font-size:14px;min-width:0}
+.u3 header,.u3 form,.u3-stats,.u3-sizes,.u3-meter {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.u3 header {padding:8px 0}
+ .u3 strong,.u3 b {font-weight:750}
+.u3 header strong {margin-right:auto;font-size:16px}
+.l3-app .u3 button:not(.task-check):not(.lp-task-name),.u3 input {font:inherit;background:#f3eff9;border:none;border-radius:10px;color:#6d598b;padding:7px 10px;cursor:pointer}
+.u3 input {background:white;border:1px solid #d8cde6;min-width:0;max-width:100%;cursor:text;flex:1 1 78px}
+.l3-app .u3 button:not(.task-check):is([aria-pressed=true],:hover),.l3-app .u3 button.u3-add:not(.task-check){background:#8873a7;color:white}
+.u3 button:disabled{opacity:.55}
+.l3-app .u2 button.u3-shortcut:not(.task-check){background:#e0f3ff;color:#386481}
+.u3-water {background:linear-gradient(#eef7ff,#fff 70%);border:1px solid #d4cfe3;border-radius:18px;padding:13px}
+.u3-meter {justify-content:center;margin:10px 0 16px}
+.u3-meter b {font-size:23px;color:#46638d}
+.u3 small {display:block;font-size:12px;opacity:.83;margin-top:3px}
+.u3-fill {transition:transform .65s cubic-bezier(.26,.9,.4,1.15)}
+@media(prefers-reduced-motion:reduce){.u3-fill{transition:none}}
+.u3-sizes button {flex:1}
+.u3 form {margin:10px 0}
+.u3-water input {width:60px}
+.u3-water .u3-undo {width:100%;font-size:12px!important}
+.u3-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.l3-app .u3-week button:not(.task-check):not(.lp-task-name){padding:5px 0;background:transparent}
+.l3-app .u3 .u3-week button:not(.task-check):not(.lp-task-name):is([aria-pressed=true],:hover) {background:#796397;color:white}
+.u3-week b {display:block;font-size:17px;padding:3px}
+.u3-week span {display:flex;justify-content:center;gap:2px;height:4px}
+.u3-week i {background:#cca8ed;width:7px;border-radius:5px}
+.u3-week i.blue {background:#77c9f2}
+.u3-week i.green {background:#8fc7ab}
+.u3-week i.gold {background:#f1bf60}
+.u3-stats {margin:12px 0;background:#faf7fd;border-radius:10px;padding:6px;font-size:13px}
+.u3-stats span {flex:auto;text-align:center}
+.u3.lp-timeline {min-height:265px;padding:0 6px 12px}
+.u3 .lp-time-events {display:block;border:none;padding:0;margin:0}
+.l3-app .u3 .lp-time-events article {display:grid;grid-template-columns:49px 34px minmax(0,1fr) auto;align-items:center;gap:9px;box-shadow:none;border:0;background:transparent;padding:9px 0;margin:0;position:relative;border-radius:0;min-height:66px}
+.u3 .lp-time-events article:is(.water,.focus,.activity){cursor:default}
+.l3-app .u3 .lp-time-events article:before{display:none}
+.u3 .lp-time-events article:not(:last-child):after{content:'';position:absolute;left:74px;top:calc(50% + 18px);height:calc(100% - 36px);width:1px;background:#ddd6e9}
+.u3 time {font-variant-numeric:tabular-nums;font-size:13px}
+.u3 .lp-check {justify-self:center}
+.u3 .lp-time-events strong,.u3 .lp-task-name {overflow-wrap:anywhere}
+.u3-symbol {display:grid;place-items:center;background:#fff0cb;border-radius:10px;width:32px;height:32px;font-size:18px}
+.water .u3-symbol {background:#e2f4ff}
+.focus .u3-symbol {background:#e1f3e8}

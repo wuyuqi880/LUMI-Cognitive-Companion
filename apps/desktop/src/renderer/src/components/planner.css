@@ -1,0 +1,33 @@
+.u2-header { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.l3-app .u2 { color:#50465f; font-size:14px; min-width:0 }
+.u2-home { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:10px }
+.u2-strip,.u2-group,.u2-manager form { background:#fffefd; border:1px solid #dbd4e5; border-radius:15px }
+.u2-strip,.u2-scroll,.u2-chip,.u2-manager form,.u2 article,.u2-actions,.u2-week,.u2-manager label,.u2 h3 { display:flex; align-items:center; gap:8px }
+.u2-strip { padding:7px 10px; min-width:0; min-height:44px }
+.u2-scroll { min-width:0; flex:1; flex-wrap:wrap; max-height:70px; overflow:auto; scrollbar-width:thin; scrollbar-color:#d2c6e3 transparent }
+.u2-chip { max-width:100%; flex:none; gap:6px }
+.u2-chip span,.u2 .u2-note { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px }
+.l3-app .u2 button:not(.task-check) { font:inherit; background:transparent; color:#715a89; padding:5px; border:0; cursor:pointer; border-radius:8px; flex:none }
+.l3-app .u2 button.u2-link { font-weight:750 }
+.l3-app .u2 button.u2-note { color:#715033; max-width:min(270px,100%); padding:5px 8px; background:#fff2d6 }
+.l3-app .u2 button:not(.task-check):hover { background:#f0e9fa }
+.l3-app .u2 .u2-paper { background:#fffaf0; border-color:#eadfc9 }
+.u2-done { text-decoration:line-through 1px; color:#81778e }
+.u2-manager { display:grid; gap:15px; margin-top:18px; grid-template-columns:minmax(0,1fr) }
+.u2-manager form,.u2 article,.u2-actions,.u2-week,.l3-app .lp-view-switch { flex-wrap:wrap }
+.u2-manager form,.u2-group { padding:16px }
+.l3-app .u2-manager :is(input:not([type=checkbox]),select,textarea) { background:white; padding:10px; color:inherit; font:inherit; border-radius:10px; border:1px solid #d2c9de; min-width:0; max-width:100% }
+.u2-entry { flex:1 1 200px; resize:vertical }
+.u2-manager label,.u2 small,.u2 p { color:#776d85; font-size:13px }
+.u2-manager input[type=checkbox] { accent-color:#9179ab }
+.l3-app .u2 button.u2-add,.l3-app .u2 button.u2-add:hover { background:#8872a0; color:white; padding:11px 16px; font-weight:700 }
+.u2 button:disabled { opacity:.55; cursor:default }
+.u2 h3 { font-size:17px; margin:0 0 8px; justify-content:space-between }
+.u2 h3 small { background:#f2edf8; padding:4px 9px; border-radius:12px }
+.u2 article { padding:12px; gap:12px; background:#f8f6fb; border-radius:12px; margin-top:8px }
+.u2-copy { display:grid; flex:1 1 210px; min-width:0; gap:4px; overflow-wrap:anywhere; white-space:pre-wrap }
+.u2-actions { font-size:13px; margin-left:auto }
+.u2-week span { font-size:11px; color:#756a83; background:#ebe6f1; padding:5px; border-radius:7px }
+.u2-week .marked { background:#cee9dc; color:#285c47 }
+.u2 [role=alert] { color:#964459 }
+@media(max-width:820px) { .u2-home { grid-template-columns:minmax(0,1fr); gap:6px } }

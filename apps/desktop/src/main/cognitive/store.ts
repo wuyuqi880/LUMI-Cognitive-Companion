@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { DEFAULT_PREFERENCES, validatePreferences, shouldDeliverReminder, validReminderMinutes, decideReminder, type ReminderContext, type UserPreferences } from './preferences.ts'
 import { type TaskVault, assertDatabase } from './task-vault.ts'
+import { readActivity, type Activity } from '../../shared/activity.ts'
+import { readPlanItem, type PlanItem } from '../../shared/planner.ts'
 import { validateTaskSnapshot, type TaskSnapshot } from './task-snapshot.ts'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -14,6 +16,7 @@ import {
 export type TaskRecord = TaskDraft & {
   id: string
   status: 'pending' | 'completed'
+  completedAt?: string
   createdAt: string
   remindMinutes: number
   reminderOffsets?: number[]
@@ -34,6 +37,7 @@ type TaskRow = {
   importance: number
   workload_hours: number
   status: 'pending' | 'completed'
+  completed_at?: string | null
   created_at: string
   remind_minutes: number
   reminder_offsets?: string|null
@@ -56,6 +60,7 @@ const fromRow = (row: TaskRow): TaskRecord => ({
   importance: row.importance,
   workloadHours: row.workload_hours,
   status: row.status,
+  ...(row.completed_at ? { completedAt: row.completed_at } : {}),
   createdAt: row.created_at,
   remindMinutes: row.remind_minutes, reminderOffsets: offsetsOf(row),
   priority: row.priority, ...(row.in_progress === 1 ? {inProgress:true} : {})
@@ -95,6 +100,8 @@ export class CognitiveStore {
         decision_json TEXT NOT NULL,
         delivered_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS activities (id TEXT PRIMARY KEY, kind TEXT, start INTEGER, end INTEGER, ml INTEGER, title TEXT);
+      CREATE TABLE IF NOT EXISTS planner (id TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS decision_traces (
         id TEXT PRIMARY KEY,
         task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -116,6 +123,9 @@ export class CognitiveStore {
       this.db.exec('ALTER TABLE tasks ADD COLUMN in_progress INTEGER NOT NULL DEFAULT 0 CHECK (in_progress IN (0,1))')
     }
     if (!columns.some(c=>c.name==='reminder_offsets')) this.db.exec('ALTER TABLE tasks ADD COLUMN reminder_offsets TEXT')
+    if (!columns.some(column => column.name === 'completed_at')) {
+      this.db.exec('ALTER TABLE tasks ADD COLUMN completed_at TEXT')
+    }
     if (!columns.some(c=>c.name==='sent_offsets')) this.db.exec('ALTER TABLE tasks ADD COLUMN sent_offsets TEXT')
     if(vault)vault.initialize(this.db)
     }catch(error){this.db.close();throw error}
@@ -134,8 +144,50 @@ export class CognitiveStore {
   }
 
   storageStatus(){return this.vault?.status()??{encrypted:false,bytes:0,legacyRemaining:false}}
+  listActivities():Activity[] {
+    return this.db.prepare('SELECT * FROM activities ORDER BY rowid').all().map(readActivity)
+  }
+
+  private insertActivity(a:Activity):void {
+    this.db.prepare('INSERT INTO activities VALUES(?,?,?,?,?,?)').run(a.id,a.kind,a.start,a.end,a.ml,a.title)
+  }
+
+  logActivity(value:unknown, now=new Date()):Activity[] {
+    const input=value as Partial<Activity>
+    if(input?.kind!=='water'&&input?.kind!=='target'&&input?.kind!=='activity')throw new Error('Unknown activity.')
+    const manual=input.kind==='activity'
+    const a=readActivity({id:randomUUID(),kind:input.kind,start:manual?input.start:now.getTime(),
+      end:manual?input.end:now.getTime(),ml:manual?0:input.ml,title:manual?input.title:''})
+    return this.durable(()=>{this.insertActivity(a);return this.listActivities()})
+  }
+
+  removeActivity(id:string):Activity[] {
+    return this.durable(()=>{
+      this.db.prepare("DELETE FROM activities WHERE id=? AND kind IN ('water','activity')").run(id)
+      return this.listActivities()
+    })
+  }
+
+  listPlanner(): PlanItem[] {
+    return this.db.prepare('SELECT data FROM planner ORDER BY rowid').all()
+      .map(row => readPlanItem(JSON.parse(String(row.data))))
+  }
+
+  savePlan(value: unknown, remove = false): PlanItem[] {
+    const item = readPlanItem(value)
+    return this.durable(() => {
+      if (remove) this.db.prepare('DELETE FROM planner WHERE id=?').run(item.id)
+      else this.db.prepare('INSERT INTO planner(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
+        .run(item.id, JSON.stringify(item))
+      return this.listPlanner()
+    })
+  }
+
   snapshot():TaskSnapshot{
+
     return validateTaskSnapshot({
+      activities:this.listActivities(),
+      planner:this.listPlanner(),
       tasks:this.db.prepare('SELECT * FROM tasks ORDER BY id').all(),
       traces:this.db.prepare('SELECT * FROM decision_traces ORDER BY id').all(),
       reminders:this.db.prepare('SELECT * FROM reminder_context_events ORDER BY id').all(),
@@ -147,9 +199,12 @@ export class CognitiveStore {
     this.durable(()=>{
       this.db.exec('BEGIN IMMEDIATE')
       try{
-        this.db.exec('DELETE FROM tasks; DELETE FROM app_preferences;')
-        const task=this.db.prepare('INSERT INTO tasks(id,title,due_at,importance,workload_hours,status,created_at,remind_minutes,reminded_at,in_progress,reminder_offsets,sent_offsets) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
-        for(const r of data.tasks)task.run(r.id,r.title,r.due_at,r.importance,r.workload_hours,r.status,r.created_at,r.remind_minutes,r.reminded_at,r.in_progress??0,r.reminder_offsets??null,r.sent_offsets??null)
+        this.db.exec('DELETE FROM tasks; DELETE FROM app_preferences; DELETE FROM planner; DELETE FROM activities;')
+        for(const a of data.activities??[])this.insertActivity(a)
+        const insertPlan = this.db.prepare('INSERT INTO planner(id,data) VALUES(?,?)')
+        for (const item of data.planner ?? []) insertPlan.run(item.id,JSON.stringify(item))
+        const task=this.db.prepare('INSERT INTO tasks(id,title,due_at,importance,workload_hours,status,created_at,remind_minutes,reminded_at,in_progress,reminder_offsets,sent_offsets,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        for(const r of data.tasks)task.run(r.id,r.title,r.due_at,r.importance,r.workload_hours,r.status,r.created_at,r.remind_minutes,r.reminded_at,r.in_progress??0,r.reminder_offsets??null,r.sent_offsets??null,r.completed_at??null)
         const trace=this.db.prepare('INSERT INTO decision_traces(id,task_id,score,priority,method,trace_json,created_at) VALUES(?,?,?,?,?,?,?)')
         for(const r of data.traces)trace.run(r.id,r.task_id,r.score,r.priority,r.method,r.trace_json,r.created_at)
         const reminder=this.db.prepare('INSERT INTO reminder_context_events(id,task_id,decision_json,delivered_at) VALUES(?,?,?,?)')
@@ -294,22 +349,23 @@ export class CognitiveStore {
   }
 
   setCompleted(taskId: string, completed: boolean): TaskRecord {
-    return this.durable(()=>this.writeCompleted(taskId,completed))
+    return this.setWorkflow(taskId, completed ? 'done' : 'todo')
   }
 
-  private writeCompleted(taskId: string, completed: boolean): TaskRecord {
-    const result = this.db.prepare("UPDATE tasks SET status = ?, in_progress = 0 WHERE id = ?")
-      .run(completed ? 'completed' : 'pending', taskId)
-    if (result.changes !== 1) throw new Error('Task not found.')
-    const row = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow
-    return fromRow(row)
-  }
-
-  setWorkflow(taskId:string, workflow:'todo'|'doing'|'done'):TaskRecord {
-    return this.durable(()=>{
-      const change=this.db.prepare('UPDATE tasks SET status=?, in_progress=? WHERE id=?')
-        .run(workflow==='done'?'completed':'pending', workflow==='doing'?1:0, taskId)
-      if(change.changes!==1)throw new Error('Task not found.')
+  setWorkflow(taskId: string, workflow: 'todo' | 'doing' | 'done'): TaskRecord {
+    return this.durable(() => {
+      const done = workflow === 'done'
+      const change = this.db.prepare(`
+        UPDATE tasks SET status = ?, in_progress = ?,
+          completed_at = CASE
+            WHEN ? = 0 THEN NULL
+            WHEN status = 'completed' THEN completed_at
+            ELSE ?
+          END
+        WHERE id = ?
+      `).run(done ? 'completed' : 'pending', workflow === 'doing' ? 1 : 0,
+        Number(done), new Date().toISOString(), taskId)
+      if (change.changes !== 1) throw new Error('Task not found.')
       return this.getTask(taskId)
     })
   }
@@ -317,19 +373,31 @@ export class CognitiveStore {
   controlFocus(action:'start'|'pause'|'resume'|'reset'|'finish',seconds?:number, now:Date=new Date()):UserPreferences {
     const prefs=this.getPreferences()
     const remaining=prefs.focusUntil?Math.max(0,Math.ceil((Date.parse(prefs.focusUntil)-now.getTime())/1000)):prefs.focusPausedSeconds??0
+    const persist=(next:UserPreferences,at:Date):UserPreferences=>this.durable(()=>{
+      this.db.exec('BEGIN IMMEDIATE')
+      try{
+        const start=at.getTime()
+        this.db.prepare("UPDATE activities SET end=max(start,?) WHERE kind='focus' AND end>?").run(start,start)
+        if(next.focusUntil && Date.parse(next.focusUntil)>start)
+          this.insertActivity({id:randomUUID(),kind:'focus',start,end:Date.parse(next.focusUntil),ml:0,title:'Focus'})
+        const result=this.writePreferences(next,at)
+        this.db.exec('COMMIT')
+        return result
+      }catch(error){this.db.exec('ROLLBACK');throw error}
+    })
     if(action==='start'){
       if(typeof seconds!=='number'||!Number.isInteger(seconds)||seconds<60||seconds>10800)throw new Error('Choose 1 to 180 minutes.')
-      return this.savePreferences({...prefs,focusUntil:new Date(now.getTime()+seconds*1000).toISOString(),focusSeconds:seconds,focusPausedSeconds:null},now)
+      return persist({...prefs,focusUntil:new Date(now.getTime()+seconds*1000).toISOString(),focusSeconds:seconds,focusPausedSeconds:null},now)
     }
-    if(action==='pause'&&prefs.focusUntil&&remaining>0)return this.savePreferences({...prefs,focusUntil:null,focusSeconds:prefs.focusSeconds??remaining,focusPausedSeconds:remaining},now)
-    if(action==='resume'&&!prefs.focusUntil&&remaining>0)return this.savePreferences({...prefs,focusUntil:new Date(now.getTime()+remaining*1000).toISOString(),focusPausedSeconds:null},now)
-    if(action==='finish'&&remaining>0)return this.savePreferences({...prefs,focusUntil:now.toISOString(),focusPausedSeconds:null},now)
-    if(action==='reset')return this.savePreferences({...prefs,focusUntil:null,focusSeconds:undefined,focusPausedSeconds:null},now)
+    if(action==='pause'&&prefs.focusUntil&&remaining>0)return persist({...prefs,focusUntil:null,focusSeconds:prefs.focusSeconds??remaining,focusPausedSeconds:remaining},now)
+    if(action==='resume'&&!prefs.focusUntil&&remaining>0)return persist({...prefs,focusUntil:new Date(now.getTime()+remaining*1000).toISOString(),focusPausedSeconds:null},now)
+    if(action==='finish'&&remaining>0)return persist({...prefs,focusUntil:now.toISOString(),focusPausedSeconds:null},now)
+    if(action==='reset')return persist({...prefs,focusUntil:null,focusSeconds:undefined,focusPausedSeconds:null},now)
     return prefs
   }
 
   exportTasks(){return {version:1,exportedAt:new Date().toISOString(),tasks:this.listTasks().map(task=>({task,traces:this.listDecisionTraces(task.id),reminders:this.getReminderContext(task.id).delivered})),preferences:this.getPreferences()}}
-  clearTasks():void{this.durable(()=>this.db.exec('DELETE FROM tasks'))}
+  clearTasks():void{this.durable(()=>this.db.exec('DELETE FROM tasks; DELETE FROM planner; DELETE FROM activities;'))}
 
   removeTask(taskId: string): void {
     this.durable(()=>this.writeRemove(taskId))
