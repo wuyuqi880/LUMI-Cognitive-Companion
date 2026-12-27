@@ -3,9 +3,10 @@ import { normalizeJournalLayout, validMoodEmoji, type PhotoKind, type JournalEnt
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { app, ipcMain, safeStorage, Notification } from 'electron'
+import { app, ipcMain, safeStorage, Notification, BrowserWindow, powerMonitor } from 'electron'
 import type { LifePhoto, LifeUpload } from '../shared/life.ts'
-import {syncScope, syncRecords, mergeRecords, validRecord, type SyncRecord, type SyncConfig, type SyncType } from '../shared/life-sync.ts'
+import {syncScope, syncRecords, sameSnapshot, validRecord, type SyncRecord, type SyncConfig, type SyncType } from '../shared/life-sync.ts'
+import {SyncSession} from '../shared/sync-session.ts'
 import type { InferenceSession } from 'onnxruntime-node'
 
 let session:Promise<InferenceSession>|undefined
@@ -43,7 +44,8 @@ export function registerLife(store:CognitiveStore):void {
     return db
   }
   const decrypt=(blob:unknown)=>safeStorage.decryptString(Buffer.from(blob as Uint8Array))
-  function mark(id:string,type:SyncType,deleted=false,version=Date.now(),extra?:Record<string,unknown>|null){
+  function mark(id:string,type:SyncType,deleted=false,version?:number,extra?:Record<string,unknown>|null){
+    version??=Math.max(Date.now(),Number(album().prepare('SELECT version FROM life_sync_meta WHERE id=?').get(id)?.version??-1)+1)
     album().prepare('INSERT OR REPLACE INTO life_sync_meta(id,type,version,deleted,extra) VALUES(?,?,?,?,?)').run(id,type,version,Number(deleted),extra?safeStorage.encryptString(JSON.stringify(extra)):null)
   }
   function extraRecords():SyncRecord[]{
@@ -84,21 +86,26 @@ export function registerLife(store:CognitiveStore):void {
       mark(r.id,r.type,!!r.deleted,r.updatedAt,r.type==='water'||r.type==='reminder'?d:undefined)
     }database.exec('COMMIT')}catch(e){database.exec('ROLLBACK');throw e}
   }
-  let syncing=false
-  ipcMain.handle('life:sync',async(_,config:SyncConfig)=>{
-    if(syncing)throw Error('Sync already running')
-    syncing=true
-    try{
-      store.applySyncRecords(extraRecords().filter(r=>r.type==='water'))
-      const before=[...localRecords(),...store.collectSyncRecords()]
-      const scope=await syncScope(config)
-      const remote=await syncRecords(config,before,records=>{const versions=new Map(before.map(r=>[r.id,r.updatedAt]));applyCognitive(store.snapshot(),records.filter(r=>cognitiveRecord(r)&&r.updatedAt>(versions.get(r.id)??-1)))},store.syncBase(scope))
-      const merged=mergeRecords([...localRecords(),...store.collectSyncRecords()],remote)
-      store.applySyncRecords(merged)
-      applyRecords(merged.filter(r=>!cognitiveRecord(r)))
-      store.saveSyncBase(scope,remote)
-    }finally{syncing=false}
-  })
+  const currentRecords=()=>[...localRecords(),...store.collectSyncRecords()]
+  const syncSession=new SyncSession(async(config,signal)=>{
+    store.applySyncRecords(extraRecords().filter(r=>r.type==='water'))
+    const before=currentRecords(),scope=await syncScope(config)
+    const assertUnchanged=()=>{signal.throwIfAborted();if(!sameSnapshot(before,currentRecords()))throw Error('Local records changed during sync. Local changes kept; retry.')}
+    const remote=await syncRecords(config,before,records=>{
+      assertUnchanged()
+      const versions=new Map(before.map(r=>[r.id,r.updatedAt]))
+      applyCognitive(store.snapshot(),records.filter(r=>cognitiveRecord(r)&&r.updatedAt>(versions.get(r.id)??-1)))
+    },store.syncBase(scope),signal)
+    assertUnchanged()
+    store.applySyncRecords(remote)
+    applyRecords(remote.filter(r=>!cognitiveRecord(r)))
+    store.saveSyncBase(scope,remote)
+  },status=>{for(const window of BrowserWindow.getAllWindows())if(!window.isDestroyed())window.webContents.send('life:sync-status',status)})
+  ipcMain.handle('life:sync',(_,config:SyncConfig,auto=false)=>syncSession.start(config,auto===true))
+  ipcMain.handle('life:sync-status',()=>syncSession.status())
+  ipcMain.handle('life:sync-stop',()=>syncSession.stop())
+  powerMonitor.on('resume',()=>syncSession.wake())
+  app.once('will-quit',()=>syncSession.stop())
   ipcMain.handle('life:sync-extras',()=>extraRecords())
   ipcMain.handle('life:sync-reminder',(_,title:string,dueAt:number)=>{
     if(typeof title!=='string'||!title.trim()||title.length>200||!Number.isFinite(dueAt))throw Error('Invalid reminder.')

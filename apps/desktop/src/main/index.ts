@@ -491,6 +491,7 @@ else app.whenReady().then(() => {
   })
   // Persistent local reminders are checked at launch and while running. Quiet hours
   // defer delivery until an allowed time; the SQLite receipt prevents duplicates.
+  const pendingNotices=new Map<string,{notice:Notification;timeout:ReturnType<typeof setTimeout>}>()
   const checkReminders = (): void => {
     try {
       const timestamp = new Date()
@@ -498,29 +499,29 @@ else app.whenReady().then(() => {
         const visible = BrowserWindow.getAllWindows().some(win => !win.isDestroyed() && win.isVisible())
         if (!Notification.isSupported() && !visible) continue
         const context = decideReminder(task, cognitive.store.getPreferences(), timestamp)
-        if (Notification.isSupported()) {
-          const overdue = Date.parse(task.dueAt) < timestamp.getTime()
-          const notice = new Notification({
-            title: overdue ? 'LUMI · Missed task reminder' : 'LUMI · Upcoming task',
-            body: task.title,
-            silent: context.action === 'silent'
-          })
+        const key=task.id+':'+task.dueAt+':'+task.remindMinutes
+        if(pendingNotices.has(key))continue
+        const publishInApp=()=>{for(const win of BrowserWindow.getAllWindows())if(!win.isDestroyed()&&win.isVisible())win.webContents.send('lumi:reminder-fired',{id:task.id,title:task.title,dueAt:task.dueAt,explanation:context.explanation,silent:context.action==='silent'})}
+        const acknowledge=()=>{try{const current=cognitive.store.getTask(task.id);if(current.status==='pending'&&current.dueAt===task.dueAt)cognitive.store.markReminded(task.id,new Date(),context,task.remindMinutes)}catch(error){console.error('Reminder receipt not saved:',error)}}
+        if(visible){publishInApp();acknowledge()}
+        if(Notification.isSupported()){
+          const overdue=Date.parse(task.dueAt)<timestamp.getTime()
+          const notice=new Notification({title:overdue?'LUMI · Missed task reminder':'LUMI · Upcoming task',body:task.title,silent:context.action==='silent'})
+          const finish=(shown:boolean)=>{const pending=pendingNotices.get(key);if(!pending)return;clearTimeout(pending.timeout);pendingNotices.delete(key);if(shown&&!visible)acknowledge()}
+          const timeout=setTimeout(()=>finish(false),60000)
+          pendingNotices.set(key,{notice,timeout})
           notice.on('click',revealLumi)
-          notice.show()
+          notice.once('show',()=>finish(true))
+          notice.once('failed',()=>finish(false))
+          try{notice.show()}catch{finish(false)}
         }
-        for (const win of BrowserWindow.getAllWindows()) {
-          if (!win.isDestroyed()) win.webContents.send('lumi:reminder-fired', {
-            id: task.id, title: task.title, dueAt: task.dueAt, explanation: context.explanation, silent: context.action === 'silent'
-          })
-        }
-        cognitive.store.markReminded(task.id, timestamp, context, task.remindMinutes)
       }
     } catch (error) { console.error('LUMI reminder check:', error) }
   }
   const startupReminder = setTimeout(checkReminders, 3000)
   const reminderTimer = setInterval(checkReminders, 30_000)
   powerMonitor.on('resume',checkReminders)
-  app.once('before-quit', () => { clearTimeout(startupReminder); clearInterval(reminderTimer); powerMonitor.removeListener('resume',checkReminders) })
+  app.once('before-quit', () => { clearTimeout(startupReminder); clearInterval(reminderTimer); powerMonitor.removeListener('resume',checkReminders);for(const p of pendingNotices.values())clearTimeout(p.timeout);pendingNotices.clear() })
   ipcMain.handle('lumi:cognitive:reminder-context', (_event, id: unknown) => {
     if(typeof id !== 'string')throw new Error('Invalid task ID.')
     return cognitive.store.getReminderContext(id)

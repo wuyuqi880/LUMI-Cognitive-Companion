@@ -43,21 +43,64 @@ export function mergeRecords(local:SyncRecord[],remote:SyncRecord[]):SyncRecord[
  for(const r of remote){const old=map.get(r.id);if(!old||r.updatedAt>old.updatedAt||r.updatedAt===old.updatedAt&&r.deleted&&!old.deleted)map.set(r.id,r)}
  return [...map.values()]
 }
-export async function syncRecords(config:SyncConfig,local:SyncRecord[],beforeUpload?:(merged:SyncRecord[])=>void,known:Record<string,number>={}):Promise<SyncRecord[]>{
+const canonical=(v:unknown):string=>v===null||typeof v!=='object'?JSON.stringify(v)??'null':Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.entries(v).filter(([,value])=>value!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,value])=>JSON.stringify(k)+':'+canonical(value)).join(',')+'}'
+export const sameContent=(a:SyncRecord,b:SyncRecord)=>a.type===b.type&&!!a.deleted===!!b.deleted&&canonical(a.data)===canonical(b.data)
+export function sameSnapshot(a:SyncRecord[],b:SyncRecord[]):boolean{
+ if(a.length!==b.length)return false
+ const map=new Map(b.map(r=>[r.id,r]))
+ return a.every(r=>{const other=map.get(r.id);return !!other&&r.updatedAt===other.updatedAt&&sameContent(r,other)})
+}
+export async function syncRecords(config:SyncConfig,local:SyncRecord[],beforeUpload?:(merged:SyncRecord[])=>void,known:Record<string,number>={},signal?:AbortSignal):Promise<SyncRecord[]>{
  const url=new URL(config.url)
  if(url.protocol!=='https:'||!url.hostname.endsWith('.supabase.co')||url.pathname!=='/'||url.username||url.password||url.search||url.hash)throw Error('Enter the HTTPS Supabase project URL.')
  if(config.passphrase.length<12)throw Error('Use a shared passphrase with at least 12 characters.')
- const base=url.origin,auth=await fetch(base+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:config.anon,'Content-Type':'application/json'},body:JSON.stringify({email:config.email,password:config.password})})
+ const base=url.origin,auth=await fetch(base+'/auth/v1/token?grant_type=password',{signal,method:'POST',headers:{apikey:config.anon,'Content-Type':'application/json'},body:JSON.stringify({email:config.email,password:config.password})})
  if(!auth.ok)throw Error('Could not sign in to the sync project.')
  const {access_token}=await auth.json();if(!access_token)throw Error('Sign-in failed.')
  const headers={apikey:config.anon,Authorization:'Bearer '+access_token,'Content-Type':'application/json'}
  const rows:CloudRow[]=[]
- for(let offset=0;;offset+=100){const res=await fetch(base+'/rest/v1/lumi_sync?select=record_id,version,ciphertext&order=record_id',{headers:{...headers,Range:offset+'-'+(offset+99)}});if(!res.ok)throw Error('Sync table unavailable. Check setup.');const page=await res.json() as CloudRow[];rows.push(...page);if(page.length<100)break}
+ for(let offset=0;;offset+=100){const res=await fetch(base+'/rest/v1/lumi_sync?select=record_id,version,ciphertext&order=record_id',{signal,headers:{...headers,Range:offset+'-'+(offset+99)}});if(!res.ok)throw Error('Sync table unavailable. Check setup.');const page=await res.json() as CloudRow[];rows.push(...page);if(page.length<100)break}
  let remote:SyncRecord[]
  try{remote=await Promise.all(rows.map(row=>decryptRecord(row,config.passphrase)))}catch{throw Error('Could not decrypt existing sync records. Check passphrase; nothing uploaded.')}
  const merged=mergeRecords(local,remote),versions=new Map(remote.map(r=>[r.id,r]))
- for(const r of local){const other=versions.get(r.id);if(!other)continue;if(other.type!==r.type)throw Error('Sync record type conflict. No changes uploaded.');const base=known[r.id];const different=!!r.deleted!==!!other.deleted||JSON.stringify(r.data)!==JSON.stringify(other.data);const conflict=different&&((base!==undefined&&r.updatedAt>base&&other.updatedAt>base)||(r.updatedAt===other.updatedAt&&!r.deleted&&!other.deleted));if(conflict){if(config.conflict!=='local'&&config.conflict!=='remote')throw Error('Sync conflict: both devices changed a record. No changes uploaded. Review both devices, then choose which to keep.');const chosen=config.conflict==='local'?r:other;const i=merged.findIndex(x=>x.id===r.id);merged[i]={...chosen,updatedAt:Math.max(Date.now(),r.updatedAt+1,other.updatedAt+1)}}}
+ for(const r of local){const other=versions.get(r.id);if(!other)continue;if(other.type!==r.type)throw Error('Sync record type conflict. No changes uploaded.');const base=known[r.id];const different=!sameContent(r,other);const conflict=different&&((base===undefined)||(r.updatedAt>base&&other.updatedAt>base)||(r.updatedAt===other.updatedAt));if(conflict){if(config.conflict!=='local'&&config.conflict!=='remote')throw Error('Sync conflict: both devices changed a record. No changes uploaded. Review both devices, then choose which to keep.');const chosen=config.conflict==='local'?r:other;const i=merged.findIndex(x=>x.id===r.id);merged[i]={...chosen,updatedAt:Math.max(Date.now(),r.updatedAt+1,other.updatedAt+1)}}}
  beforeUpload?.(merged)
- for(const r of merged){const previous=versions.get(r.id);if(previous&&previous.updatedAt>=r.updatedAt){if(previous.updatedAt===r.updatedAt&&r.deleted&&!previous.deleted)r.updatedAt++;else continue}const row=await encryptRecord(r,config.passphrase);const res=await fetch(base+'/rest/v1/rpc/lumi_sync_put',{method:'POST',headers,body:JSON.stringify({p_record_id:row.record_id,p_version:row.version,p_ciphertext:row.ciphertext})});if(!res.ok)throw Error('Sync upload stopped. Local records kept; retry to resume.')}
+ for(const r of merged){
+  signal?.throwIfAborted()
+  const previous=versions.get(r.id)
+  if(previous&&previous.updatedAt>=r.updatedAt)continue
+  const row=await encryptRecord(r,config.passphrase)
+  signal?.throwIfAborted()
+  const res=await fetch(base+'/rest/v1/rpc/lumi_sync_compare_put',{signal,method:'POST',headers,body:JSON.stringify({p_record_id:row.record_id,p_version:row.version,p_ciphertext:row.ciphertext,p_expected_version:previous?.updatedAt??null})})
+  if(res.status===404)throw Error('Sync setup needs the updated schema.sql. Local records kept.')
+  if(!res.ok)throw Error('Sync upload stopped. Local records kept; retry to resume.')
+  if(await res.json()!==true)throw Error('Sync conflict: another device changed a record during upload. Local records kept; reconnect to review.')
+ }
  return merged
+}
+
+const BACKUP_AAD=encoder.encode('LUMI local encrypted backup v1')
+export async function encryptBackup(records:SyncRecord[],passphrase:string):Promise<string>{
+ if(passphrase.length<12||records.some(r=>!validRecord(r)))throw Error('Invalid records or backup passphrase')
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+ const plaintext=encoder.encode(JSON.stringify(records))
+ if(plaintext.length>125000000)throw Error('Backup exceeds the 125 MB local safety limit.')
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:BACKUP_AAD},await key(passphrase,salt),plaintext)
+ return JSON.stringify({format:'lumi-backup-v1',salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(encrypted))})
+}
+export async function decryptBackup(text:string,passphrase:string):Promise<SyncRecord[]>{
+ if(text.length>170000000||passphrase.length<12)throw Error('Invalid backup file or passphrase')
+ try{
+  const x=JSON.parse(text);if(x.format!=='lumi-backup-v1')throw Error()
+  const salt=bytes(x.salt),iv=bytes(x.iv),cipher=bytes(x.ciphertext)
+  if(salt.length!==16||iv.length!==12)throw Error()
+  const records=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:BACKUP_AAD},await key(passphrase,salt),cipher)))
+  if(!Array.isArray(records)||records.some(r=>!validRecord(r))||new Set(records.map(r=>r.id)).size!==records.length)throw Error()
+  return records
+ }catch{throw Error('Backup could not be decrypted or validated. No records changed.')}
+}
+export function planBackupRestore(local:SyncRecord[],backup:SyncRecord[]){
+ const current=new Map(local.map(r=>[r.id,r])),add:SyncRecord[]=[];let skipped=0
+ for(const r of backup){const old=current.get(r.id);if(old){if(!sameContent(old,r))skipped++;continue}add.push(r)}
+ return {add,skipped}
 }

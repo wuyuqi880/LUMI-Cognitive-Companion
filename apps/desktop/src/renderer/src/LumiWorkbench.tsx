@@ -362,7 +362,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     return ()=>{voiceGeneration.current++;voiceSession.current?.cancel();speechGeneration.current++;void window.api?.stopVoice().catch(()=>undefined);window.clearTimeout(reminderTimeout.current)}
   },[])
   useEffect(()=>{if(page==='chat'||quickPet==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'});else if(page==='home'&&homeChatThread.current){const feed=homeChatThread.current;feed.scrollTop=feed.scrollHeight}},[messages,chatBusy,page,streamText,quickPet])
-  useEffect(()=>{const listener=()=>{void refresh()};window.addEventListener('lumi-sync-complete',listener);return()=>window.removeEventListener('lumi-sync-complete',listener)},[])
+  useEffect(()=>{const listener=()=>{void refresh()};window.addEventListener('lumi-sync-complete',listener);let last=0;const off=window.api.onLifeSyncStatus(s=>{if(s.lastSuccess&&s.lastSuccess!==last){last=s.lastSuccess;window.dispatchEvent(new Event('lumi-sync-complete'))}});return()=>{off();window.removeEventListener('lumi-sync-complete',listener)}},[])
   const refresh = async (): Promise<void> => {
     if (!window.api?.cognitiveListTasks) return
     try { setTasks(await window.api.cognitiveListTasks() as TaskRecord[]) }

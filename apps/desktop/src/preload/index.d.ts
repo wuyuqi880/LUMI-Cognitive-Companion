@@ -64,7 +64,10 @@ interface LumiDesktopAPI {
   cognitiveSavePreferences: (value: unknown) => Promise<unknown>
   cognitiveConfirm: (previewId: string, offsets?:number[]) => Promise<unknown>
   cognitiveCancel: (previewId: string) => Promise<void>
-  lifeSync:(config:import('../shared/life-sync').SyncConfig)=>Promise<void>
+  lifeSync:(config:import('../shared/life-sync').SyncConfig,auto?:boolean)=>Promise<void>
+  lifeSyncStatus:()=>Promise<import('../shared/sync-session').SyncStatus>
+  lifeSyncStop:()=>Promise<void>
+  onLifeSyncStatus:(listener:(s:import('../shared/sync-session').SyncStatus)=>void)=>()=>void
   lifeSyncExtras:()=>Promise<import('../shared/life-sync').SyncRecord[]>
   lifeSyncReminder:(title:string,dueAt:number)=>Promise<void>
   lifeSyncDone:(id:string)=>Promise<void>
