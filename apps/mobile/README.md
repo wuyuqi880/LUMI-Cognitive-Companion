@@ -13,3 +13,6 @@ No remote service is enabled by default. For a user-owned Supabase project, the 
  
 ## Notifications
 Opt-in mobile notifications check due shared and task reminders while the app is running, using service-worker notifications where supported. Selecting a notification opens Reminders. The desktop receives imported shared reminders via native notifications while running. Background push with the PWA closed, OS scheduling and actual cross-device delivery need an HTTPS deployment, a configured push service and real-device tests. No background push service has been provisioned.
+
+## Local memories and calendars
+Use Life or Journal to export saved letters (PDF, PNG/ZIP), or the Original photos ZIP. Original photo files may contain camera/location metadata. In Settings, Device storage reports the browser estimate and offers an explicit persistence request; this is not a substitute for encrypted backups. ICS calendar import is local, preview-first, additive; recurrence is expanded for the selected range. Imported events can be removed from Timeline. No calendar provider authentication or closed-app push is enabled.

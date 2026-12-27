@@ -1,3 +1,4 @@
+import {readActivity} from './activity.ts'
 export type SyncType='photo'|'journal'|'water'|'reminder'|'task'|'plan'|'activity'
 export type SyncRecord={id:string;type:SyncType;updatedAt:number;deleted?:boolean;data:Record<string,unknown>|null}
 export type SyncConfig={url:string;anon:string;email:string;password:string;passphrase:string;conflict?:'local'|'remote'}
@@ -18,7 +19,7 @@ export function validRecord(r:unknown):r is SyncRecord{
  if(a.type==='photo')return ['food','drink','scenery'].includes(String(d.kind))&&['thumb','picture'].every(k=>typeof d[k]==='string'&&String(d[k]).startsWith('data:image/webp;base64,'))&&typeof d.caption==='string'&&(d.original===undefined||d.original===null||typeof d.original==='string'&&/^data:image\/(jpeg|png|webp|avif);base64,/.test(d.original))
  if(a.type==='task')return a.id.startsWith('task:')&&!!d.task&&typeof d.task==='object'&&Array.isArray(d.traces)&&Array.isArray(d.reminders)
  if(a.type==='plan')return a.id.startsWith('plan:')&&!!d.item&&typeof d.item==='object'
- if(a.type==='activity')return a.id.startsWith('activity:')&&!!d.entry&&typeof d.entry==='object'
+ if(a.type==='activity'){try{return a.id==='activity:'+readActivity(d.entry).id}catch{return false}}
  if(a.type==='water')return typeof d.ml==='number'&&d.ml>0&&d.ml<=20000
  return typeof d.title==='string'&&d.title.length<=200&&typeof d.dueAt==='number'&&Number.isFinite(d.dueAt)&&typeof d.done==='boolean'
 }
@@ -51,6 +52,7 @@ export function sameSnapshot(a:SyncRecord[],b:SyncRecord[]):boolean{
  return a.every(r=>{const other=map.get(r.id);return !!other&&r.updatedAt===other.updatedAt&&sameContent(r,other)})
 }
 export async function syncRecords(config:SyncConfig,local:SyncRecord[],beforeUpload?:(merged:SyncRecord[])=>void,known:Record<string,number>={},signal?:AbortSignal):Promise<SyncRecord[]>{
+ if(local.some(r=>!validRecord(r))||new Set(local.map(r=>r.id)).size!==local.length)throw Error('Invalid local sync records. No changes uploaded.')
  const url=new URL(config.url)
  if(url.protocol!=='https:'||!url.hostname.endsWith('.supabase.co')||url.pathname!=='/'||url.username||url.password||url.search||url.hash)throw Error('Enter the HTTPS Supabase project URL.')
  if(config.passphrase.length<12)throw Error('Use a shared passphrase with at least 12 characters.')

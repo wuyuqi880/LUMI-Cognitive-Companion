@@ -79,11 +79,13 @@ interface LumiDesktopAPI {
   journalRecap:(facts:string[])=>Promise<string>
   lifeSegment: (input:Float32Array) => Promise<Float32Array>
   lifeAdd: (item:import('../shared/life').LifeUpload) => Promise<string>
+  memoryDays: ()=>Promise<string[]>
   lifeList: (first:string,last:string) => Promise<import('../shared/life').LifePhoto[]>
   lifeGet: (id:string) => Promise<string>
   lifeCaption: (id:string,caption:string) => Promise<void>
   lifeRemove: (id:string) => Promise<boolean>
   dailyPlanConfirm: (window:import('../shared/daily-plan').PlanWindow,blocks:import('../shared/daily-plan').DailyBlock[])=>Promise<import('../shared/activity').Activity[]>
+  calendarImport: (rows:import('../shared/activity').Activity[])=>Promise<import('../shared/activity').Activity[]>
   activityList: () => Promise<import('../shared/activity').Activity[]>
   activityAdd: (value:Partial<import('../shared/activity').Activity>) => Promise<import('../shared/activity').Activity[]>
   activityRemove: (id:string) => Promise<import('../shared/activity').Activity[]>

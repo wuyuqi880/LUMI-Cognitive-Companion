@@ -1,5 +1,5 @@
 import { inferPriority, type TaskDraft } from '../main/cognitive/engine.ts'
-import { activityDay, shiftDay, type Activity } from './activity.ts'
+import { activityDay, shiftDay, activityLocalInterval, type Activity } from './activity.ts'
 
 export type DailyTask=TaskDraft & {id:string;status:string;demo?:boolean;completedAt?:string}
 export type PlanWindow={day:string;from:string;to:string;breakMinutes:number;quietStart?:string;quietEnd?:string;focusUntil?:string|null}
@@ -16,7 +16,7 @@ export function bounds(w:PlanWindow,now:number){
 }
 const overlap=(a:{start:number;end:number},b:{start:number;end:number})=>a.start<b.end&&b.start<a.end
 function busySlots(w:PlanWindow,activities:Activity[],now:number){
- const busy=activities.filter(a=>a.kind==='activity'||a.kind==='focus').filter(a=>a.end>a.start).map(a=>({start:a.start-(a.id.startsWith(PLAN_PREFIX)?w.breakMinutes*minute:0),end:a.end+(a.id.startsWith(PLAN_PREFIX)?w.breakMinutes*minute:0)}))
+ const busy=activities.map(activityLocalInterval).filter(a=>a.kind==='activity'||a.kind==='focus').filter(a=>a.end>a.start).map(a=>({start:a.start-(a.id.startsWith(PLAN_PREFIX)?w.breakMinutes*minute:0),end:a.end+(a.id.startsWith(PLAN_PREFIX)?w.breakMinutes*minute:0)}))
  if(w.focusUntil&&Date.parse(w.focusUntil)>now)busy.push({start:now,end:Date.parse(w.focusUntil)})
  if(w.quietStart&&w.quietEnd&&w.quietStart!==w.quietEnd&&timePattern.test(w.quietStart)&&timePattern.test(w.quietEnd)){
   const s=w.quietStart,e=w.quietEnd

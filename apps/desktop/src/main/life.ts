@@ -181,6 +181,7 @@ export function registerLife(store:CognitiveStore):void {
     mark(id,'photo')
     return id
   })
+  ipcMain.handle('life:memory-days',()=>album().prepare('SELECT DISTINCT day FROM photos UNION SELECT day FROM journal ORDER BY day DESC').all().map(row=>String(row.day)))
   ipcMain.handle('life:list',(_,first:string,last:string):LifePhoto[]=>{
     validateDay(first);validateDay(last)
     if(Date.parse(last)-Date.parse(first)>42*86400000)throw Error('Choose a calendar month.')

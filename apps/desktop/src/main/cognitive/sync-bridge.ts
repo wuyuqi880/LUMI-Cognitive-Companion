@@ -1,5 +1,5 @@
 import {type SyncRecord} from '../../shared/life-sync.ts'
-import {activityDay, readActivity} from '../../shared/activity.ts'
+import {activityDay, activityRecordDay, readActivity} from '../../shared/activity.ts'
 import {readPlanItem} from '../../shared/planner.ts'
 import {validateTaskSnapshot, type TaskSnapshot} from './task-snapshot.ts'
 export const cognitiveRecord=(r:SyncRecord)=>['task','plan','activity','water'].includes(r.type)
@@ -7,7 +7,7 @@ export function snapshotRecords(s:TaskSnapshot):SyncRecord[]{
  const out:SyncRecord[]=[]
  for(const t of s.tasks)out.push({id:'task:'+t.id,type:'task',updatedAt:0,data:{day:activityDay(Date.parse(t.due_at)),title:t.title,task:t,traces:s.traces.filter(x=>x.task_id===t.id),reminders:s.reminders.filter(x=>x.task_id===t.id)}})
  for(const p of s.planner??[])out.push({id:'plan:'+p.id,type:'plan',updatedAt:0,data:{day:p.target||'1970-01-01',item:p}})
- for(const a of s.activities??[])out.push(a.kind==='water'?{id:a.id,type:'water',updatedAt:0,data:{day:activityDay(a.start),ml:a.ml,start:a.start}}:{id:'activity:'+a.id,type:'activity',updatedAt:0,data:{day:activityDay(a.start),entry:a}})
+ for(const a of s.activities??[])out.push(a.kind==='water'?{id:a.id,type:'water',updatedAt:0,data:{day:activityDay(a.start),ml:a.ml,start:a.start}}:{id:'activity:'+a.id,type:'activity',updatedAt:0,data:{day:activityRecordDay(a),entry:a}})
  return out
 }
 export function reviseHeads(current:SyncRecord[],previous:SyncRecord[],now=Date.now()):SyncRecord[]{

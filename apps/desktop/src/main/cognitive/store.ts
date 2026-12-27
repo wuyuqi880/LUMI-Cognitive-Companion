@@ -178,6 +178,18 @@ export class CognitiveStore {
     })
   }
 
+  importCalendarActivities(value:unknown):Activity[] {
+    if(!Array.isArray(value)||value.length>1000)throw Error('Invalid calendar preview.')
+    const rows=value.map(readActivity)
+    if(rows.some(a=>a.kind!=='activity'||!/^(?:icst-|icsd-(?:\d{8}-)?)[a-f0-9]{40}$/.test(a.id)))throw Error('Invalid imported calendar activity.')
+    return this.durable(()=>{
+      this.db.exec('BEGIN IMMEDIATE')
+      try{const seen=new Set(this.listActivities().map(a=>a.id));for(const row of rows){if(!seen.has(row.id)){this.insertActivity(row);seen.add(row.id)}}this.db.exec('COMMIT')}
+      catch(err){this.db.exec('ROLLBACK');throw err}
+      return this.listActivities()
+    })
+  }
+
   removeActivity(id:string):Activity[] {
     return this.durable(()=>{
       this.db.prepare("DELETE FROM activities WHERE id=? AND kind IN ('water','activity')").run(id)

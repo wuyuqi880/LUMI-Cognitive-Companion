@@ -3,6 +3,7 @@ import type { JournalEntry, LifePhoto, PhotoKind } from '../../../shared/life'
 import { preparePhoto, originalFile, manualCutout, type CutPoint } from './photo'
 import {LifeSync} from './LifeSync'
 import './life.css'
+import {LetterTools} from './LetterTools'
 
 const labels={auto:'Auto',scenery:'Scenery',food:'Food',drink:'Drink'}
 export function useAlbum(active:boolean,first:string,last:string,showPhotos=true){
@@ -97,7 +98,7 @@ function Viewer({photo,close,remove}:{photo:LifePhoto;close:()=>void;remove:()=>
   </dialog>
 }
 
-export function LifePanel({album,day,open}:{album:Album;day:string;open:()=>void}):React.JSX.Element {
+export function LifePanel({album,day,open,go}:{album:Album;day:string;open:()=>void;go:(day:string)=>void}):React.JSX.Element {
   const [progress,setProgress]=useState('')
   const [message,setMessage]=useState('')
   const [selected,setSelected]=useState<LifePhoto>()
@@ -134,6 +135,7 @@ export function LifePanel({album,day,open}:{album:Album;day:string;open:()=>void
       <img className={'life-photo '+photo.kind} src={photo.thumb} alt={photo.caption||labels[photo.kind]}/>
       {photo.caption&&<span>{photo.caption}</span>}
     </button>)}</div>
+    <LetterTools day={day} go={go}/>
     <small>Photos are kept on this device unless you enable encrypted sync.</small><LifeSync refresh={album.reload}/>
     {selected&&<Viewer photo={selected} close={()=>setSelected(undefined)} remove={()=>{setSelected(undefined);album.reload()}}/>}
   </section>

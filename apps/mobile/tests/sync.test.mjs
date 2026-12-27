@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {encryptRecord,decryptRecord,mergeRecords,syncRecords,encryptBackup,decryptBackup,planBackupRestore} from '../../desktop/src/shared/life-sync.ts'
+import {test} from 'node:test';import assert from 'node:assert/strict';import {validRecord,encryptRecord,decryptRecord,mergeRecords,syncRecords,encryptBackup,decryptBackup,planBackupRestore} from '../../desktop/src/shared/life-sync.ts'
 const a={id:'journal:2026-12-27',type:'journal',updatedAt:1,data:{day:'2026-12-27',title:'Private',body:'secret',book:'Daily life',mood:'Happy'}}
 test('encrypted record round trip, wrong passphrase and tamper',async()=>{const encrypted=await encryptRecord(a,'very long passphrase');assert.ok(!encrypted.ciphertext.includes('secret'));assert.deepEqual(await decryptRecord(encrypted,'very long passphrase'),a);await assert.rejects(decryptRecord(encrypted,'another passphrase'));await assert.rejects(decryptRecord({...encrypted,version:2},'very long passphrase'))})
 test('latest record and deletion merge',()=>{const tomb={...a,updatedAt:2,deleted:true,data:null};assert.deepEqual(mergeRecords([a],[tomb]),[tomb]);assert.deepEqual(mergeRecords([tomb],[a]),[tomb])})
@@ -54,3 +54,14 @@ test('encrypted offline backup round trip, wrong passphrase, keep existing confl
  const plan=planBackupRestore([{...a,data:{...a.data,body:'keep this'}}],[a,other])
  assert.equal(plan.skipped,1);assert.deepEqual(plan.add,[other])
 });
+
+test('malformed imported activities and record identity mismatch are rejected before any network request',async(t)=>{
+ const start=Date.parse('2026-03-08T00:00Z'),id='icsd-20260308-'+'a'.repeat(40)
+ const record={id:'activity:'+id,type:'activity',updatedAt:1,data:{day:'2026-03-08',entry:{id,kind:'activity',title:'Holiday',start,end:start+86400000,ml:0}}}
+ assert.ok(validRecord(record))
+ const invalid={...record,data:{...record.data,entry:{...record.data.entry,start:start+1000}}}
+ assert.equal(validRecord(invalid),false);assert.equal(validRecord({...record,id:'activity:bad'}),false)
+ let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;throw Error('Unexpected request')})
+ await assert.rejects(syncRecords({url:'https://test.supabase.co',passphrase:'very long passphrase'},[invalid]),/Invalid local sync records/)
+ assert.equal(calls,0)
+})

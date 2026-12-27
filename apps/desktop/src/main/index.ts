@@ -458,6 +458,7 @@ else app.whenReady().then(() => {
     cognitive.cancel(previewId)
   })
   ipcMain.handle('lumi:daily-plan:confirm',(_,w,blocks)=>cognitive.store.confirmDailyPlan(w,blocks))
+  ipcMain.handle('lumi:calendar:import',(_,value:unknown)=>cognitive.store.importCalendarActivities(value))
   ipcMain.handle('lumi:activity:list',()=>cognitive.store.listActivities())
   ipcMain.handle('lumi:activity:add',(_,value:unknown)=>cognitive.store.logActivity(value))
   ipcMain.handle('lumi:activity:remove',(_,id:string)=>cognitive.store.removeActivity(id))

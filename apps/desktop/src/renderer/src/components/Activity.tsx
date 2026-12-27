@@ -3,6 +3,8 @@ import { activityDay, dayLog, shiftDay, type Activity } from '../../../shared/ac
 import { moodEmoji, type JournalEntry } from '../../../shared/life'
 import { TaskCheck, workflowOf, type ProductivityTask } from './Productivity'
 import './activity.css'
+import {CalendarExchange} from './CalendarExchange'
+import {allDayActivity} from '../../../shared/calendar-ics'
 
 export function useActivities(active:boolean){
   const [entries,setEntries]=useState<Activity[]>([])
@@ -122,7 +124,7 @@ export function DailyTimeline<T extends TimedTask>({tasks,log,day,today,select,o
       <span>{duration(stats.reduce((n,d)=>n+d.focus,0))} focus</span>
       <span>{stats.reduce((n,d)=>n+d.water,0)} mL</span>
     </div>
-    <header><strong>Activity</strong><button onClick={()=>setAdding(!adding)}>{adding?'Cancel':'+ Add activity'}</button></header>
+    <CalendarExchange key={day} day={day} entries={log.entries}/><header><strong>Activity</strong><button onClick={()=>setAdding(!adding)}>{adding?'Cancel':'+ Add activity'}</button></header>
     {adding&&<form onSubmit={e=>{
       e.preventDefault()
       void log.change({kind:'activity',start:begin,end:finish,title}).then(ok=>{if(ok){setTitle('');setAdding(false)}})
@@ -137,7 +139,7 @@ export function DailyTimeline<T extends TimedTask>({tasks,log,day,today,select,o
       {rows.sort((a,b)=>a.at-b.at).map(({at,task,entry,journal})=><article key={journal?'journal'+journal.day:task?'task'+task.id:entry!.id}
         className={task?.status==='completed'?'done':entry?.kind??'pending'}
         onClick={e=>{if(task&&!(e.target as Element).closest('button'))onOpen(task)}}>
-        <time>{time(at)}{entry&&entry.end>at&&<small>{time(entry.end)}</small>}</time>
+        <time>{entry&&allDayActivity(entry)?'All day':time(at)}{entry&&!allDayActivity(entry)&&entry.end>at&&<small>{time(entry.end)}</small>}</time>
         {journal?<><span className="u3-symbol journal-symbol">{moodEmoji(journal)||"✉"}</span><div><button className="lp-task-name" onClick={onJournal}>{journal.title||"Journal entry"}</button><small>{journal.body.trim().slice(0,100)||journal.mood||"Daily life"}</small></div></>:task?<><TaskCheck task={task} className="lp-check" onCheck={()=>onCheck(task)}/>
           <div><button className="lp-task-name" onClick={()=>onOpen(task)}>{task.title}</button>
           <small>{workflowOf(task)==='doing'?'In progress':task.status==='completed'?(task.completedAt&&activityDay(Date.parse(task.completedAt))!==day?'Scheduled time':'Done'):'Due'}</small></div></>:

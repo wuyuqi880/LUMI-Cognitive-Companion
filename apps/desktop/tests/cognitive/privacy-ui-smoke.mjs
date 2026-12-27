@@ -41,7 +41,7 @@ try{
  await run('window.api.archiveDelete((document.querySelector("dialog[open] .l3-archive-list button"),undefined)).catch(()=>true)') // invalid ID must not clear data
  const archived=await run('window.api.archiveList()');assert.equal(archived.state.entries.length,1)
  await run('window.api.archiveDelete('+JSON.stringify(archived.state.entries[0].id)+')')
- await click('Close','dialog[open] button');await wait('document.querySelector(".l3-privacy-grid")?.innerText.includes("Saved chats\\n0")','Archive count refresh')
+ await run('document.querySelector("dialog[open] [aria-label=\\"Close saved chats\\"]").click()');await wait('document.querySelector(".l3-privacy-grid")?.innerText.includes("Saved chats\\n0")','Archive count refresh')
  await click('General settings','.l3-settings-tabs button');assert.ok(await run('!!document.querySelector(".l3-ai-settings")'))
  assert.equal((await run('window.api.privacyStatus()')).task.count,1)
  console.log('D3 UI passed: secure status, privacy mode, password controls, compact view, archive navigation and refreshed count. No native write dialogs invoked.');console.log('Evidence:',root)
