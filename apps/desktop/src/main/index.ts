@@ -1,7 +1,7 @@
 import { registerLife } from './life.ts'
-import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification, safeStorage } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, screen, dialog, Notification, safeStorage, Tray, Menu, powerMonitor } from 'electron'
 import { join, resolve, relative, isAbsolute, extname } from 'path'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -233,6 +233,23 @@ function setWindowMode(window: BrowserWindow, mode: LumiWindowMode, petSettings?
   return false
 }
 
+let backgroundReminders=false
+let reminderTray:Tray|undefined
+function revealLumi():void{
+ const win=BrowserWindow.getAllWindows()[0]
+ if(!win){createWindow();return}
+ if(win.isMinimized())win.restore()
+ win.show();win.focus()
+}
+function configureReminderTray(enabled:boolean):void{
+ if(enabled&&!reminderTray){
+  reminderTray=new Tray(icon)
+  reminderTray.setToolTip('LUMI · Background reminders')
+  reminderTray.setContextMenu(Menu.buildFromTemplate([{label:'Open LUMI',click:revealLumi},{label:'Quit LUMI',click:()=>app.quit()}]))
+  reminderTray.on('double-click',revealLumi)
+ }else if(!enabled&&reminderTray){reminderTray.destroy();reminderTray=undefined}
+ backgroundReminders=enabled
+}
 function createWindow(): void {
   const window = new BrowserWindow({
     width: Math.min(WINDOW_SIZE.panel.width, screen.getPrimaryDisplay().workArea.width - 24),
@@ -328,12 +345,21 @@ const acquiredProfile=app.requestSingleInstanceLock()
 if(!acquiredProfile)app.quit()
 else app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.lumi.cognitive-companion')
+  const backgroundPath=join(app.getPath('userData'),'background-reminders.json')
+  try{if(existsSync(backgroundPath)&&JSON.parse(readFileSync(backgroundPath,'utf8'))===true)configureReminderTray(true)}catch{}
+  ipcMain.handle('lumi:background:get',()=>backgroundReminders)
+  ipcMain.handle('lumi:background:set',(_,enabled:unknown)=>{
+   if(typeof enabled!=='boolean')throw Error('Invalid background preference')
+   configureReminderTray(enabled)
+   writeFileSync(backgroundPath,JSON.stringify(enabled))
+   return backgroundReminders
+  })
 
   // Local-only task storage. No LLM output is allowed to write to it directly.
   const legacyPath=join(app.getPath('userData'),'lumi-tasks.sqlite')
   const vault=new TaskVault(legacyPath,{available:()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||safeStorage.getSelectedStorageBackend()!=='basic_text'),encrypt:text=>safeStorage.encryptString(text),decrypt:bytes=>safeStorage.decryptString(bytes)})
   const cognitive = new CognitiveService(legacyPath,vault)
-  registerLife()
+  registerLife(cognitive.store)
   const archive=new ChatArchive(join(app.getPath('userData'),'lumi-chat-archive-v1.enc'))
   archive.list()
   const devModels = join(process.cwd(), '.lumi-local-dev')
@@ -479,6 +505,7 @@ else app.whenReady().then(() => {
             body: task.title,
             silent: context.action === 'silent'
           })
+          notice.on('click',revealLumi)
           notice.show()
         }
         for (const win of BrowserWindow.getAllWindows()) {
@@ -492,7 +519,8 @@ else app.whenReady().then(() => {
   }
   const startupReminder = setTimeout(checkReminders, 3000)
   const reminderTimer = setInterval(checkReminders, 30_000)
-  app.once('before-quit', () => { clearTimeout(startupReminder); clearInterval(reminderTimer) })
+  powerMonitor.on('resume',checkReminders)
+  app.once('before-quit', () => { clearTimeout(startupReminder); clearInterval(reminderTimer); powerMonitor.removeListener('resume',checkReminders) })
   ipcMain.handle('lumi:cognitive:reminder-context', (_event, id: unknown) => {
     if(typeof id !== 'string')throw new Error('Invalid task ID.')
     return cognitive.store.getReminderContext(id)
@@ -614,7 +642,7 @@ else app.whenReady().then(() => {
   })
 
   createWindow()
-  app.on('second-instance',()=>{const win=BrowserWindow.getAllWindows()[0];if(win){if(win.isMinimized())win.restore();win.show();win.focus()}})
+  app.on('second-instance',revealLumi)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -622,5 +650,5 @@ else app.whenReady().then(() => {
 }).catch(error=>{console.error('LUMI secure storage startup failed:',error instanceof Error?error.message:'Unknown error');dialog.showErrorBox('LUMI secure storage','LUMI could not safely open its local task storage. Close older LUMI versions and check OS encryption or contact support. Existing data was not intentionally reset.');app.quit()})
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (process.platform !== 'darwin' && !backgroundReminders) app.quit()
 })

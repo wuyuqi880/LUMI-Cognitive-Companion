@@ -1,6 +1,6 @@
 const openDb=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('lumi-life-mobile',1);r.onupgradeneeded=()=>r.result.createObjectStore('records',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
 export async function all(){const db=await openDb();try{return await new Promise((resolve,reject)=>{const r=db.transaction('records').objectStore('records').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}}
-export async function putMany(records){const db=await openDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction('records','readwrite');for(const r of records)tx.objectStore('records').put(r);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
+export async function putMany(records){const db=await openDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction('records','readwrite');for(const r of records){const store=tx.objectStore('records'),get=store.get(r.id);get.onsuccess=()=>{const old=get.result;if(!old||r.updatedAt>old.updatedAt||r.updatedAt===old.updatedAt&&r.deleted&&!old.deleted)store.put(r)}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
 export const put=record=>putMany([record])
 export const make=(type,data,id=crypto.randomUUID())=>({id,type,updatedAt:Date.now(),data})
 export const tombstone=record=>({...record,updatedAt:Math.max(Date.now(),record.updatedAt+1),deleted:true,data:null})

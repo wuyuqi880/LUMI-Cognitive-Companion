@@ -20,11 +20,11 @@ asarUnpack:
   - node_modules/onnxruntime-node/bin/**
   - resources/**
 win:
-  executableName: desktop
+  executableName: LUMI
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
+  artifactName: LUMI-${version}-setup.${ext}
+  shortcutName: LUMI
+  uninstallDisplayName: LUMI
   createDesktopShortcut: always
 mac:
   entitlementsInherit: build/entitlements.mac.plist
@@ -46,6 +46,4 @@ linux:
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
+publish: null

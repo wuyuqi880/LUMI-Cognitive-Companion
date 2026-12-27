@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
 const api = {
+  backgroundGet:():Promise<boolean>=>ipcRenderer.invoke('lumi:background:get'),
+  backgroundSet:(enabled:boolean):Promise<boolean>=>ipcRenderer.invoke('lumi:background:set',enabled),
   setWindowMode: (mode: 'pet' | 'panel', followTyping?: boolean, settings?:import('../shared/pet-types').PetWindowSettings): Promise<boolean> =>
     ipcRenderer.invoke('lumi:set-window-mode', mode, followTyping, settings),
   petDrop: (follow:boolean,settings:import('../shared/pet-types').PetWindowSettings):Promise<boolean>=>ipcRenderer.invoke('lumi:pet-drop',follow,settings),

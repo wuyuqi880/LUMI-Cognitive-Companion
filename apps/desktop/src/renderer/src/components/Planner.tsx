@@ -32,8 +32,10 @@ export function Planner({today,view,open,water}:Props): React.JSX.Element {
       .catch(()=>{if(active)setError('Unable to load planner entries.')})
     const read=()=>window.api.lifeSyncExtras().then(rows=>{if(active)setShared(rows)}).catch(()=>{})
     if(!view)void read()
+    const refresh=()=>{void window.api.plannerList().then(data=>{if(active)setItems(data)}).catch(()=>{});void read()}
+    window.addEventListener('lumi-sync-complete',refresh)
     const timer=!view?setInterval(read,15000):undefined
-    return ()=>{active=false;if(timer)clearInterval(timer)}
+    return ()=>{active=false;window.removeEventListener('lumi-sync-complete',refresh);if(timer)clearInterval(timer)}
   },[])
   async function save(item:PlanItem,remove=false,reset=false):Promise<void>{
     if(busy)return

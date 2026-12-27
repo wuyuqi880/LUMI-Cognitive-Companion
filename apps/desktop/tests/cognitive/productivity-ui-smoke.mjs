@@ -19,6 +19,10 @@ try {
  const label=txt=>run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==='+JSON.stringify(txt)+').click()')
  const shot=async name=>{const s=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(root,name+'.png'),Buffer.from(s.data,'base64'))}
  await wait('!!document.querySelector(".l3-nav-btn[title=Focus]")','Home ready')
+ assert.equal(await run('window.api.backgroundGet()'),false)
+ assert.equal(await run('window.api.backgroundSet(true)'),true)
+ assert.equal(await run('window.api.backgroundGet()'),true)
+ assert.equal(await run('window.api.backgroundSet(false)'),false)
  await click('.l3-nav-btn[title=Focus]');await wait('!!document.querySelector(".lp-clock")','Focus ready')
  assert.equal(await run('document.querySelector(".lp-clock").textContent'),'25:00')
  assert.ok(await run('!document.querySelector(".l3-companion,.l3-companion-rail")'))
@@ -87,5 +91,9 @@ try {
  await run('(()=>{const Clock=Date;window.Date=class extends Clock{constructor(...args){if(args.length)super(...args);else super(Clock.now()+86400000)}static now(){return Clock.now()+86400000}};window.dispatchEvent(new Event("focus"))})()')
  await wait('!document.querySelector(".l3-focus-check.checked")','Completed task leaves Home tomorrow')
  assert.ok(await run('window.api.cognitiveListTasks().then(t=>t[0].status==="completed"&&!!t[0].completedAt)'))
- console.log('PASS focus start/pause/resume/end, immersive, board, timeline, task persistence. Evidence:',root)
+ assert.equal(await run('window.api.backgroundSet(true)'),true)
+ await run('setTimeout(()=>window.api.closeWindow(),100);true')
+ await pause(800)
+ assert.equal(child.exitCode,null,'Background opt-in keeps LUMI alive when its window closes')
+ console.log('PASS focus start/pause/resume/end, immersive, board, timeline, task persistence and tray background opt-in. Evidence:',root)
 }finally{socket?.close();child.kill()}

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { app, ipcMain, safeStorage, Notification } from 'electron'
 import type { LifePhoto, LifeUpload } from '../shared/life.ts'
-import { syncRecords, mergeRecords, validRecord, type SyncRecord, type SyncConfig, type SyncType } from '../shared/life-sync.ts'
+import {syncScope, syncRecords, mergeRecords, validRecord, type SyncRecord, type SyncConfig, type SyncType } from '../shared/life-sync.ts'
 import type { InferenceSession } from 'onnxruntime-node'
 
 let session:Promise<InferenceSession>|undefined
@@ -27,7 +27,10 @@ function image(value:string,max:number):string {
   if(typeof value!=='string'||value.length>max||!/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(value))throw Error('Invalid photo.')
   return value
 }
-export function registerLife():void {
+import {decideReminder} from './cognitive/preferences.ts'
+import {type CognitiveStore} from './cognitive/store.ts'
+import {applyCognitive,cognitiveRecord} from './cognitive/sync-bridge.ts'
+export function registerLife(store:CognitiveStore):void {
   let db:DatabaseSync|undefined
   function album():DatabaseSync{
     if(!safeStorage.isEncryptionAvailable()||(process.platform==='linux'&&safeStorage.getSelectedStorageBackend()==='basic_text'))throw Error('Local encryption unavailable.')
@@ -53,7 +56,7 @@ export function registerLife():void {
     const journals:SyncRecord[]=database.prepare('SELECT * FROM journal').all().map(r=>{const id='journal:'+r.day,d=JSON.parse(decrypt(r.content));return {id,type:'journal',updatedAt:Number(meta.get(id)?.version??d.updatedAt??0),data:{day:r.day,...d}}})
     const tombstones:SyncRecord[]=[]
     for(const [id,row] of meta)if(row.deleted&&row.type!=='water'&&row.type!=='reminder')tombstones.push({id,type:row.type as SyncType,updatedAt:Number(row.version),deleted:true,data:null})
-    return [...photos,...journals,...tombstones,...extraRecords()].filter(validRecord)
+    return [...photos,...journals,...tombstones,...extraRecords().filter(r=>r.type!=='water')].filter(validRecord)
   }
   function applyRecords(records:SyncRecord[]){
     const database=album(),current=new Map(localRecords().map(r=>[r.id,r]))
@@ -81,9 +84,20 @@ export function registerLife():void {
       mark(r.id,r.type,!!r.deleted,r.updatedAt,r.type==='water'||r.type==='reminder'?d:undefined)
     }database.exec('COMMIT')}catch(e){database.exec('ROLLBACK');throw e}
   }
+  let syncing=false
   ipcMain.handle('life:sync',async(_,config:SyncConfig)=>{
-    const remote=await syncRecords(config,localRecords())
-    applyRecords(mergeRecords(localRecords(),remote))
+    if(syncing)throw Error('Sync already running')
+    syncing=true
+    try{
+      store.applySyncRecords(extraRecords().filter(r=>r.type==='water'))
+      const before=[...localRecords(),...store.collectSyncRecords()]
+      const scope=await syncScope(config)
+      const remote=await syncRecords(config,before,records=>{const versions=new Map(before.map(r=>[r.id,r.updatedAt]));applyCognitive(store.snapshot(),records.filter(r=>cognitiveRecord(r)&&r.updatedAt>(versions.get(r.id)??-1)))},store.syncBase(scope))
+      const merged=mergeRecords([...localRecords(),...store.collectSyncRecords()],remote)
+      store.applySyncRecords(merged)
+      applyRecords(merged.filter(r=>!cognitiveRecord(r)))
+      store.saveSyncBase(scope,remote)
+    }finally{syncing=false}
   })
   ipcMain.handle('life:sync-extras',()=>extraRecords())
   ipcMain.handle('life:sync-reminder',(_,title:string,dueAt:number)=>{
@@ -98,8 +112,9 @@ export function registerLife():void {
   const reminderTimer=setInterval(()=>{
     if(!Notification.isSupported()||(!db&&!existsSync(join(app.getPath('userData'),'life-v1.sqlite'))))return
     try{for(const r of extraRecords()){const d=r.data;if(r.type!=='reminder'||r.deleted||!d||d.done||Number(d.dueAt)>Date.now()||Date.now()-Number(d.dueAt)>86400000)continue
+      const context=decideReminder({dueAt:new Date(Number(d.dueAt)).toISOString(),status:'pending',remindMinutes:1},store.getPreferences(),new Date());if(!['notify','silent'].includes(context.action))continue
       const receipt=r.id+':'+d.dueAt;if(!album().prepare('INSERT OR IGNORE INTO life_sync_receipts(id) VALUES(?)').run(receipt).changes)continue
-      new Notification({title:'LUMI reminder',body:String(d.title)}).show()
+      const notice=new Notification({title:'LUMI reminder',body:String(d.title),silent:context.action==='silent'});notice.on('failed',()=>{album().prepare('DELETE FROM life_sync_receipts WHERE id=?').run(receipt)});notice.show()
     }}catch{}
   },30000)
   app.once('will-quit',()=>clearInterval(reminderTimer))

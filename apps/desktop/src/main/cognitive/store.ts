@@ -4,6 +4,8 @@ import { type TaskVault, assertDatabase } from './task-vault.ts'
 import { readActivity, type Activity } from '../../shared/activity.ts'
 import { readPlanItem, type PlanItem } from '../../shared/planner.ts'
 import { validateTaskSnapshot, type TaskSnapshot } from './task-snapshot.ts'
+import {type SyncRecord} from '../../shared/life-sync.ts'
+import {applyCognitive, cognitiveRecord, reviseHeads, snapshotRecords} from './sync-bridge.ts'
 import { DatabaseSync } from 'node:sqlite'
 import {
   previewTask,
@@ -101,6 +103,8 @@ export class CognitiveStore {
         delivered_at TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS activities (id TEXT PRIMARY KEY, kind TEXT, start INTEGER, end INTEGER, ml INTEGER, title TEXT);
+      CREATE TABLE IF NOT EXISTS cognitive_sync_bases(scope TEXT PRIMARY KEY, versions TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS cognitive_sync_heads(id TEXT PRIMARY KEY, record_json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS planner (id TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS decision_traces (
         id TEXT PRIMARY KEY,
@@ -194,7 +198,30 @@ export class CognitiveStore {
       preferences:this.db.prepare('SELECT * FROM app_preferences').all()
     })
   }
-  replaceSnapshot(value:unknown):void{
+  syncBase(scope:string):Record<string,number>{
+    const row=this.db.prepare('SELECT versions FROM cognitive_sync_bases WHERE scope=?').get(scope)
+    return row?JSON.parse(String(row.versions)):{}
+  }
+  saveSyncBase(scope:string,records:SyncRecord[]):void{
+    const versions=Object.fromEntries(records.map(r=>[r.id,r.updatedAt]))
+    this.durable(()=>this.db.prepare('INSERT INTO cognitive_sync_bases(scope,versions) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET versions=excluded.versions').run(scope,JSON.stringify(versions)))
+  }
+  collectSyncRecords():SyncRecord[]{
+    const heads=this.db.prepare('SELECT record_json FROM cognitive_sync_heads').all().map(r=>JSON.parse(String(r.record_json)) as SyncRecord)
+    const next=reviseHeads(snapshotRecords(this.snapshot()),heads)
+    if(JSON.stringify(heads)!==JSON.stringify(next))this.durable(()=>this.writeSyncHeads(next))
+    return next
+  }
+  private writeSyncHeads(records:SyncRecord[]):void{
+    const stmt=this.db.prepare('INSERT INTO cognitive_sync_heads(id,record_json) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET record_json=excluded.record_json')
+    for(const r of records)stmt.run(r.id,JSON.stringify(r))
+  }
+  applySyncRecords(records:SyncRecord[]):void{
+    const heads=new Map(this.collectSyncRecords().map(r=>[r.id,r]))
+    const changed=records.filter(r=>cognitiveRecord(r)&&(!heads.has(r.id)||r.updatedAt>heads.get(r.id)!.updatedAt))
+    if(changed.length)this.replaceSnapshot(applyCognitive(this.snapshot(),changed),changed)
+  }
+  replaceSnapshot(value:unknown, syncHeads:SyncRecord[]=[]):void{
     const data=validateTaskSnapshot(value)
     this.durable(()=>{
       this.db.exec('BEGIN IMMEDIATE')
@@ -210,6 +237,7 @@ export class CognitiveStore {
         const reminder=this.db.prepare('INSERT INTO reminder_context_events(id,task_id,decision_json,delivered_at) VALUES(?,?,?,?)')
         for(const r of data.reminders)reminder.run(r.id,r.task_id,r.decision_json,r.delivered_at)
         for(const r of data.preferences)this.db.prepare('INSERT INTO app_preferences(id,data_json,updated_at) VALUES(?,?,?)').run(r.id,r.data_json,r.updated_at)
+        this.writeSyncHeads(syncHeads)
         assertDatabase(this.db);this.db.exec('COMMIT')
       }catch(error){this.db.exec('ROLLBACK');throw error}
     })

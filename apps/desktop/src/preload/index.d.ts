@@ -1,6 +1,8 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 
 interface LumiDesktopAPI {
+  backgroundGet:()=>Promise<boolean>
+  backgroundSet:(enabled:boolean)=>Promise<boolean>
   setWindowMode: (mode: 'pet' | 'panel', followTyping?: boolean, settings?:import('../shared/pet-types').PetWindowSettings) => Promise<boolean>
   petDrop: (follow:boolean,settings:import('../shared/pet-types').PetWindowSettings)=>Promise<boolean>
   petDragStart:(kind:'move'|'resize',edge:string,x:number,y:number,native?:boolean)=>void

@@ -11,6 +11,8 @@ import './assets/lumi-pet-art.css'
 import './assets/lumi-adaptive.css'
 import type {PetWindowSettings,PetWindowState} from '../../shared/pet-types'
 import { LumiSelect } from './components/LumiSelect'
+import './components/intro.css'
+import { GettingStarted } from './components/GettingStarted'
 import { AISettingsPanel } from './components/AISettingsPanel'
 import { PrivacyPanel } from './components/PrivacyPanel'
 import type { ClearCategory } from '../../shared/privacy-types'
@@ -222,6 +224,7 @@ function MiniTask({ task, onCheck, onWhy, onEdit, compact = false }: {
 
 export default function LumiWorkbench(): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('panel')
+  const [intro,setIntro]=useState(()=>!localStorage.getItem('lumi-ui-skin')&&!localStorage.getItem('lumi-intro-dismissed'))
   const [skin,setSkin]=useState<Skin>(()=>{const saved=localStorage.getItem('lumi-ui-skin');return skins.some(item=>item.id===saved)?saved as Skin:'refined'})
   useEffect(()=>{localStorage.setItem('lumi-ui-skin',skin)},[skin])
   const [petMenu, setPetMenu] = useState(false)
@@ -359,6 +362,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     return ()=>{voiceGeneration.current++;voiceSession.current?.cancel();speechGeneration.current++;void window.api?.stopVoice().catch(()=>undefined);window.clearTimeout(reminderTimeout.current)}
   },[])
   useEffect(()=>{if(page==='chat'||quickPet==='chat')chatEnd.current?.scrollIntoView({block:'end',behavior:'smooth'});else if(page==='home'&&homeChatThread.current){const feed=homeChatThread.current;feed.scrollTop=feed.scrollHeight}},[messages,chatBusy,page,streamText,quickPet])
+  useEffect(()=>{const listener=()=>{void refresh()};window.addEventListener('lumi-sync-complete',listener);return()=>window.removeEventListener('lumi-sync-complete',listener)},[])
   const refresh = async (): Promise<void> => {
     if (!window.api?.cognitiveListTasks) return
     try { setTasks(await window.api.cognitiveListTasks() as TaskRecord[]) }
@@ -915,6 +919,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           {journalNotice>0&&<div className="journal-saved-toast" role="status">Journal saved</div>}
           {alert && <div className="l3-toast" role="status">{alert}<button type="button" onClick={() => setAlert('')} aria-label="Dismiss"><Icon name="close" size={15}/></button></div>}
           {page === 'home' && <div className="l3-home">
+            {intro&&<section className="l3-intro" aria-label="Welcome to LUMI"><div><strong>Welcome to LUMI</strong><p>Choose your companion, set up reminders, and make your first task.</p></div><button onClick={()=>{setIntro(false);localStorage.setItem('lumi-intro-dismissed','1');showPage('style')}}>Get started</button><button onClick={()=>{setIntro(false);localStorage.setItem('lumi-intro-dismissed','1')}} aria-label="Dismiss welcome">Skip</button></section>}
             <div className="u2-header"><EnvironmentOverview env={environment} onDetails={()=>{showPage('reasoning');setReasoningTab('environment')}}/><Planner today={today} water={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}} open={view=>{setTaskView(view);showPage('tasks')}}/></div>
             <div className="l3-home-top">
               <section className="l3-card l3-focus">
@@ -1098,7 +1103,7 @@ export default function LumiWorkbench(): React.JSX.Element {
                 <Icon name="check" size={17}/>{savingPreferences ? 'Saving...' : 'Save preferences'}
               </button>
             </form>
-            <AISettingsPanel status={aiStatus} onStatus={setAIStatus}/>
+            <GettingStarted/><AISettingsPanel status={aiStatus} onStatus={setAIStatus}/>
             <h3 className="l3-setting-label">Connections</h3>
             <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Local encrypted storage</span></div>
               <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="volume"/> Local voice <span>{models.tts?'Kokoro ready':'System voice fallback'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>{environment.mode==='simulation'?'Simulation':environment.status}</span><button type="button" className="l3-env-tab" onClick={()=>{showPage('reasoning');setReasoningTab('environment')}}>Environment →</button></div>
