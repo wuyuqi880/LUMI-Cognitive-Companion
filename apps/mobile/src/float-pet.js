@@ -58,10 +58,11 @@ let carry=null,justMoved=false
 /** Starts from the panel or from the floating pet. A finger has to rest briefly on the panel first, so scrolling still works. */
 function begin(event,fromHome){
   if(carry||event.button)return
-  carry={id:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,fromHome,touch:event.pointerType==='touch',up:false}
+  carry={id:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,fromHome,touch:event.pointerType==='touch',up:false}
   justMoved=false
-  // Lifting redraws the panel and takes the touched picture off the page; from then on only the picture itself hears the finger.
-  if(carry.touch)event.target.addEventListener('touchmove',holdPage,{passive:false})
+  // Lifting redraws the panel and takes the touched picture off the page. From then on only the picture itself is
+  // certain to hear the finger, so the drag is also followed from there.
+  if(carry.touch){const on=event.target;on.addEventListener('touchmove',fingerMoves,{passive:false});on.addEventListener('touchend',fingerLeaves);on.addEventListener('touchcancel',fingerLeaves)}
   if(carry.touch&&fromHome)carry.timer=setTimeout(()=>{if(carry){navigator.vibrate?.(12);lift(carry.x,carry.y)}},240)
 }
 function pickUp(event){if(event.target.closest('.float-body')){if(event.pointerType!=='touch')event.preventDefault();begin(event,false)}}
@@ -81,9 +82,13 @@ addEventListener('pointermove',event=>{
     if(far<6)return
     lift(event.clientX,event.clientY)
   }
-  moveTo(event.clientX-carry.dx,event.clientY-carry.dy);sway((carry.lastX-event.clientX)/16);carry.lastX=event.clientX
+  follow(event.clientX,event.clientY)
   el.classList.toggle('leaving',canLeaveBrowser()&&!carry.touch&&outside(event))
 })
+function follow(x,y){
+  if(x===carry.lastX&&y===carry.lastY)return
+  moveTo(x-carry.dx,y-carry.dy);sway((carry.lastX-x)/16);carry.lastX=x;carry.lastY=y
+}
 const outside=e=>e.clientX<0||e.clientY<0||e.clientX>innerWidth||e.clientY>innerHeight
 function drop(event){
   const last=carry;if(!last)return
@@ -101,8 +106,9 @@ function drop(event){
 addEventListener('pointerup',event=>{if(event.pointerId===carry?.id)drop(event)})
 addEventListener('pointercancel',event=>{if(event.pointerId===carry?.id)drop()})
 // Once lifted by a finger, the page must not scroll underneath.
-function holdPage(event){if(carry?.up)event.preventDefault()}
-document.addEventListener('touchmove',holdPage,{passive:false})
+function fingerMoves(event){if(!carry?.touch||!carry.up)return;event.preventDefault();const finger=event.targetTouches[0];if(finger)follow(finger.clientX,finger.clientY)}
+function fingerLeaves(event){if(carry?.touch)drop(event.type==='touchend'?event.changedTouches[0]:undefined)}
+document.addEventListener('touchmove',fingerMoves,{passive:false})
 document.addEventListener('contextmenu',event=>{if(carry?.touch)event.preventDefault()})
 addEventListener('resize',settle)
 

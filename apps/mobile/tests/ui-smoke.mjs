@@ -158,6 +158,13 @@ const steps={
     await l.rest();b=await box();assert.ok(await l.run(out),'a finger that rests picks the pet up')
     near(b.x+b.w/2,200,'under the finger');near(b.y+b.h*.55,300,'under the finger')
     await l.fingers('touchEnd',[]);await pause(150);assert.equal(await l.run('scrollY'),scrolled);await l.picture('pet-on-a-phone')
+    // Some browsers may stop telling the page about the finger once the touched picture is gone. The drag has to work then too.
+    await l.click('[data-pet-back]');await l.until(atHome);await l.run('for(const type of ["pointermove","pointerup","pointercancel"])addEventListener(type,e=>{if(e.pointerType==="touch"&&window.quiet)e.stopImmediatePropagation()},true)')
+    await l.run('document.querySelector("[data-pet-home]").scrollIntoView({block:"center"})');await l.rest();f=await l.centre('[data-pet-home]')
+    await l.fingers('touchStart',[[f[0],f[1]]]);await pause(400);await l.run('window.quiet=true')
+    for(let i=1;i<=8;i++){await l.fingers('touchMove',[[f[0]+(230-f[0])*i/8,f[1]+(360-f[1])*i/8]]);await pause(16)}
+    await l.rest();b=await box();near(b.x+b.w/2,230,'under the finger, heard only by the picture');near(b.y+b.h*.55,360,'under the finger, heard only by the picture')
+    await l.fingers('touchEnd',[]);await pause(150);assert.ok(!await l.run(pet+'.classList.contains("carried")'),'let go');after=await box();near(after.x,b.x,'stays where it was let go');assert.equal((await kept()).out,true);await l.run('window.quiet=false')
     await l.rest();grip=await l.centre(handle);await l.swipe([grip[0],grip[1]],[388,842]);await l.rest();await inside(390,await l.run('document.querySelector("nav.tabs").getBoundingClientRect().top'),'above the phone tabs')
   },
   async calm(l){
