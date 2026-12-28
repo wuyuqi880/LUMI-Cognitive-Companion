@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {whileVisible} from './while-visible'
 import {makeDailyPlan,PLAN_PREFIX,type DailyTask,type DailyBlock,type PlanWindow} from '../../../shared/daily-plan'
 import {activityDay,type Activity} from '../../../shared/activity'
 import {growthLedger,growthAccessories,historyCSV,readGrowth,summarizeHistory,type GrowthPreference,type HistoryData} from '../../../shared/history'
@@ -17,9 +18,9 @@ export function useHistoryDetails(active:boolean){
   if(!active)return
   let live=true
   const load=()=>Promise.all([window.api.plannerList(),window.api.journalList()]).then(([h,j])=>{if(live){setHabits(h);setJournals(j);setError('');setReady(true)}}).catch(()=>{if(live)setError('Could not refresh history.')})
-  void load();const timer=setInterval(load,15000)
+  void load();const stop=whileVisible(load,15000)
   window.addEventListener('lumi-sync-complete',load);window.addEventListener('lumi-history-changed',load)
-  return()=>{live=false;clearInterval(timer);window.removeEventListener('lumi-sync-complete',load);window.removeEventListener('lumi-history-changed',load)}
+  return()=>{live=false;stop();window.removeEventListener('lumi-sync-complete',load);window.removeEventListener('lumi-history-changed',load)}
  },[active])
  return {habits,journals,error,ready}
 }

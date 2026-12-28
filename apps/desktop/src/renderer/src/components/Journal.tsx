@@ -14,9 +14,9 @@ const clean=(entry?:JournalEntry)=>entry&&({...entry,body:entry.body.replace(/da
 const detailsOf=(entry?:JournalEntry):Details=>({mood:entry?.mood??'',moodEmoji:entry?.moodEmoji,book:entry?.book??'Daily life'})
 const mark=(page:PaperValue,d:Details)=>JSON.stringify([page.layout,page.texts,d.mood,d.moodEmoji??'',d.book])
 
-export function Journal({day,photos,entries,close,go,tasks,activities,refresh,onSaved}:{
+export function Journal({day,photos,entries,close,go,tasks,activities,changed,onSaved}:{
   day:string;photos:LifePhoto[];entries:JournalEntry[];close:()=>void;go:(date:string)=>void
-  tasks:Task[];activities:Activity[];refresh:()=>void;onSaved:()=>void
+  tasks:Task[];activities:Activity[];changed:(day:string,entry?:JournalEntry)=>void;onSaved:()=>void
 }):React.JSX.Element{
   const dialog=useRef<HTMLDialogElement>(null)
   const host=useRef<HTMLDivElement>(null)
@@ -47,8 +47,12 @@ export function Journal({day,photos,entries,close,go,tasks,activities,refresh,on
     editor.current=paper
     return ()=>{paper.destroy();editor.current=null;d.close()}
   },[])
-  // Another day is another letter in the same window.
-  useEffect(()=>open(saved),[day]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Another day is another letter in the same window. The same letter can also change underneath, by a sync.
+  const shown=useRef(day)
+  useEffect(()=>{
+    if(shown.current!==day||!dirty){shown.current=day;open(saved)}
+    else notify({text:'This letter also changed on another device. Saving keeps your version.'})
+  },[day,saved?.updatedAt]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>editor.current?.setPhotos(photos.map(p=>({...p,src:p.thumb}))),[photos])
 
   const {rows,focus,water}=dayLog(activities,day,Date.now())
@@ -58,14 +62,15 @@ export function Journal({day,photos,entries,close,go,tasks,activities,refresh,on
   async function save():Promise<boolean>{
     wait(true)
     try{
-      await window.api.journalSave({day,...details,...closeLetter(page,photos),updatedAt:Date.now()})
-      setBaseline(mark(page,details));refresh();return true
+      const entry={day,...details,...closeLetter(page,photos),updatedAt:Date.now()}
+      await window.api.journalSave(entry)
+      setBaseline(mark(page,details));changed(day,entry);return true
     }catch{notify({text:'Not saved. Your letter is still here, so you can try again.',failed:true});return false}
     finally{wait(false)}
   }
   async function erase():Promise<void>{
     wait(true)
-    try{await window.api.journalDelete(day);refresh();open(undefined);notify({text:'Entry deleted'})}
+    try{await window.api.journalDelete(day);changed(day);open(undefined);notify({text:'Entry deleted'})}
     catch{notify({text:'The entry could not be deleted. Please try again.',failed:true})}
     finally{wait(false)}
   }

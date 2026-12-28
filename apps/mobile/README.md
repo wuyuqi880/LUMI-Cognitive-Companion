@@ -2,7 +2,7 @@
 Local-first PWA in the existing LUMI repository. The desktop application remains independent at ../desktop.
 
 ## Build and test
-Install the existing desktop dependencies and mobile dependencies with npm ci, then run npm run build inside apps/mobile. The build uses the desktop Vite installation and shared image models. Models are copied into dist/models; the large vision model is split into 20 MiB pieces. Do not commit dist, node_modules or .cache. Serve dist at an HTTPS origin (localhost is suitable for local tests). Cloudflare Pages is the originally agreed free-hosting route; no deployment has been performed.
+Install the existing desktop dependencies and mobile dependencies with npm ci, then run npm run build inside apps/mobile. The build uses the desktop Vite installation and shared image models. Models are copied into dist/models; the large vision model is split into 20 MiB pieces. npm test runs the unit tests and npm run test:ui drives the built app at computer, tablet and phone sizes with an empty profile and no network. Do not commit dist, node_modules or .cache. Serve dist at an HTTPS origin (localhost is suitable for local tests). Cloudflare Pages is the originally agreed free-hosting route; no deployment has been performed.
 - npm test: encryption, record merge and mocked two-client REST tests.
 - Electron mobile smoke: run tests/mobile-smoke.cjs with the desktop Electron executable. Real-photo fixture smoke: tests/food-smoke.cjs (requires the two local sample JPEGs).
 - On an iPhone, use Safari's Add to Home Screen after HTTPS deployment. Install, camera access and OS notification behavior require physical-device verification.

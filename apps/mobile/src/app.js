@@ -1,4 +1,5 @@
 // LUMI for the web: one app that lays itself out for a phone, a tablet or a desktop window.
+import {walkDays} from '../../desktop/src/shared/design/walk-days.ts'
 import './style.css'
 import {all,putMany,localDay,make,tombstone} from './store.js'
 import {activityRecord,focusRemaining,readFocus,stepFocus,tasksOf} from './task-records.mjs'
@@ -14,7 +15,7 @@ import {calendarClick,calendarPage,viewSwitch} from './pages/calendar.js'
 import {lifeClick,lifePage,lifeSubmit} from './pages/life.js'
 import {tasksClick,tasksDrag,tasksInput,tasksPage,tasksSubmit} from './pages/tasks.js'
 import {focusClick,focusPage,leaveFocus,tickFocus} from './pages/focus.js'
-import {journalClick,journalInput,journalMounted,journalPage,journalSubmit} from './pages/journal.js'
+import {journalClick,journalInput,journalMounted,journalPage,journalSubmit,writingLetter} from './pages/journal.js'
 import {remindersClick,remindersPage,remindersSubmit} from './pages/reminders.js'
 import {reasoningClick,reasoningInput,reasoningPage} from './pages/reasoning.js'
 import {charactersClick,charactersPage} from './pages/characters.js'
@@ -174,6 +175,7 @@ app.addEventListener('submit',async event=>{
     for(const handle of [homeSubmit,lifeSubmit,tasksSubmit,journalSubmit,remindersSubmit,settingsSubmit])if(await handle(form,event.submitter,ctx))return
   }catch(err){report(err);render()}
 })
+app.addEventListener('keydown',event=>{const grid=event.target.closest?.('.daygrid');if(grid)walkDays(event,grid.querySelectorAll('.day'))})
 const input=event=>{const target=event.target;if(reasoningInput(target,ctx)||journalInput(target,ctx,event))return;void tasksInput(target,ctx,event).catch(report)}
 app.addEventListener('input',input)
 app.addEventListener('change',event=>{
@@ -212,7 +214,10 @@ addEventListener('offline',render)
 let shownDay=localDay()
 function clock(){
   const now=localDay()
-  if(now!==shownDay){if(day===shownDay)day=now;shownDay=now;render()}
+  if(now===shownDay)return
+  // A letter begun before midnight stays on its own day until it is saved.
+  if(day===shownDay&&!(tab==='journal'&&writingLetter(day)))day=now
+  shownDay=now;render()
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();void tick();wakeSync()}})
 setInterval(()=>{clock();void tick()},30000)

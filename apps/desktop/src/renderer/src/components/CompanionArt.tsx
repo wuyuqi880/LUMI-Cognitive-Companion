@@ -42,7 +42,7 @@ export function CompanionArt({ character, mood = 'idle', live = false, signal = 
     const canvas = ref.current
     if (!canvas) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let frame = 0, last = 0, onScreen = true, shown = false
+    let frame = 0, rest = 0, last = 0, onScreen = true, shown = false
     const paint = (pose: ReturnType<typeof stillPose>): void => {
       window.LumiPetArt!.drawCompanion(canvas, character, pose)
       if (!shown) { shown = true; setReady(true) }
@@ -52,14 +52,15 @@ export function CompanionArt({ character, mood = 'idle', live = false, signal = 
       if (!window.LumiPetArt) return
       if (!live || reduced.matches) { paint(stillPose(mood)); return }
       if (document.hidden || !onScreen) return
-      frame = requestAnimationFrame(tick)
-      // Idle breathing needs about 26 frames a second; visible reactions use every frame.
-      if (last && !motion.lively && now - last < 38) return
       motion.mood = mood
       paint(motion.step(last ? (now - last) / 1000 : 0))
       last = now
+      // Idle breathing needs about 26 frames a second, and resting in between saves power.
+      // Visible reactions use every frame.
+      if (motion.lively) frame = requestAnimationFrame(tick)
+      else rest = window.setTimeout(() => { rest = 0; frame = requestAnimationFrame(tick) }, 30)
     }
-    wake.current = () => { if (!frame) { last = 0; frame = requestAnimationFrame(tick) } }
+    wake.current = () => { if (frame || rest) return; last = 0; frame = requestAnimationFrame(tick) }
     const start = (): void => wake.current()
     const seen = new IntersectionObserver(entries => { onScreen = entries.at(-1)?.isIntersecting ?? true; if (onScreen) start() })
     const look = (event: PointerEvent): void => {
@@ -76,6 +77,7 @@ export function CompanionArt({ character, mood = 'idle', live = false, signal = 
     start()
     return () => {
       cancelAnimationFrame(frame)
+      window.clearTimeout(rest)
       seen.disconnect()
       document.removeEventListener('visibilitychange', start)
       window.removeEventListener('pointermove', look)

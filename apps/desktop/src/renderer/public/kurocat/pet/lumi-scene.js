@@ -168,9 +168,23 @@
     if(typing&&s.tailTyping>.25&&s.tailTip)ellipse(c,s.tailTip.x,s.tailTip.y,7,6,style.color(s.tailTip.x,s.tailTip.y));
     c.restore();
   }
+  // A resting keyboard and mouse look the same in every frame, so they are drawn once and reused.
+  let resting=null;
+  const still=v=>Math.abs(v||0)<.01;
+  function desk(c,state,theme,showKeyboard,showMouse){
+    if(!showKeyboard&&!showMouse)return;
+    if(!still(state.kbImpactY)||!still(state.mouseOffsetX)||!still(state.mouseOffsetY)||Object.keys(state.keyGlow||{}).length){keyboard(c,state,theme,false,showKeyboard,showMouse);return}
+    const {width,height}=c.canvas,key=[theme,showKeyboard,showMouse,width,height].join();
+    if(resting?.key!==key){
+      const picture=document.createElement('canvas');picture.width=width;picture.height=height;
+      const p=picture.getContext('2d');p.scale(width/360,height/320);p.translate(0,-14);
+      keyboard(p,{keyGlow:{}},theme,false,showKeyboard,showMouse);resting={key,picture}
+    }
+    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(resting.picture,0,0);c.restore()
+  }
   function scene(c,state,id,theme,movie=false,showKeyboard=true,showMouse=true){
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.save();
-    c.scale(c.canvas.width/360,c.canvas.height/320);c.translate(0,-14);keyboard(c,state,theme,false,showKeyboard,showMouse);character(c,{...state,lumiMovie:movie},id,showKeyboard);
+    c.scale(c.canvas.width/360,c.canvas.height/320);c.translate(0,-14);desk(c,state,theme,showKeyboard,showMouse);character(c,{...state,lumiMovie:movie},id,showKeyboard);
     if(movie)popcorn(c)
     c.restore()
   }

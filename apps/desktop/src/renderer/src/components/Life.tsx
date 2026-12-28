@@ -22,7 +22,11 @@ export function useAlbum(active:boolean,first:string,last:string,showPhotos=true
     }).catch(()=>{if(live)setError('Could not open the local album.')})
     return ()=>{live=false}
   },[active,first,last,version,showPhotos])
-  return {entries,ready,photos,error,reload:()=>setVersion(v=>v+1)}
+  const reload=():void=>setVersion(v=>v+1)
+  // Reading a large album takes a moment. A letter that was just saved or deleted is shown at once,
+  // so opening it again can never bring back the older text.
+  const letterChanged=(day:string,entry?:JournalEntry):void=>{setEntries(list=>[...list.filter(e=>e.day!==day),...(entry?[entry]:[])].sort((a,b)=>b.day.localeCompare(a.day)));reload()}
+  return {entries,ready,photos,error,reload,letterChanged}
 }
 type Album=ReturnType<typeof useAlbum>
 

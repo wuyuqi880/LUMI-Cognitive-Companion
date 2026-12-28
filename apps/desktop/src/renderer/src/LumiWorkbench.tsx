@@ -18,6 +18,8 @@ import type {PetWindowSettings,PetWindowState} from '../../shared/pet-types'
 import { LumiSelect } from './components/LumiSelect'
 import './components/intro.css'
 import { DataPlace, GettingStarted, TrayToggle } from './components/GettingStarted'
+import { prettyDay, prettyTime } from '../../shared/design/dates'
+import { walkDays } from '../../shared/design/walk-days'
 import { SyncPanel } from './components/SyncPanel'
 import { AISettingsPanel } from './components/AISettingsPanel'
 import { PrivacyPanel } from './components/PrivacyPanel'
@@ -94,8 +96,6 @@ const dayKey = (date: Date): string => [
 const dayOf = (iso: string): string => dayKey(new Date(iso))
 const localInput = (date: Date): string => dayKey(date) + 'T' +
   String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
-const prettyDay = (value: Date): string => value.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-const prettyTime = (iso: string): string => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const errorText = (error: unknown): string => error instanceof Error ? error.message : 'Something went wrong.'
 const priorityOf = (task: TaskRecord): Priority =>
   task.priority ?? (task.importance >= 5 ? 'Very High' : task.importance >= 4 ? 'High' : task.importance >= 3 ? 'Medium' : 'Low')
@@ -588,6 +588,21 @@ export default function LumiWorkbench(): React.JSX.Element {
     if (preview?.ok) void window.api?.cognitiveCancel(preview.previewId)
     setPreview(null); setModalOpen(false)
   }
+  // The form takes the keyboard while it is open and gives it back afterwards.
+  const taskForm = useRef<HTMLDivElement>(null), untouchedTask = useRef('')
+  const typedTask = JSON.stringify([draftTitle, draftDate, draftImportance, draftWorkload, draftReminders])
+  useEffect(() => {
+    if (!modalOpen || mode === 'pet') return
+    const opener = document.activeElement as HTMLElement | null
+    untouchedTask.current = typedTask
+    taskForm.current?.querySelector('input')?.focus()
+    return () => opener?.focus()
+  }, [modalOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  const leaveTaskForm = (event: React.KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    if (typedTask === untouchedTask.current || window.confirm('Close without saving this task?')) dismissModal()
+  }
   const prepareTask = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     if (!window.api?.cognitivePreview) { setAlert('Open LUMI in Electron to save tasks.'); return }
@@ -785,7 +800,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     </div>
     {view !== 'agenda' && view !== 'timeline' ? <>
       <div className="l3-cal-weekdays">{['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d => <span key={d}>{d}</span>)}</div>
-      <div className={'l3-cal-grid' + (view === 'week' ? ' week' : view==='life'?' life-grid':'')} style={view !== 'week' ? {gridTemplateRows: 'repeat(' + calendarDays.length / 7 + ', minmax(0, 1fr))'} : undefined}>
+      <div onKeyDown={event=>walkDays(event,event.currentTarget.querySelectorAll<HTMLElement>('.l3-day-cell'))} className={'l3-cal-grid' + (view === 'week' ? ' week' : view==='life'?' life-grid':'')} style={view !== 'week' ? {gridTemplateRows: 'repeat(' + calendarDays.length / 7 + ', minmax(0, 1fr))'} : undefined}>
         {(view === 'week' ? weekDays : calendarDays).map(date => {
           const key = dayKey(date)
           const entry=album.entries.find(e=>e.day===key)
@@ -876,7 +891,7 @@ export default function LumiWorkbench(): React.JSX.Element {
       </div>}
       {petReminder&&<button className="l3-pet-reminder" onClick={()=>{changeMode('panel');showPage('tasks')}}><Icon name="bell" size={16}/><span>{petReminder}</span></button>}
       {!petMenu&&petEdges()}
-    </div> : <div className="l3-window">
+    </div> : <div className="l3-window" inert={modalOpen}>
       <header className="l3-header">
         <div className="l3-brand drag-handle" onDoubleClick={() => void toggleMaximize()}><span className="l3-brand-icon"><Icon name="sparkle" size={26}/></span><b>LUMI</b><small>cognitive companion</small><span className="l3-header-glitter">✦</span></div>
         <div className="l3-header-actions">
@@ -945,7 +960,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           {page === 'calendar' && <div className="l3-calendar-page">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="calendar" size={23}/><h1>My Schedule</h1></div><p>Your calendar, tasks and reminders in one place.</p></div>
             <div className="l3-calendar-layout">{calendar}
-              {journalOpen&&<Journal day={selectedDay} entries={album.entries} photos={album.photos.filter(p=>p.day===selectedDay)} tasks={tasks} activities={activityLog.entries} refresh={album.reload} onSaved={()=>{setJournalOpen(false);setJournalNotice(Date.now())}} close={()=>setJournalOpen(false)} go={key=>selectDate(new Date(key+'T12:00'))}/>}
+              {journalOpen&&<Journal day={selectedDay} entries={album.entries} photos={album.photos.filter(p=>p.day===selectedDay)} tasks={tasks} activities={activityLog.entries} changed={album.letterChanged} onSaved={()=>{setJournalOpen(false);setJournalNotice(Date.now())}} close={()=>setJournalOpen(false)} go={key=>selectDate(new Date(key+'T12:00'))}/>}
               {galleryOpen&&album.photos.some(p=>p.day===galleryOpen.day)&&<DayGallery day={galleryOpen.day} photos={album.photos.filter(p=>p.day===galleryOpen.day)} origin={galleryOpen} close={()=>setGalleryOpen(undefined)}/>}
               <div className="l3-calendar-details">
                 {view==='life'?<><LifePanel album={album} day={selectedDay} open={()=>setJournalOpen(true)} go={key=>selectDate(new Date(key+'T12:00'))} setupSync={()=>showSetting('section-sync')}/>
@@ -1107,7 +1122,7 @@ export default function LumiWorkbench(): React.JSX.Element {
       </div>}
     </div>}
     {mode==='pet'&&petState.dockPreview&&!petState.collapsed&&!quickPet&&<div className={'l3-dock-preview-handle '+petState.dockPreview} aria-hidden="true"><Icon name={petState.dockPreview==='left'?'chevron-right':'chevron-left'} size={12}/></div>}
-    {modalOpen && mode!=='pet' && <div className="l3-modal-backdrop" role="presentation"><div className="l3-modal" role="dialog" aria-modal="true" aria-label={editingTaskId ? 'Edit task' : 'Create task'}>
+    {modalOpen && mode!=='pet' && <div className="l3-modal-backdrop" role="presentation" onKeyDown={leaveTaskForm}><div ref={taskForm} className="l3-modal" role="dialog" aria-modal="true" aria-label={editingTaskId ? 'Edit task' : 'Create task'}>
       <div className="l3-modal-heading"><div><Icon name={editingTaskId ? 'edit' : 'star'} size={22}/><h2>{editingTaskId ? 'Edit task' : 'New task'}</h2></div><button type="button" onClick={dismissModal} aria-label="Close form"><Icon name="close"/></button></div>
       {taskEditorContent}
     </div></div>}

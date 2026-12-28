@@ -9,7 +9,7 @@
 .lumi-collection-link:hover{background:var(--lumi-hover)}
 .lumi-keyboard-heading{margin:18px 0 10px;font-size:16px;color:var(--ink,var(--lumi-heading))}
 .lumi-keyboard-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.lumi-keyboard-card{font:inherit;color:inherit;display:grid;gap:4px;justify-items:center;min-width:0;text-align:center;background:var(--lumi-surface);border:1.5px solid var(--lumi-border);border-radius:14px;padding:9px 5px;cursor:pointer;transition:background .18s,border-color .18s;overflow:hidden}
+.lumi-keyboard-card{font:inherit;color:inherit;display:grid;gap:4px;justify-items:center;min-width:0;text-align:center;background:var(--lumi-surface);border:1.5px solid var(--lumi-border);border-radius:14px;padding:9px 5px;cursor:pointer;transition:background var(--lumi-fast),border-color var(--lumi-fast);overflow:hidden}
 .lumi-keyboard-card.selected{background:var(--lumi-selected);border-color:var(--lumi-selected-line);box-shadow:0 2px 0 #d5ad5550}
 .lumi-keyboard-card:hover{background:var(--lumi-soft)}
 .lumi-keyboard-card:focus-visible,.lumi-collection-link:focus-visible{outline:2px solid var(--lumi-accent);outline-offset:2px}

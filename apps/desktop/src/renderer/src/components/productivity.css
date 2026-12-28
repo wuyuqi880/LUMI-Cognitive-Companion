@@ -1,5 +1,5 @@
 .l3-app .lp-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;margin-top:14px}
-.lp-lane{min-height:150px;min-width:0;background:var(--ui-canvas,#f8f5ff);border:1px solid var(--ui-border,#d2c7e5);border-radius:17px;padding:11px;transition:background .18s,border-color .18s}
+.lp-lane{min-height:150px;min-width:0;background:var(--ui-canvas,#f8f5ff);border:1px solid var(--ui-border,#d2c7e5);border-radius:17px;padding:11px;transition:background var(--lumi-fast),border-color var(--lumi-fast)}
 .lp-lane.drop{background:#eae4fa;border-color:#806ab6;outline:2px dashed #9a84c3;outline-offset:-5px}
 .lp-lane header{display:flex;align-items:center;gap:7px;margin:0 0 12px;padding:2px 1px;color:var(--ui-ink)}
 .lp-lane h3{font-size:15px;margin:0;flex:1}.lp-lane header>span:last-child{font-size:12px;color:var(--ui-subtle)}
@@ -74,7 +74,7 @@ body.lp-immersive-active .l3-app{visibility:hidden}
 .lp-light-menu button span{margin-left:auto}.lp-swatch{width:12px;height:12px;border-radius:50%;background:#f6f1e4}.lp-swatch.amber{background:#f8c58b}.lp-swatch.moon{background:#b9d7ff}.lp-swatch.off{background:#39383e;border:1px solid #888}
 .lp-custom span{margin-left:4px;color:#bbb}
 .lp-wheel-backdrop{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:#0009;backdrop-filter:blur(9px);padding:12px}
-.lp-wheel-panel{box-sizing:border-box;width:min(325px,100%);padding:17px 19px;border-radius:22px;background:#202025;border:1px solid #ffffff23;box-shadow:0 18px 55px #0009;color:#ebeaf0;display:flex;flex-direction:column;gap:10px;animation:lp-wheel-in .23s cubic-bezier(.18,.8,.2,1)}
+.lp-wheel-panel{box-sizing:border-box;width:min(325px,100%);padding:17px 19px;border-radius:22px;background:#202025;border:1px solid #ffffff23;box-shadow:0 18px 55px #0009;color:#ebeaf0;display:flex;flex-direction:column;gap:10px;animation:lp-wheel-in var(--lumi-slow) var(--lumi-ease)}
 .lp-wheel-panel header{gap:4px;font-size:14px}
 .lp-wheel-panel>.lp-start{width:100%;margin-top:3px}
 .lp-wheel-shell{position:relative;height:210px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px}
@@ -94,7 +94,7 @@ body.lp-immersive-active .l3-app{visibility:hidden}
 .lp-spotlight .lp-clock-core p{margin:12px 0 0}
 .lp-spotlight .lp-beam,.lp-focus-wrap.immersive .lp-spotlight .lp-beam{background:radial-gradient(ellipse 22% 28% at 50% 1%,rgba(var(--light),.85),rgba(var(--light),.32) 35%,transparent 100%),radial-gradient(ellipse 34% 60% at 50% 3%,rgba(var(--light),.42),rgba(var(--light),.16) 34%,transparent 82%);filter:blur(11px)}
 .lp-spotlight .lp-light{width:clamp(130px,29%,310px);height:2px}
-.lp-focus-wrap .lp-spotlight .lp-round{width:48px;height:48px;display:grid;place-items:center;padding:0;border:1px solid #ffffff18;border-radius:50%;background:#28282d;color:#f5f4f8;cursor:pointer;transition:background .16s,transform .16s}
+.lp-focus-wrap .lp-spotlight .lp-round{width:48px;height:48px;display:grid;place-items:center;padding:0;border:1px solid #ffffff18;border-radius:50%;background:#28282d;color:#f5f4f8;cursor:pointer;transition:background var(--lumi-fast),transform var(--lumi-fast)}
 .lp-focus-wrap .lp-spotlight .lp-round:hover{background:#3a3a43;transform:scale(1.05)}
 .lp-focus-wrap .lp-spotlight .lp-round.cancel{color:#e99b91}.lp-focus-wrap .lp-spotlight .lp-round.confirm{color:#cbb9ee}
 .lp-focus-actions{gap:13px;min-height:48px}

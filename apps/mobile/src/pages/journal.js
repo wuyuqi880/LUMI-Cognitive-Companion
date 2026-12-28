@@ -11,6 +11,8 @@ const DRAFTS='lumi-journal-drafts-v1'
 let draft=null,query='',editor=null,host=null,keepTimer
 const mark=d=>JSON.stringify([d.page.layout,d.page.texts,d.mood,d.moodEmoji??'',d.book])
 const dirty=()=>!!draft&&mark(draft)!==draft.base
+/** True while a letter for that day is open with changes that are not saved yet. */
+export const writingLetter=day=>draft?.day===day&&dirty()
 const shownPhotos=(ctx,day)=>photosOn(ctx,day).map(p=>({id:p.id,kind:p.data.kind,caption:p.data.caption??'',src:p.data.thumb}))
 
 // Unsaved letters survive a closed tab, a look at another day, or a phone that ran out of memory.

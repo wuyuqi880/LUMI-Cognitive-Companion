@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node scripts/build.cjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:ui": "node --experimental-strip-types tests/ui-smoke.mjs",
     "preview": "node ../desktop/node_modules/vite/bin/vite.js preview --host 127.0.0.1"
   },
   "keywords": [],

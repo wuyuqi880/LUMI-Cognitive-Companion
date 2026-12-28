@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
+import {whileVisible} from './while-visible'
 import {inferEnvironment,parseEnvironmentFrame,simulateEnvironment,type EnvironmentSample,type EnvironmentValues} from '../../../shared/environment'
 import '../assets/lumi-environment.css'
 
@@ -22,7 +23,7 @@ export function useEnvironment(onTouch:()=>void){
     setStatus('disconnected');setSample(null);setInvalid(false)
     if(item){try{await item.reader?.cancel()}catch{/* unplugged */}try{await item.port.close()}catch{/* unplugged */}}
   }
-  useEffect(()=>{const timer=window.setInterval(()=>setTime(Date.now()),1000);return()=>{clearInterval(timer);generation.current++;const item=link.current;link.current=null;if(item)void (async()=>{try{await item.reader?.cancel()}catch{/* closed */}try{await item.port.close()}catch{/* closed */}})()}},[])
+  useEffect(()=>{const stop=whileVisible(()=>setTime(Date.now()),1000);return()=>{stop();generation.current++;const item=link.current;link.current=null;if(item)void (async()=>{try{await item.reader?.cancel()}catch{/* closed */}try{await item.port.close()}catch{/* closed */}})()}},[])
   const connect=async():Promise<void>=>{
     if(status!=='disconnected')return
     const serial=(navigator as SerialNavigator).serial

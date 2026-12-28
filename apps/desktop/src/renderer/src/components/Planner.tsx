@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import {whileVisible} from './while-visible'
 import type { SyncRecord } from '../../../shared/life-sync'
 import type { PlanItem } from '../../../shared/planner'
 import { Icon } from './Icon'
@@ -35,8 +36,8 @@ export function Planner({today,view,open,water}:Props): React.JSX.Element {
     if(!view)void read()
     const refresh=()=>{void window.api.plannerList().then(data=>{if(active)setItems(data)}).catch(()=>{});void read()}
     window.addEventListener('lumi-sync-complete',refresh)
-    const timer=!view?setInterval(read,15000):undefined
-    return ()=>{active=false;window.removeEventListener('lumi-sync-complete',refresh);if(timer)clearInterval(timer)}
+    const stop=!view?whileVisible(read,15000):undefined
+    return ()=>{active=false;window.removeEventListener('lumi-sync-complete',refresh);stop?.()}
   },[])
   async function save(item:PlanItem,remove=false,reset=false):Promise<void>{
     if(busy)return

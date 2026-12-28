@@ -21,7 +21,7 @@
   font-family:LumiFredoka,'Trebuchet MS',sans-serif;letter-spacing:0;
 }
 .l3-app h1,.l3-app h2,.l3-app h3{font-weight:590}
-.l3-app button{user-select:none;transition:background-color .16s ease,box-shadow .16s ease,transform .16s ease,border-color .16s ease}
+.l3-app button{user-select:none;transition:background-color var(--lumi-fast),box-shadow var(--lumi-fast),transform var(--lumi-fast) var(--lumi-ease),border-color var(--lumi-fast)}
 .l3-app button:active:not(:disabled){transform:translateY(1px) scale(.988)}
 .l3-app :focus-visible{outline:3px solid #e4ad56;outline-offset:2px}
 .l3-app .l3-icon{flex:none}
@@ -414,7 +414,7 @@
   width:100%;max-width:270px;
   max-height:clamp(175px,34vh,340px);
   height:auto;flex:0 1 auto;filter:none;
-  animation:lumi-portrait-enter .26s ease-out both;
+  animation:lumi-portrait-enter var(--lumi-slow) var(--lumi-ease) both;
 }
 @keyframes lumi-portrait-enter{from{opacity:.58;transform:scale(.965)}to{opacity:1;transform:scale(1)}}
 .l3-app .l3-nameplate{

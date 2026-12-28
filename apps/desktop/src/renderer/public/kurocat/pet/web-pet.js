@@ -386,6 +386,7 @@
     var cap = Renderer.mapKeyboardEventToCap(event);
     pressedCaps.set(code, cap);
     Renderer.triggerKeyTap(state, activeSkin, cap);
+    frameNow();
     // Keep motion and visual key state only; suppress upstream floating letter badges.
     if (state.floatingBadges) state.floatingBadges.length = 0;
     totalKeys += 1;
@@ -413,24 +414,42 @@
   // frame; a quiet pet draws about 30 times a second and a sleeping one about 15, to save power.
   var lastFrameMs = performance.now();
   var CHEER_SECONDS = 0.9;
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   function frameGap(nowMs) {
+    if (!drawable()) return 250;
     if (pressedCaps.size || live.cheer > 0 || Math.abs(live.lean) > 0.02 || Math.abs(state.lean || 0) > 0.02 || nowMs - live.lastKeyTime < 900 || live.draggingCat || forcedPose !== 'idle') return 0;
+    if (calm.matches) return 200;
     return nowMs - live.lastActivity > 27000 ? 62 : 30;
+  }
+  function drawable() {
+    return canvasOnScreen || isUndocked || !!(canvas.closest('.stage-pet:not(.character-hidden)') && canvas.getClientRects().length);
+  }
+  // Waiting on a timer instead of asking for every frame lets the browser rest between two pictures.
+  var waiting = 0;
+  function nextFrame(nowMs) {
+    var gap = lumiDesktopHost ? frameGap(nowMs) : 0;
+    if (gap < 20) { window.requestAnimationFrame(tick); return; }
+    waiting = window.setTimeout(function () { waiting = 0; window.requestAnimationFrame(tick); }, gap - 8);
+  }
+  function frameNow() {
+    if (!waiting) return;
+    window.clearTimeout(waiting); waiting = 0;
+    window.requestAnimationFrame(tick);
   }
   // Skip all work while the canvas is scrolled out of view (saves battery on phones).
   var canvasOnScreen = true;
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) { canvasOnScreen = entry.isIntersecting; });
+      if (canvasOnScreen) frameNow();
     }, { rootMargin: '120px' }).observe(canvas);
   }
 
   function tick(nowMs) {
-    if (lumiDesktopHost && nowMs - lastFrameMs < frameGap(nowMs)) { window.requestAnimationFrame(tick); return; }
     var dt = Math.min(0.07, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
-    if (activeSkin && (canvasOnScreen || isUndocked || (canvas.closest(".stage-pet:not(.character-hidden)") && canvas.getClientRects().length))) {
+    if (activeSkin && drawable()) {
       state.time += dt;
       var isPointerDragging = !!(live.draggingCat && live.draggingCat.engaged);
       var isDraggingNow = isPointerDragging || forcedPose === 'drag';
@@ -470,8 +489,9 @@
       }
 
       // Resident hunting mode keeps the tail a little twitchier; a real mouse shake speeds it up more.
-      state.tailPhase += dt * (live.huntEnergy > 0.25 ? 5.2 : 2.9);
-      if (state.time >= nextEarTwitch) {
+      var quietPet = lumiDesktopHost && calm.matches;
+      if (!quietPet) state.tailPhase += dt * (live.huntEnergy > 0.25 ? 5.2 : 2.9);
+      if (state.time >= nextEarTwitch && !quietPet) {
         state.earTwitch = (Math.random() < 0.5 ? -1 : 1) * 1.6;
         nextEarTwitch = state.time + 2.4 + Math.random() * 4.2;
       }
@@ -486,7 +506,7 @@
         live.gazeY = 0;
       }
 
-      if (!isSleeping && forcedPose !== 'sleep' && live.petHead < 0.35) {
+      if (!isSleeping && forcedPose !== 'sleep' && live.petHead < 0.35 && !quietPet) {
         if (state.time >= nextBlinkTime) {
           var el = state.time - nextBlinkTime;
           if (el < 0.08) state.blinkProgress = el / 0.08;
@@ -500,7 +520,7 @@
         state.blinkProgress += (0 - state.blinkProgress) * Math.min(1, dt * 10);
       }
 
-      var tYaw = isAsleep ? 0 : live.pointerActive ? live.yaw : Math.sin(state.time * 0.75) * 0.14;
+      var tYaw = isAsleep ? 0 : live.pointerActive ? live.yaw : quietPet ? 0 : Math.sin(state.time * 0.75) * 0.14;
       var tPitch = isAsleep ? 0 : live.pointerActive ? live.pitch : 0;
       var tHunt = 0, tPetH = 0, tPetB = 0, tSleep = 0, tEarFold = 0, tHind = 0, tSquash = 1, tHeadY = 0;
       var isDouni = activeSkin.renderStyle === 'douni' || activeSkin.typingStyle === 'douni';
@@ -619,7 +639,7 @@
       spring('eyeGazeY', (gazeActive ? live.gazeY : tPitch) * 0.85, dt, 210 + hunt * 80, 21);
       if (lumiDesktopHost) {
         // The same idle life as the portraits inside LUMI: breathing, a pleased hop, and leaning into a drag.
-        state.breath = Math.sin(state.time * (isAsleep ? 1.15 : 1.85));
+        state.breath = quietPet ? 0 : Math.sin(state.time * (isAsleep ? 1.15 : 1.85));
         live.cheer = Math.max(0, live.cheer - dt);
         var cheered = 1 - live.cheer / CHEER_SECONDS;
         state.hop = live.cheer > 0 ? Math.abs(Math.sin(cheered * Math.PI * 2)) * 13 * (1 - cheered) : 0;
@@ -662,7 +682,7 @@
       canvas.dataset.pawActive = String(!!(state.leftPawActive || state.rightPawActive));
     }
 
-    window.requestAnimationFrame(tick);
+    nextFrame(nowMs);
   }
 
   // LUMI bundles KuroCat's official preset definitions for offline Electron builds.
@@ -689,6 +709,7 @@
       lumiCharacter = character; lumiKeyboard = keyboard; lumiMovie = !!movie; lumiShowKeyboard = showKeyboard !== false; lumiShowMouse = showMouse !== false;
       if (!enabled || !lumiEnabled) { pressedCaps.clear(); state.keyGlow = {}; if (state.floatingBadges) state.floatingBadges.length=0; state.leftPawActive = false; state.rightPawActive = false; live.lastActivity = performance.now(); live.lastKeyTime = -10000; }
       lumiEnabled = !!enabled;
+      frameNow();
       canvas.dataset.character = character; canvas.dataset.keyboard = keyboard; canvas.dataset.followTyping = String(lumiEnabled); canvas.dataset.showKeyboard = String(lumiShowKeyboard); canvas.dataset.showMouse = String(lumiShowMouse);
     },
     selectSkin: selectSkinById,
@@ -755,14 +776,15 @@
     // A short happy hop, for a finished task or a reminder. Skipped when the system asks for less motion.
     cheer: function () {
       live.lastActivity = performance.now();
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { live.petHead = 1; return; }
-      live.cheer = CHEER_SECONDS;
+      if (calm.matches) live.petHead = 1; else live.cheer = CHEER_SECONDS;
+      frameNow();
     },
     // Leans away from the direction the pet is carried in, -1..1.
     sway: function (amount) {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (calm.matches) return;
       live.lean = clamp(amount, -1, 1);
       live.lastActivity = performance.now();
+      frameNow();
     },
     setUndocked: setUndocked,
     isUndocked: function () { return isUndocked; },

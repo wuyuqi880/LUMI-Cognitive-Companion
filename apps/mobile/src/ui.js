@@ -5,8 +5,7 @@ export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<
 export const icon=(name,size=18,stroke=1.9)=>iconMarkup(name,size,stroke)
 
 export const dayDate=key=>new Date(key+'T12:00')
-export const prettyDay=(value,options={weekday:'short',month:'short',day:'numeric'})=>(typeof value==='string'&&value.length===10?dayDate(value):new Date(value)).toLocaleDateString('en-US',options)
-export const prettyTime=value=>new Date(value).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+export {prettyDay,prettyTime} from '../../desktop/src/shared/design/dates.ts'
 export const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many)
 export const minutesText=n=>{const m=Math.round(n);return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')}
 export const localInput=date=>{const p=n=>String(n).padStart(2,'0');return date.getFullYear()+'-'+p(date.getMonth()+1)+'-'+p(date.getDate())+'T'+p(date.getHours())+':'+p(date.getMinutes())}

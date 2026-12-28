@@ -10,7 +10,7 @@ export function chooseCompanion(id){if(companions.some(c=>c.id===id)){current=id
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const motion=new CompanionMotion()
-let mood='idle',lastFrame=0,lastDraw=0,running=false
+let mood='idle',lastFrame=0,running=false
 export const setMood=next=>{mood=next}
 /** Celebrate a finished item or answer a tap. */
 export function cheer(){motion.react();wake()}
@@ -36,14 +36,15 @@ function frame(now){
   const live=[...document.querySelectorAll('canvas[data-companion]')].filter(visible)
   // No visible companion or a hidden page means no work at all; render() wakes it again.
   if(!live.length||document.hidden){running=false;return}
-  requestAnimationFrame(frame)
   const seconds=(now-lastFrame)/1000
-  if(!motion.lively&&now-lastDraw<38)return
-  lastFrame=now;lastDraw=now
+  lastFrame=now
   motion.mood=mood
   const pose=reduced.matches?stillPose(mood):motion.step(seconds)
   for(const canvas of live){fit(canvas);window.LumiPetArt.drawCompanion(canvas,current,pose)}
-  if(reduced.matches)running=false
+  if(reduced.matches){running=false;return}
+  // Idle breathing needs about 26 pictures a second; resting in between saves battery.
+  if(motion.lively)requestAnimationFrame(frame)
+  else setTimeout(()=>requestAnimationFrame(frame),30)
 }
 export function wake(){if(running)return;running=true;lastFrame=performance.now();requestAnimationFrame(frame)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()})

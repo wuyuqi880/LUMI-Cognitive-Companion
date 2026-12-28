@@ -144,10 +144,10 @@
 .l3-dock-handle{cursor:grab}
 .l3-dock-handle:hover{background:#e6d9f4}
 .l3-dock-handle svg,.l3-dock-preview-handle svg{display:block;width:10px;height:10px}
-.l3-dock-preview-handle{position:absolute;top:50%;transform:translateY(-50%);width:16px;height:54px;z-index:100;pointer-events:none;animation:l3-dock-appear .15s ease-out}
+.l3-dock-preview-handle{position:absolute;top:50%;transform:translateY(-50%);width:16px;height:54px;z-index:100;pointer-events:none;animation:l3-dock-appear var(--lumi-base) var(--lumi-ease)}
 .l3-dock-preview-handle.right{right:0}
 .l3-dock-preview-handle.left{left:0}
-.l3-app.is-pet .kurocat-stage{transition:opacity .13s ease,transform .15s cubic-bezier(.2,.75,.2,1)}
+.l3-app.is-pet .kurocat-stage{transition:opacity var(--lumi-fast),transform var(--lumi-base) var(--lumi-ease)}
 .l3-app.pet-dock-preview .kurocat-stage{opacity:0;transform:translateX(30%) scale(.38);transform-origin:right center;pointer-events:none}
 .l3-app.pet-dock-preview.preview-left .kurocat-stage{transform:translateX(-30%) scale(.38);transform-origin:left center}
 .l3-app.pet-dock-preview .l3-pet-viewport{opacity:0;pointer-events:none}

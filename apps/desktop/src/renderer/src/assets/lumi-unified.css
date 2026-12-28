@@ -457,7 +457,7 @@
 /* ---- Focus room (also rendered outside the app frame while immersive) ---- */
 .lp-focus-wrap.lp-focus-wrap .lp-spotlight{
   .lp-clock{font-weight:400;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
-  .lp-round{transition:background-color .12s,scale .18s cubic-bezier(.34,1.42,.5,1)}
+  .lp-round{transition:background-color var(--lumi-fast),scale var(--lumi-base) var(--lumi-spring)}
   .lp-round:active{scale:.93}
   .lp-round.go{width:62px;height:62px;border-color:transparent;background:#e6def3;color:#251f33}
   .lp-round.go:hover{background:#fff}

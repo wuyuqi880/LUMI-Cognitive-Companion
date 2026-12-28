@@ -4,7 +4,7 @@
 .life-stack{position:relative;display:block;flex:1;width:100%;min-height:0;container-type:size}
 .life-photo{object-fit:contain;filter:drop-shadow(0 2px 3px #46394f33)}
 .life-photo.scenery{background:white;border:3px solid white;box-sizing:border-box;box-shadow:0 1px 2px #49395a24}
-.life-stack .life-photo{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:82%;max-height:88%;border-width:2px;transition:transform .18s ease}
+.life-stack .life-photo{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:82%;max-height:88%;border-width:2px;transition:transform var(--lumi-base) var(--lumi-ease)}
 .life-stack .life-photo:not(.scenery){max-width:94%;max-height:98%}
 .life-stack.n2 img:first-child{transform:translate(-8%,-4%) rotate(-10deg)}
 .life-stack.n2 img:nth-child(2){transform:translate(7%,4%) rotate(6deg)}
@@ -61,7 +61,7 @@
 .life-gallery button{display:grid;place-items:center;min-height:74px}
 
 /* The day's originals, opened as a fan. The picture in front can be looked at closely. */
-.life-fan{width:min(880px,92vw);max-width:none;max-height:92vh;margin:auto;padding:0;border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius-card) + 4px);background:var(--lumi-surface);color:var(--lumi-ink);box-shadow:var(--lumi-shadow-pop);overflow:hidden;animation:fan-open .3s cubic-bezier(.2,.8,.2,1)}
+.life-fan{width:min(880px,92vw);max-width:none;max-height:92vh;margin:auto;padding:0;border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius-card) + 4px);background:var(--lumi-surface);color:var(--lumi-ink);box-shadow:var(--lumi-shadow-pop);overflow:hidden;animation:fan-open var(--lumi-enter) var(--lumi-ease)}
 .life-fan-sheet{display:grid}
 .life-fan-sheet>header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px}
 .life-fan-sheet>header strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

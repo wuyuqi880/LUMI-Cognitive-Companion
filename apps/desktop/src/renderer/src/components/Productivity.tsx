@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {prettyDay,prettyTime} from '../../../shared/design/dates'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import './productivity.css'
@@ -9,8 +10,8 @@ export type FocusState = { focusUntil:string|null; focusSeconds?:number; focusPa
 export type FocusAction = 'start'|'pause'|'resume'|'reset'|'finish'
 export const workflowOf = (t:ProductivityTask):Workflow => t.status==='completed'?'done':t.inProgress?'doing':'todo'
 const lanes: {id:Workflow;label:string}[] = [{id:'todo',label:'To do'},{id:'doing',label:'In progress'},{id:'done',label:'Done'}]
-const dateLabel = (iso:string) => new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric'})
-const timeLabel = (iso:string) => new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+const dateLabel = (iso:string) => prettyDay(iso,{month:'short',day:'numeric'})
+const timeLabel = prettyTime
 
 
 export function TaskBoard<T extends ProductivityTask>({tasks,onMove,onOpen}:{tasks:T[];onMove:(t:T,lane:Workflow)=>Promise<void>;onOpen:(t:T)=>void}):React.JSX.Element {
@@ -85,7 +86,8 @@ export function FocusClock({focus,onAction,pet}:{focus:FocusState;onAction:(acti
   const [picker,setPicker]=useState(false)
   const [menu,setMenu]=useState(false)
   const [light,setLight]=useState<Lighting>(()=>{try{const v=localStorage.getItem('lumi.focusLighting');return lighting.some(l=>l.id===v)?v as Lighting:'studio'}catch{return 'studio'}})
-  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),250);return()=>window.clearInterval(timer)},[])
+  // The clock only ticks while a session is counting down.
+  useEffect(()=>{setNow(Date.now());if(!focus.focusUntil)return;const timer=window.setInterval(()=>setNow(Date.now()),250);return()=>window.clearInterval(timer)},[focus.focusUntil])
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(picker)setPicker(false);else if(menu)setMenu(false);else if(immersive)setImmersive(false)}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[immersive,picker,menu])
   useEffect(()=>{if(!immersive)return;document.body.classList.add('lp-immersive-active');return()=>document.body.classList.remove('lp-immersive-active')},[immersive])
   const remaining=remainingSeconds(focus,now),running=!!focus.focusUntil&&remaining>0,paused=!focus.focusUntil&&!!focus.focusPausedSeconds,ended=!!focus.focusUntil&&remaining===0

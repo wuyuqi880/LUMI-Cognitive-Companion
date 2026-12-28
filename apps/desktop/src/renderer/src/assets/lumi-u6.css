@@ -53,7 +53,7 @@
 .l3-app .life-gallery:empty{display:none}
 .l3-app .life-panel button:disabled,.l3-app .life-view button:disabled{opacity:.55;cursor:default}
 .l3-app.skin-stationery :is(.life-panel,.u2-group,.u2-strip){background-image:var(--pl-relief);background-size:240px 240px}
-.l3-app .l3-portrait-action,.l3-app .l3-portrait-action:hover,.l3-app .l3-portrait-action:active{background:transparent!important;box-shadow:none;transition:transform .18s ease;overflow:visible}
+.l3-app .l3-portrait-action,.l3-app .l3-portrait-action:hover,.l3-app .l3-portrait-action:active{background:transparent!important;box-shadow:none;transition:transform var(--lumi-base) var(--lumi-ease);overflow:visible}
 .l3-app .l3-portrait-action:hover{transform:translateY(-3px)}
 .l3-app .l3-portrait-action:active{transform:translateY(0)}
 .l3-app :is(.l3-main:not(.l3-page-focus),.l3-nav-items,.l3-companion,.l3-calendar-details,.lp-timeline,.u2-scroll,.life-gallery,.lumi-journal,.lumi-journal textarea,.journal-spread aside,.journal-photos,.l3-quick-feed,.l3-quick-task-body){scrollbar-color:var(--u6-scroll) transparent;scrollbar-width:thin}
