@@ -1,59 +1,224 @@
+// LUMI for the web: one app that lays itself out for a phone, a tablet or a desktop window.
 import './style.css'
-import {activityLocalInterval,dayLog} from '../../desktop/src/shared/activity.ts'
-import {allDayActivity,isCalendarId} from '../../desktop/src/shared/calendar-ics.ts'
-import {exchangeMarkup,exchangeClick,exchangeSubmit} from './exchange-mobile.js'
-import {all,put,applySync,make,tombstone,localDay,shift} from './store.js'
-import {dailyMobileMarkup,dailyMobileClick,dailyMobileGenerate,dailyMobileChange} from './daily-tools.js'
+import {all,putMany,localDay,make,tombstone} from './store.js'
+import {activityRecord,focusRemaining,readFocus,stepFocus,tasksOf} from './task-records.mjs'
+import {drawPortraits,setMood} from './companion.js'
+import {dailyMobileChange,dailyMobileClick,dailyMobileGenerate,showTool} from './daily-tools.js'
+import {exchangeClick,exchangeSubmit} from './exchange-mobile.js'
 import {dueMobileReminders} from './reminder-schedule.mjs'
-import {BackgroundPush} from './background-push.mjs'
-import {SyncSession} from '../../desktop/src/shared/sync-session.ts'
-import {sameSnapshot,syncRecords,syncScope,encryptBackup,decryptBackup,planBackupRestore} from '../../desktop/src/shared/life-sync.ts'
-const app=document.getElementById('app')
-let records=[],day=localDay(),tab=new URLSearchParams(location.search).get('tab')||'today',message='',busy=false,config=null,reg
-const escaped=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const e=escaped,active=()=>records.filter(r=>!r.deleted),list=(type,d=day)=>active().filter(r=>r.type===type&&(!d||r.data.day===d))
-const monthLabel=()=>new Date(day+'T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'})
-const formatDay=()=>new Date(day+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
-const photoMarkup=p=>'<button data-photo="'+e(p.id)+'"><img class="'+e(p.data.kind)+'" src="'+e(p.data.thumb)+'" alt="'+e(p.data.caption||p.data.kind)+'"><span>'+e(p.data.caption||p.data.kind)+'</span></button>'
-async function reload(){records=await all();render();void backgroundPush.update(records)}
-function note(s){message=s;const target=document.querySelector('.status');if(target)target.textContent=s}
-const backgroundPush=new BackgroundPush(s=>{const target=document.querySelector('#push-status');if(target)target.textContent=s})
-const syncSession=new SyncSession(async(f,signal)=>{
- if(busy)throw Error('Local photo processing is running. Retry shortly.')
- const before=await all(),scope=await syncScope(f),key='sync-base:'+scope,known=JSON.parse(localStorage.getItem(key)||'{}')
- const result=await syncRecords(f,before,undefined,known,signal)
- signal.throwIfAborted()
- if(!sameSnapshot(before,await all()))throw Error('Local records changed during sync. Local changes kept; retry.')
- await applySync(before,result)
- localStorage.setItem(key,JSON.stringify(Object.fromEntries(result.map(r=>[r.id,r.updatedAt]))))
- records=await all()
- await backgroundPush.refresh(f,reg,records)
- if(!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select')&&tab!=='journal')render()
-},s=>{note(s.message);const status=document.querySelector('#sync-session');if(status)status.textContent=s.enabled?'Automatic sync on (this session only)':'Automatic sync off';const disconnect=document.querySelector('#disconnect');if(disconnect)disconnect.disabled=!s.enabled&&!s.running;const submit=document.querySelector('#sync-form button[type="submit"]');if(submit)submit.disabled=s.running||s.enabled;if(s.message.includes('Sync conflict')&&tab==='settings')render()})
-function calendar(){const first=day.slice(0,7)+'-01',start=shift(first,-new Date(first+'T12:00').getDay());return '<section class="card"><div class="row"><button data-month="-1" aria-label="Previous month">‹</button><h2>'+monthLabel()+'</h2><button data-month="1" aria-label="Next month">›</button></div><div class="daygrid">'+['S','M','T','W','T','F','S'].map(x=>'<small>'+x+'</small>').join('')+Array.from({length:42},(_,i)=>{const d=shift(start,i),photos=list('photo',d),journal=list('journal',d)[0];return '<button class="day '+(d===day?'chosen ':'')+(d.slice(0,7)!==day.slice(0,7)?'other':'')+'" data-day="'+d+'" aria-label="'+d+', '+photos.length+' photos"><span>'+Number(d.slice(8))+' '+e(journal?.data.moodEmoji||'')+'</span>'+(photos.length?'<img class="'+e(photos.at(-1).data.kind)+'" src="'+e(photos.at(-1).data.thumb)+'" alt="">':'')+(photos.length>1?'<small>+'+(photos.length-1)+'</small>':'')+'</button>'}).join('')+'</div></section>'}
-function diary(){const j=list('journal')[0]?.data||{},blocks=Array.isArray(j.layout?.texts)?j.layout.texts:null;return '<section class="card paper"><h2>Dear journal</h2><form id="journal-form">'+(blocks?'':'<label>Title<input name="title" maxlength="120" value="'+e(j.title)+'" placeholder="A title for this day"></label>')+'<label>Mood & emoji<div class="row"><input name="mood" maxlength="60" value="'+e(j.mood)+'" placeholder="Your mood"><input name="emoji" maxlength="32" value="'+e(j.moodEmoji)+'" placeholder="😊"></div></label>'+(blocks?blocks.map((b,i)=>'<label>'+e(b.kind==='title'?'Title':'Text box '+(i+1))+'<textarea name="block'+i+'" maxlength="'+(b.kind==='title'?120:30000)+'">'+e(b.text)+'</textarea></label>').join(''):'<label>Letter<textarea name="body" maxlength="30000" placeholder="What would you like to remember?">'+e(j.body)+'</textarea></label>')+'<button class="primary">Save journal</button></form></section>'}
-function photos(){return '<section class="card"><div class="row"><h2>Memories</h2><small>'+list('photo').length+' photos</small></div><input hidden id="photo-file" type="file" accept="image/*" multiple><input hidden id="camera-file" type="file" accept="image/*" capture="environment"><div class="row"><button class="primary" id="camera">Take photo</button><button id="upload">Add photos</button></div><div class="photo-grid">'+list('photo').map(photoMarkup).join('')+'</div></section>'}
-function timeline(){const at=r=>r.type==='activity'?activityLocalInterval(r.data.entry).start:r.type==='water'?(r.data.start??r.updatedAt):r.updatedAt;const rows=active().filter(r=>r.type==='activity'?dayLog([r.data.entry],day,Date.now()).rows.length>0:r.data.day===day).sort((a,b)=>at(a)-at(b));return '<section class="card"><h2>Timeline</h2><div class="timeline">'+(rows.length?rows.map(r=>'<article><small>'+(r.type==='activity'&&allDayActivity(r.data.entry)?'All day':new Date(at(r)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))+'</small><strong>'+e(r.type==='photo'?'Photo · '+r.data.kind:r.type==='journal'?'Journal · '+(r.data.title||r.data.mood||'Daily life'):r.type==='water'?r.data.ml+' mL water':r.type==='activity'?r.data.entry.title:r.data.title||r.type)+'</strong>'+(r.type==='journal'?'<p>'+e(r.data.body.slice(0,160))+'</p>':'')+(r.type==='activity'&&isCalendarId(r.data.entry.id)?'<button data-remove-calendar="'+e(r.id)+'">Remove event</button>':'')+'</article>').join(''):'<small>No moments yet.</small>')+'</div></section>'}
-function reminders(){return '<section class="card"><h2>Reminders</h2><form id="reminder-form"><input name="title" maxlength="200" required placeholder="Remember to…"><input name="due" type="datetime-local" required><button class="primary">Add reminder</button></form>'+list('reminder','').sort((a,b)=>a.data.dueAt-b.data.dueAt).map(r=>'<article class="memo"><div class="row"><strong>'+e(r.data.title)+'</strong><button data-done="'+e(r.id)+'">'+(r.data.done?'Undo':'✓')+'</button></div><small>'+e(new Date(r.data.dueAt).toLocaleString())+(r.data.done?' · Done':'')+'</small>'+(!r.data.done?'<button data-snooze="'+e(r.id)+'">Snooze 10 min</button>':'')+'</article>').join('')+'<button id="notify">Enable notifications</button><small>Shared and task reminders are checked while LUMI is open. Optional background push is configured in Settings.</small></section>'}
-function settings(){return '<section class="card"><h2>Private sync</h2><p>Sync is off until you connect. Your passphrase encrypts records before upload.</p><form id="sync-form"><label>Supabase URL<input name="url" type="url" required placeholder="https://project.supabase.co" value="'+e(config?.url)+'"></label><label>Public anon key<input name="anon" required type="password" autocomplete="off" value="'+e(config?.anon)+'"></label><label>Email<input name="email" type="email" required value="'+e(config?.email)+'"></label><label>Account password<input name="password" required type="password" autocomplete="current-password"></label><label>Shared sync passphrase<input name="passphrase" required type="password" minlength="12" autocomplete="off"></label>'+(message.includes('Sync conflict')?'<label>Conflict resolution<select name="conflict"><option value="">Stop and review</option><option value="local">Keep this device for conflicts</option><option value="remote">Keep the other device for conflicts</option></select></label>':'')+'<label><input name="auto" type="checkbox"> Sync automatically while LUMI is open (session only)</label><button type="submit" class="primary" '+(syncSession.status().running||syncSession.status().enabled?'disabled':'')+'>Connect & sync</button><small id="sync-session">'+(syncSession.status().enabled?'Automatic sync on (this session only)':'Automatic sync off')+'</small><h2>Background reminders</h2><p>Optional. Send reminder times and the device push address to the service. Titles and journal contents are not sent by this feature. Enter the account details above to enable, update or disable.</p><button type="submit" value="push-enable" formnovalidate>Enable / refresh background push</button><button type="submit" value="push-disable" formnovalidate>Disable background push</button><small id="push-status" role="status">'+e(backgroundPush.message)+'</small><small>Only upcoming reminders within 30 days are scheduled. Sync or refresh after edits on another device. Notifications may be delayed or duplicated; local reminders remain available.</small></form><button id="offline-ai">Download offline AI (~95 MB)</button><small>Models stay on this device. Local records are not sent to an AI service.</small><button id="disconnect" '+(!syncSession.status().enabled&&!syncSession.status().running?'disabled':'')+'>Disconnect sync</button><h2>Device storage</h2><small id="storage-status" role="status">Checking browser storage...</small><button id="persist-storage">Protect local storage</button><small>Browser storage can still be removed by the operating system or when site data is cleared. Keep encrypted backups.</small><h2>Local encrypted backup</h2><p>Keep a private copy of your memories and records. Restoring only adds missing records and never overwrites existing ones.</p><form id="backup-form"><label>Backup passphrase<input type="password" name="backupPass" minlength="12" required autocomplete="new-password"></label><button type="submit" name="action" value="export">Export backup</button><label>Restore from file<input type="file" name="backupFile" accept=".lumibak,application/json"></label><button type="submit" name="action" value="restore">Restore missing records</button></form><h2>Install LUMI</h2><button id="install">Install on this device</button><small>Install on iPhone: Safari → Share → Add to Home Screen.</small></section>'}
-function plannerToday(){
- const tasks=list('task','').filter(r=>r.data.day<=day&&r.data.task.status!=='completed'||r.data.day===day)
- const habits=list('plan','').filter(r=>r.data.item.kind==='habit')
- const focus=list('activity',day).filter(r=>r.data.entry.kind==='focus').reduce((n,r)=>n+Math.max(0,Math.min(Date.now(),r.data.entry.end)-r.data.entry.start),0)
- return '<section class="card"><h2>Tasks & habits</h2>'+tasks.map(r=>'<div class="row memo"><span>'+e(r.data.task.title)+'</span><button data-task-done="'+e(r.id)+'">'+(r.data.task.status==='completed'?'Undo':'Done')+'</button></div>').join('')+habits.map(r=>'<div class="row memo"><span>'+e(r.data.item.title)+'</span><button data-habit-done="'+e(r.id)+'">'+(r.data.item.days.includes(day)?'Undo':'Done')+'</button></div>').join('')+'<small>'+Math.round(focus/60000)+' min focus · '+(tasks.length+habits.length)+' items</small></section>'
-}
-function today(){const water=list('water',day).reduce((n,r)=>n+r.data.ml,0),memos=list('reminder','').filter(r=>!r.data.done);return '<section class="card"><h2>Remember today</h2>'+(memos.length?memos.map(r=>'<div class="memo">'+e(r.data.title)+'</div>').join(''):'<small>No pinned reminders.</small>')+'</section><section class="card"><div class="row"><h2>Water today</h2><strong>'+water+' mL</strong></div><div class="row">'+[150,250,500].map(n=>'<button data-water="'+n+'">+'+n+' mL</button>').join('')+'</div></section>'+plannerToday()+dailyMobileMarkup(records,day)+photos()+timeline()}
-function render(){app.innerHTML='<header class="app-header"><div class="brand"><span class="brand-mark">✦</span><div><h1>LUMI</h1><small>Life companion</small></div></div><small>'+(navigator.onLine?'On device':'Offline')+'</small></header><main><div class="headline"><h1>'+e(({today:'Today',life:'Life album',journal:'My journal',reminders:'Reminders',settings:'Settings'})[tab]||'Today')+'</h1><small>'+formatDay()+'</small></div>'+({today:today,life:()=>calendar()+photos()+exchangeMarkup(records,day)+timeline(),journal:()=>calendar()+diary()+exchangeMarkup(records,day),reminders,settings}[tab]||today)()+'<p class="status" role="status">'+e(message)+'</p></main><nav class="tabs" aria-label="Navigation">'+[['today','⌂','Today'],['life','▧','Life'],['journal','✉','Journal'],['reminders','♢','Remind'],['settings','⚙','Settings']].map(([id,icon,label])=>'<button data-tab="'+id+'" class="'+(tab===id?'active':'')+'"><span>'+icon+'</span>'+label+'</button>').join('')+'</nav>';if(tab==='settings')void storageStatus()}
-async function addPhotos(files){if(busy)return;const photoDay=day;busy=true;let count=0,failed=0;try{const ai=await import('./ai.js');for(const file of files){note('Preparing '+(count+failed+1)+' / '+files.length);try{const p=await ai.capture(file);await put(make('photo',{...p,day:photoDay,caption:''}));count++}catch{failed++}}}catch{failed=files.length}finally{busy=false;message=count+' saved'+(failed?' · '+failed+' could not be processed':'');await reload()}}
-function showGallery(items,index=0){const dialog=document.createElement('dialog');dialog.className='gallery';document.body.append(dialog);let startX=0,playing,timer;function draw(){dialog.innerHTML='<div class="row"><strong>'+e(items[index].data.day)+'</strong><button data-close aria-label="Close">×</button></div><div class="gallery-stage">'+items.map((r,i)=>{let offset=(i-index+items.length)%items.length;if(offset>items.length/2)offset-=items.length;if(Math.abs(offset)>2)return '';return '<button class="'+(offset===0?'current':'')+'" data-index="'+i+'" style="--offset:'+offset+';z-index:'+(5-Math.abs(offset))+'"><img src="'+e(r.data.original||r.data.picture)+'" alt="'+e(r.data.caption||'Original photo')+'"></button>'}).join('')+'</div><div class="row"><button data-prev>‹</button><small>'+(index+1)+' / '+items.length+'</small><button data-next>›</button></div><div class="row"><button data-play>'+(playing?'Pause':'Play memories')+'</button><button data-delete>Delete photo</button></div>'}function move(n){index=(index+n+items.length)%items.length;draw()}dialog.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;if(b.hasAttribute('data-close'))dialog.close();if(b.hasAttribute('data-prev'))move(-1);if(b.hasAttribute('data-next'))move(1);if(b.hasAttribute('data-index')){index=Number(b.dataset.index);draw()}if(b.hasAttribute('data-play')){playing=!playing;clearInterval(timer);if(playing)timer=setInterval(()=>move(1),1400);draw()}if(b.hasAttribute('data-delete')&&confirm('Delete this photo from Life?')){await put(tombstone(items[index]));dialog.close();await reload()}});dialog.addEventListener('touchstart',ev=>startX=ev.changedTouches[0].clientX,{passive:true});dialog.addEventListener('touchend',ev=>{const dx=ev.changedTouches[0].clientX-startX;if(Math.abs(dx)>40)move(dx<0?1:-1)},{passive:true});dialog.addEventListener('close',()=>{clearInterval(timer);dialog.remove()});draw();dialog.showModal()}
-app.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;if(d.exchange){await exchangeClick(b,{records,day,all,applySync,make,reload,render});return}if(Object.keys(d).some(k=>/^(daily|growth|insight)/.test(k))&&await dailyMobileClick(b,{records,day,all,applySync,make,tombstone,reload,render}))return;if(d.tab){tab=d.tab;message='';if(tab==='today')day=localDay();render()}else if(d.month){const date=new Date(day+'T12:00');date.setDate(1);date.setMonth(date.getMonth()+Number(d.month));day=localDay(date);render()}else if(d.day){day=d.day;render();const p=list('photo');if(tab==='life'&&p.length&&ev.target.closest('img'))showGallery(p)}else if(d.photo){const p=list('photo');showGallery(p,p.findIndex(r=>r.id===d.photo))}else if(d.removeCalendar){const r=records.find(x=>x.id===d.removeCalendar&&x.type==='activity'&&!x.deleted&&isCalendarId(x.data.entry.id));if(r&&confirm('Remove this imported event from LUMI?')){await put(tombstone(r));await reload()}}else if(d.water){await put(make('water',{day,ml:Number(d.water),start:day===localDay()?Date.now():Date.parse(day+'T12:00')}));await reload()}else if(d.taskDone||d.habitDone){const r=records.find(x=>x.id===(d.taskDone||d.habitDone));if(!r||r.deleted)return;const data={...r.data};if(d.taskDone){const completed=data.task.status!=='completed';data.task={...data.task,status:completed?'completed':'pending',in_progress:0,completed_at:completed?new Date().toISOString():null}}else{const days=data.item.days;data.item={...data.item,days:days.includes(day)?days.filter(x=>x!==day):[...days,day].sort()}}await put({...r,updatedAt:Math.max(Date.now(),r.updatedAt+1),data});await reload()}else if(d.snooze){const r=records.find(x=>x.id===d.snooze);if(!r||r.deleted)return;const dueAt=Date.now()+600000;await put({...r,updatedAt:Math.max(Date.now(),r.updatedAt+1),data:{...r.data,dueAt,day:localDay(new Date(dueAt))}});await reload()}else if(d.done){const r=records.find(x=>x.id===d.done);await put({...r,updatedAt:Math.max(Date.now(),r.updatedAt+1),data:{...r.data,done:!r.data.done}});await reload()}else if(b.id==='camera')document.querySelector('#camera-file').click();else if(b.id==='upload')document.querySelector('#photo-file').click();else if(b.id==='offline-ai'){note('Downloading models…');try{await (await import('./ai.js')).cacheAI();note('Offline models ready.')}catch(err){note(err instanceof Error?err.message:'Could not download models. Try again when online.')}}else if(b.id==='persist-storage'){try{const granted=await navigator.storage?.persist?.();note(granted?'Persistent storage granted. Keep backups too.':'Browser did not grant persistent storage. Keep encrypted backups.')}catch{note('Storage protection is not available. Keep encrypted backups.')}await storageStatus()}else if(b.id==='disconnect'){syncSession.stop();backgroundPush.pause();config=null;render();note('Disconnected. Local records kept.')}else if(b.id==='install'){if(installPrompt){await installPrompt.prompt();installPrompt=null}else note('iPhone: Safari, Share, Add to Home Screen. Other devices: use the browser install menu.')}else if(b.id==='notify'){if(!('Notification'in window)){note('Notifications unavailable in this browser.');return}const result=await Notification.requestPermission();note(result==='granted'?'Notifications enabled.':'Notifications not granted.')}})
-app.addEventListener('change',ev=>{if(dailyMobileChange(ev.target,records)){render();return}if(['photo-file','camera-file'].includes(ev.target.id))void addPhotos(Array.from(ev.target.files||[]))})
-app.addEventListener('submit',async ev=>{ev.preventDefault();const form=ev.target,f=Object.fromEntries(new FormData(form));try{if(['letter-export-form','ics-form'].includes(form.id)){await exchangeSubmit(form,ev.submitter,{records,all,render})}else if(form.id==='smart-plan-form'){dailyMobileGenerate(form,records,day);render()}else if(form.id==='journal-form'){const old=list('journal')[0];const layout=old?.data.layout,blocks=Array.isArray(layout?.texts)?layout.texts.map((b,i)=>({...b,text:f['block'+i]??b.text})):null,title=blocks?(blocks.find(b=>b.kind==='title')?.text||''):f.title,body=blocks?blocks.filter(b=>b.kind==='body').map(b=>b.text).join('\n'):f.body;if(body.length>30000)throw Error('Letter text is too long');if(!title.trim()&&!body.trim()&&!f.mood.trim()&&!blocks)return;await put(make('journal',{day,title,body,mood:f.mood,moodEmoji:f.emoji,book:old?.data.book||'Daily life',...(layout?{layout:blocks?{...layout,texts:blocks}:layout}:{})},old?.id||'journal:'+day));message='Journal saved.';await reload()}else if(form.id==='reminder-form'){const dueAt=Date.parse(f.due);if(!Number.isFinite(dueAt))throw Error('Choose a valid date');await put(make('reminder',{day:localDay(new Date(dueAt)),title:f.title,dueAt,done:false}));await reload()}else if(form.id==='backup-form'){if(busy||syncSession.status().running)return;busy=true;try{if(ev.submitter?.value==='restore'){if(!f.backupFile?.size)throw Error('Choose a backup file');if(f.backupFile.size>170000000)throw Error('Backup is too large');const restored=await decryptBackup(await f.backupFile.text(),f.backupPass);const before=await all(),plan=planBackupRestore(before,restored);if(plan.add.length&&confirm('Restore '+plan.add.length+' missing records? '+plan.skipped+' existing conflicts will be kept.'))await applySync(before,[...before,...plan.add]);else if(plan.add.length)return;message=plan.add.length+' restored; '+plan.skipped+' conflicts kept.';await reload()}else{const encrypted=await encryptBackup(await all(),f.backupPass);const url=URL.createObjectURL(new Blob([encrypted],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='LUMI-'+localDay()+'.lumibak';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);form.reset();note('Encrypted backup prepared. Save it in Files.')}}finally{busy=false}}else if(form.id==='sync-form'){if(busy||syncSession.status().running)return;if(ev.submitter?.value==='push-enable'||ev.submitter?.value==='push-disable'){if(!f.url||!f.anon||!f.email||!f.password)throw Error('Enter project URL, public key, email and account password.');config={url:f.url,anon:f.anon,email:f.email};try{if(ev.submitter.value==='push-enable')await backgroundPush.enable(f,reg,records);else await backgroundPush.disable(f,reg);render()}catch(err){backgroundPush.note(err.message||'Background push not updated.');note(backgroundPush.message)}return}backgroundPush.pause();config={url:f.url,anon:f.anon,email:f.email};await syncSession.start(f,f.auto==='on');if(syncSession.status().lastSuccess){message='Sync complete.';await reload()}}}catch(err){note(err instanceof Error?err.message:'Unable to save.');if(message.includes('Sync conflict'))render()}})
-let installPrompt=null;window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installPrompt=ev})
-let ticking=false;
-async function tick(){if(ticking)return;ticking=true;try{if(!reg||!('Notification'in window)||Notification.permission!=='granted')return;const deliver=async()=>{for(const r of dueMobileReminders(await all(),Date.now())){const key='notified:'+r.key;if(localStorage.getItem(key))continue;try{await reg.showNotification('LUMI reminder',{body:r.title,tag:r.key,icon:'/icon-192.png'});localStorage.setItem(key,'1')}catch{}}};if(navigator.locks)await navigator.locks.request('lumi-reminders',deliver);else await deliver()} finally{ticking=false}}
-window.addEventListener('online',()=>{render();void tick();syncSession.wake()});window.addEventListener('offline',render);document.addEventListener('visibilitychange',()=>{if(!document.hidden){void tick();syncSession.wake()}});setInterval(tick,30000);window.addEventListener('pagehide',()=>syncSession.stop())
-if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(r=>{reg=r;void tick()}).catch(()=>{})
-reload().catch(()=>note('Local storage unavailable.'))
+import {openTaskDialog} from './task-dialog.js'
+import {connectSync,push,stopSync,syncState,wakeSync} from './sync.js'
+import {ask,dialogHead,errorText,esc,icon,openDialog,patch,prettyDay,toast} from './ui.js'
+import {companionPanel,homeClick,homePage,homeSubmit} from './pages/home.js'
+import {calendarClick,calendarPage,viewSwitch} from './pages/calendar.js'
+import {lifeClick,lifePage,lifeSubmit} from './pages/life.js'
+import {tasksClick,tasksDrag,tasksInput,tasksPage,tasksSubmit} from './pages/tasks.js'
+import {focusClick,focusPage,leaveFocus,tickFocus} from './pages/focus.js'
+import {journalPage,journalSubmit} from './pages/journal.js'
+import {remindersClick,remindersPage,remindersSubmit} from './pages/reminders.js'
+import {reasoningClick,reasoningInput,reasoningPage} from './pages/reasoning.js'
+import {charactersClick,charactersPage} from './pages/characters.js'
+import {applySkin,offerInstall,readStorage,settingsClick,settingsPage,settingsSubmit,whenSynced} from './pages/settings.js'
 
-async function storageStatus(){const el=document.getElementById('storage-status');if(!el)return;try{const [persistent,estimate]=await Promise.all([navigator.storage?.persisted?.(),navigator.storage?.estimate?.()]);if(!el.isConnected)return;const usage=estimate?.usage,quota=estimate?.quota;el.textContent=(persistent?'Persistent storage granted.':'Storage may be evicted.')+(Number.isFinite(usage)&&Number.isFinite(quota)?' '+Math.round(usage/1048576)+' MB used; '+Math.round(quota/1048576)+' MB estimated quota.':'')}catch{el.textContent='Browser storage estimate unavailable.'}}
+const pages={
+  today:{label:'Home',icon:'home',title:'Today',draw:homePage},
+  calendar:{label:'Calendar',icon:'calendar',title:'My Schedule',draw:calendarPage},
+  tasks:{label:'Tasks',icon:'check',title:'My Tasks',draw:tasksPage},
+  focus:{label:'Focus',icon:'clock',title:'Focus',draw:focusPage},
+  life:{label:'Life',icon:'image',title:'Life album',draw:lifePage},
+  journal:{label:'Journal',icon:'letter',title:'My Journal',draw:journalPage},
+  reminders:{label:'Reminders',icon:'bell',title:'Reminders',draw:remindersPage},
+  reasoning:{label:'Reasoning',icon:'sparkle',title:'Reasoning',draw:reasoningPage},
+  characters:{label:'Characters',icon:'bunny',title:'Companion Collection',draw:charactersPage},
+  settings:{label:'Settings',icon:'settings',title:'Settings',draw:settingsPage},
+  more:{label:'More',icon:'ellipsis',title:'All of LUMI',draw:morePage}
+}
+const phoneTabs=[['today','Today'],['life','Life'],['journal','Journal'],['reminders','Remind'],['more','More']]
+const inMore=['calendar','tasks','focus','reasoning','characters','settings']
+// The floating button stays off pages that already have their own add button in reach.
+const withQuickAdd=['today','life','more']
+
+const app=document.getElementById('app'),wideQuery=matchMedia('(min-width: 1000px)')
+const routeTab=()=>{const name=location.hash.replace(/^#\/?/,'');return pages[name]?name:null}
+const asked=new URLSearchParams(location.search).get('tab')
+let records=[],day=localDay(),tab=routeTab()??(pages[asked]?asked:'today'),work='',registration,focus=readFocus(localStorage.getItem('lumi-focus-v1'))
+
+// ---- Shared page context ---------------------------------------------------------------
+const channel='BroadcastChannel'in window?new BroadcastChannel('lumi-records'):null
+/** Writes only what changed, then updates the copy in memory, so large albums stay quick. */
+async function save(changed){
+  if(!changed.length)return
+  await putMany(changed)
+  const map=new Map(records.map(r=>[r.id,r]))
+  for(const r of changed){const old=map.get(r.id);if(!old||r.updatedAt>old.updatedAt||(r.updatedAt===old.updatedAt&&r.deleted&&!old.deleted))map.set(r.id,r)}
+  use([...map.values()]);channel?.postMessage('changed')
+}
+function use(next){records=next;render();void push.update(records)}
+const reload=async()=>use(await all())
+const ctx={
+  records:()=>records,day:()=>day,tab:()=>tab,wide:()=>wideQuery.matches,photoWork:()=>work,
+  render,reload,all,save,viewSwitch,
+  setDay(next){day=next;render()},
+  go(name,section){
+    if(name!==tab){
+      if(tab==='focus')leaveFocus()
+      if(name==='today')day=localDay()
+      tab=name;history.pushState(null,'','#/'+name);setMood('idle');render()
+      document.querySelector('.main')?.scrollTo(0,0);scrollTo(0,0)
+    }else render()
+    if(section)document.getElementById('section-'+section)?.scrollIntoView({block:'start'})
+    if(name==='settings')void readStorage(ctx)
+  },
+  remove:list=>save(list.map(tombstone)),
+  /** Undo: writes the earlier content back as a newer version so the deletion does not win a sync. */
+  restore:list=>save(list.map(r=>({...r,deleted:undefined,updatedAt:Math.max(Date.now(),(records.find(x=>x.id===r.id)?.updatedAt??0)+1)}))),
+  saveActivity:value=>save([activityRecord(value)]),
+  focusState:()=>focus,
+  focus:()=>({running:!!focus.until&&focusRemaining(focus)>0,paused:!focus.until&&!!focus.paused}),
+  async controlFocus(action,seconds){
+    const next=stepFocus(focus,action,seconds,records)
+    focus=next.state;localStorage.setItem('lumi-focus-v1',JSON.stringify(focus))
+    if(next.changes.length)await save(next.changes);else render()
+  },
+  openTool(name){showTool(name);this.go('today');document.querySelector('.area-tools')?.scrollIntoView({block:'start',behavior:'smooth'})}
+}
+
+// ---- Shell -----------------------------------------------------------------------------
+function statusChip(){
+  const s=syncState(),state=!navigator.onLine?['offline','Offline']:s.running?['busy','Syncing…']:s.conflict?['warn','Needs a choice']:s.enabled?['ok','Synced']:['','On this device']
+  return '<button type="button" class="chip-status '+state[0]+'" data-tab="settings" data-section="sync" title="'+esc(s.last?'Last synced '+whenSynced(s.last):'Not synced yet')+'"><i></i>'+state[1]+'</button>'
+}
+function morePage(){
+  return '<div class="more-grid">'+inMore.map(id=>'<button type="button" class="card" data-tab="'+id+'">'+icon(pages[id].icon,26,1.7)+'<strong>'+pages[id].label+'</strong></button>').join('')+'</div>'
+}
+function render(){
+  const page=pages[tab],home=tab==='today'
+  const nav=Object.entries(pages).filter(([id])=>id!=='more').map(([id,p])=>'<button type="button" data-tab="'+id+'" data-key="nav-'+id+'"'+(id===tab?' class="active" aria-current="page"':'')+'>'+icon(p.icon,20,1.8)+'<span>'+p.label+'</span></button>').join('')
+  const side=tab==='tasks'?'<button type="button" class="btn primary" data-new-task="">'+icon('plus',17)+'New task</button>':''
+  patch(app,'<div class="shell page-'+tab+'"><header class="topbar"><div class="brand"><span class="brand-mark">'+icon('sparkle',24,1.9)+'</span><b>LUMI</b><small>cognitive companion</small></div>'+statusChip()+'</header>'+
+    '<div class="body"><nav class="sidebar" aria-label="Main navigation"><div>'+nav+'</div><div class="side-art" aria-hidden="true"></div></nav>'+
+    '<main class="main" data-key="main-'+tab+'"><div class="page">'+(tab==='focus'?'<h1 class="sr">Focus</h1>':'<div class="page-head'+(home?' home-head':'')+'"><span class="page-icon">'+icon(page.icon,22,1.8)+'</span><div><h1>'+page.title+'</h1>'+(['today','life','journal','calendar'].includes(tab)?'<small>'+esc(prettyDay(home?localDay():day,{weekday:'long',month:'long',day:'numeric'}))+'</small>':'')+'</div>'+side+'</div>')+page.draw(ctx)+'</div></main>'+
+    (home?companionPanel(records,localDay()):'')+'</div>'+
+    '<nav class="tabs" aria-label="Navigation">'+phoneTabs.map(([id,label])=>{const on=id===tab||(id==='more'&&inMore.includes(tab));return '<button type="button" data-tab="'+id+'"'+(on?' class="active" aria-current="page"':'')+'>'+icon(pages[id].icon,22,1.8)+'<span>'+label+'</span></button>'}).join('')+'</nav>'+
+    (withQuickAdd.includes(tab)?'<button type="button" class="fab" data-quick aria-label="Add something">'+icon('plus',26,2.2)+'</button>':'')+
+    '<input hidden id="photo-file" type="file" accept="image/*" multiple><input hidden id="camera-file" type="file" accept="image/*" capture="environment"></div>')
+  document.title=(home?'':page.title+' · ')+'LUMI'
+  drawPortraits(app)
+}
+function openQuickAdd(){
+  const target=['life','journal','calendar'].includes(tab)?day:localDay()
+  const items=[['camera','camera','Take photo'],['upload','image','Add photos'],['task','check','New task'],['reminder','bell','Reminder'],['water','droplet','250 mL water'],['letter','letter','Write a letter']]
+  const d=openDialog({
+    className:'sheet',label:'Add something',
+    draw:()=>dialogHead('Add to '+(target===localDay()?'today':prettyDay(target)))+'<div class="quick-grid">'+items.map(([id,name,label])=>'<button type="button" data-add="'+id+'"><span>'+icon(name,24,1.7)+'</span>'+label+'</button>').join('')+'</div>',
+    onClick:async b=>{
+      const kind=b.dataset.add;if(!kind)return
+      d.finish();day=target
+      if(kind==='camera')document.querySelector('#camera-file').click()
+      if(kind==='upload')document.querySelector('#photo-file').click()
+      if(kind==='task')openTaskDialog(ctx,{day:target})
+      if(kind==='reminder'){ctx.go('reminders');document.querySelector('#reminder-form [name=title]')?.focus()}
+      if(kind==='letter')ctx.go('journal')
+      if(kind==='water'){const record=make('water',{day:localDay(),ml:250,start:Date.now()});await save([record]);toast('250 mL logged',{action:'Undo',onAction:()=>void ctx.remove([record])})}
+    }
+  })
+}
+async function addPhotos(files){
+  if(work||!files.length)return
+  // Remember the day now: the person may browse to another day while a photo is processed.
+  const photoDay=day;let saved=0,kept=0,failed=0
+  try{
+    const ai=await import('./ai.js')
+    for(const file of files){
+      work='Preparing photo '+(saved+failed+1)+' of '+files.length+'…';render()
+      try{const p=await ai.capture(file);await save([make('photo',{...p,day:photoDay,caption:''})]);saved++;if(p.fallback)kept++}catch{failed++}
+    }
+  }catch{failed=files.length-saved}
+  finally{work='';render()}
+  toast(saved?saved+' saved for '+prettyDay(photoDay)+(kept?' ('+kept+' kept as the full photo)':'')+(failed?', '+failed+' could not be read':''):'These pictures could not be added. Try a JPEG or PNG.',{error:!saved})
+}
+
+// ---- Events ----------------------------------------------------------------------------
+const report=err=>toast(errorText(err),{error:true,time:5000})
+app.addEventListener('click',async event=>{
+  const chip=event.target.closest('[data-edit-task]'),b=chip??event.target.closest('button')
+  try{
+    if(!b){
+      // The whole task row opens the editor, like the Windows list.
+      const row=event.target.closest('[data-open-task]'),task=row&&tasksOf(records).find(t=>t.id===row.dataset.openTask)
+      if(task)openTaskDialog(ctx,{task});return
+    }
+    const d=b.dataset
+    if(d.tab){ctx.go(d.tab,d.section);return}
+    if('quick'in d){openQuickAdd();return}
+    if('newTask'in d){openTaskDialog(ctx,{day:d.newTask||undefined});return}
+    if(d.editTask){const task=tasksOf(records).find(t=>t.id===d.editTask);if(task)openTaskDialog(ctx,{task});return}
+    if(d.deleteTask){
+      const r=records.find(x=>x.type==='task'&&!x.deleted&&x.data.task?.id===d.deleteTask);if(!r)return
+      if(await ask({title:'Delete this task?',text:'“'+r.data.title+'” and the record of how its priority was decided are removed.',confirm:'Delete task',danger:true})){await ctx.remove([r]);toast('Task deleted',{action:'Undo',onAction:()=>void ctx.restore([r])})}
+      return
+    }
+    if(b.id==='camera'){document.querySelector('#camera-file').click();return}
+    if(b.id==='upload'){document.querySelector('#photo-file').click();return}
+    if(d.exchange){await exchangeClick(b,{records,day,all,reload,render});return}
+    if(Object.keys(d).some(k=>/^(daily|growth|insight)/.test(k))&&await dailyMobileClick(b,ctx))return
+    for(const handle of [homeClick,lifeClick,tasksClick,focusClick,remindersClick,reasoningClick,charactersClick,settingsClick,calendarClick])if(await handle(b,ctx,event))return
+  }catch(err){report(err)}
+})
+app.addEventListener('submit',async event=>{
+  event.preventDefault()
+  const form=event.target
+  try{
+    if(['letter-export-form','ics-form'].includes(form.id)){await exchangeSubmit(form,event.submitter,{records,all,render});return}
+    if(form.id==='smart-plan-form'){dailyMobileGenerate(form,records,localDay());render();return}
+    for(const handle of [homeSubmit,lifeSubmit,tasksSubmit,journalSubmit,remindersSubmit,settingsSubmit])if(await handle(form,event.submitter,ctx))return
+  }catch(err){report(err);render()}
+})
+const input=event=>{const target=event.target;if(reasoningInput(target,ctx))return;void tasksInput(target,ctx,event).catch(report)}
+app.addEventListener('input',input)
+app.addEventListener('change',event=>{
+  const target=event.target
+  if(dailyMobileChange(target,records)){render();return}
+  if(target.id==='photo-file'||target.id==='camera-file'){const files=[...target.files];target.value='';void addPhotos(files);return}
+  if(target.localName==='select')input(event)
+})
+for(const type of ['dragstart','dragover','drop','dragend'])app.addEventListener(type,event=>tasksDrag(event,ctx))
+addEventListener('popstate',()=>{if(tab==='focus')leaveFocus();tab=routeTab()??'today';render()})
+addEventListener('lumi-render',render)
+wideQuery.addEventListener('change',render)
+addEventListener('beforeinstallprompt',event=>{event.preventDefault();offerInstall(event)})
+channel?.addEventListener('message',()=>void reload())
+
+// ---- Reminders while LUMI is open ------------------------------------------------------
+let ticking=false
+async function tick(){
+  if(ticking)return
+  ticking=true
+  try{
+    if(!registration||!('Notification'in window)||Notification.permission!=='granted')return
+    const deliver=async()=>{
+      for(const r of dueMobileReminders(await all(),Date.now())){
+        const key='notified:'+r.key;if(localStorage.getItem(key))continue
+        try{await registration.showNotification('LUMI reminder',{body:r.title,tag:r.key,icon:'/icon-192.png'});localStorage.setItem(key,'1')}catch{/* Left unmarked, so the next check tries again. */}
+      }
+    }
+    if(navigator.locks)await navigator.locks.request('lumi-reminders',deliver);else await deliver()
+  }finally{ticking=false}
+}
+connectSync({busy:()=>!!work,synced:use,changed:render,registration:()=>registration})
+addEventListener('online',()=>{render();void tick();wakeSync()})
+addEventListener('offline',render)
+// Dates, "today" labels and overdue marks follow the clock even if LUMI stays open overnight.
+let shownDay=localDay()
+function clock(){
+  const now=localDay()
+  if(now!==shownDay){if(day===shownDay)day=now;shownDay=now;render()}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();void tick();wakeSync()}})
+setInterval(()=>{clock();void tick()},30000)
+setInterval(()=>{if(tab==='focus'&&!document.hidden)tickFocus(ctx)},250)
+addEventListener('pagehide',stopSync)
+
+applySkin()
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(r=>{registration=r;void tick()}).catch(()=>{})
+reload().then(()=>{if(tab==='settings')void readStorage(ctx)}).catch(()=>{render();toast('This browser is not letting LUMI store data. Check private browsing or site settings.',{error:true,time:8000})})

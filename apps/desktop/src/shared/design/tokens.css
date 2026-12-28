@@ -1,0 +1,76 @@
+/* LUMI design tokens: the single palette, type, shape and motion source for the
+   Windows app, the desktop-width web app and the phone app.
+   Values were taken from the computed styles of the shipped Windows skins.
+   Component files read these names; do not add new hard-coded theme colors. */
+
+:where(:root,.l3-app,.lumi-choice-popover){
+  /* Status colors keep one meaning in both skins. Text on each pair is at least 4.5:1. */
+  --lumi-urgent-bg:#fbdbe8;--lumi-urgent-ink:#93386a;
+  --lumi-high-bg:#fae7f1;--lumi-high-ink:#9c4a7b;
+  --lumi-medium-bg:#ffefce;--lumi-medium-ink:#80602c;
+  --lumi-low-bg:#e3f2ff;--lumi-low-ink:#3f6b9c;
+  --lumi-ok:#719d84;--lumi-ok-bg:#e3f1e8;--lumi-ok-ink:#2f6449;
+  --lumi-warn-bg:#fff4dc;--lumi-warn-line:#e6cf9b;--lumi-warn-ink:#76591f;
+  --lumi-danger-bg:#fbeef1;--lumi-danger-line:#e2bcc7;--lumi-danger-ink:#93405a;
+  --lumi-water-bg:#e0f3ff;--lumi-water-ink:#2f5f7f;--lumi-water-fill:#86c4e6;
+  --lumi-gold:#e6b75a;--lumi-gold-bg:#fff0cb;
+
+  --lumi-font:LumiNunito,'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+  --lumi-text-xs:11px;--lumi-text-s:12px;--lumi-text-m:13px;--lumi-text-l:15px;
+  --lumi-gap-s:6px;--lumi-gap:10px;--lumi-gap-l:14px;
+
+  /* One motion vocabulary. Movement explains a change; it never delays an action. */
+  --lumi-fast:.12s;--lumi-base:.18s;--lumi-slow:.28s;--lumi-enter:.34s;
+  --lumi-ease:cubic-bezier(.2,.8,.2,1);
+  --lumi-spring:cubic-bezier(.34,1.42,.5,1);
+}
+
+/* Soft Minimal */
+:where(.skin-refined,[data-skin='refined']){
+  --lumi-desk:#fbf9fc;
+  --lumi-canvas:#f6f3f8;--lumi-canvas-image:none;--lumi-canvas-size:auto;
+  --lumi-rail:#f0ecf5;--lumi-rail-image:none;--lumi-rail-line:transparent;
+  --lumi-surface:#fffefd;--lumi-surface-image:none;--lumi-surface-size:auto;
+  --lumi-soft:#f1edf5;--lumi-sunken:#ede7f2;--lumi-hover:#e8e1ef;
+  --lumi-selected:#eae3f3;--lumi-selected-line:#b5a5cc;--lumi-selected-ink:#534267;
+  --lumi-ink:#383344;--lumi-heading:#41384e;--lumi-ink-soft:#5a4f6a;--lumi-muted:#6c6479;--lumi-faint:#9f98a8;
+  --lumi-border:#cfc5dc;--lumi-line:#e6dfec;
+  --lumi-primary:#806b96;--lumi-primary-hover:#6f5a85;--lumi-on-primary:#fff;
+  --lumi-accent:#8b76a0;--lumi-accent-ink:#6f5a8a;--lumi-icon:#817394;--lumi-icon-active:#78618f;
+  --lumi-header-line:#a79ab9;--lumi-header-fill:#e6e0f2;--lumi-header-ink:#514465;--lumi-header-muted:#685d7a;
+  --lumi-wave:url('../../renderer/src/assets/lumi-header-wave-refined.svg');--lumi-header-texture:none;
+  --lumi-band:transparent;--lumi-band-image:none;--lumi-band-size:auto;--lumi-band-repeat:no-repeat;--lumi-band-position:0 0;--lumi-band-line:transparent;--lumi-band-space:8px;
+  --lumi-portrait:radial-gradient(ellipse at 50% 38%,#f1ebf9,#f8f6fb 75%);
+  --lumi-radius-card:16px;--lumi-radius:10px;--lumi-radius-s:8px;
+  --lumi-shadow:0 2px 4px #3d2e5410,0 6px 18px #3d2e5406;--lumi-shadow-pop:0 16px 45px #33264435;
+  --lumi-font-heading:LumiNunito,'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;--lumi-heading-weight:760;--lumi-heading-spacing:-.018em;
+  --lumi-font-brand:LumiFredoka,LumiNunito,'Segoe UI',sans-serif;--lumi-brand-weight:580;--lumi-brand-spacing:.025em;
+  --lumi-scroll:#c5b9d4;--lumi-theme-color:#e9e3f4;--lumi-backdrop:#30263e65;
+}
+
+/* Paper & Lavender: blue stationery, white sheets, lace and pressed paper. */
+:where(.skin-stationery,[data-skin='stationery']){
+  --lumi-desk:#eef5fc;
+  --lumi-canvas:#f7fafc;--lumi-canvas-image:url('../../renderer/src/assets/lumi-paper-relief.png');--lumi-canvas-size:270px 270px;
+  --lumi-rail:#eaf2fd;--lumi-rail-image:none;--lumi-rail-line:#cbd8eb;
+  --lumi-surface:#fcfdff;--lumi-surface-image:url('../../renderer/src/assets/lumi-paper-relief.png');--lumi-surface-size:250px 250px;
+  --lumi-soft:#eaf3fb;--lumi-sunken:#e6f0f9;--lumi-hover:#d8e8f5;
+  --lumi-selected:#e3eff8;--lumi-selected-line:#9fbdd6;--lumi-selected-ink:#2f4f69;
+  --lumi-ink:#343b50;--lumi-heading:#2f3a4c;--lumi-ink-soft:#3f5a73;--lumi-muted:#586f83;--lumi-faint:#8192ab;
+  --lumi-border:#bccfe0;--lumi-line:#d8e3ed;
+  --lumi-primary:#4d789e;--lumi-primary-hover:#416a8e;--lumi-on-primary:#fff;
+  --lumi-accent:#7296ba;--lumi-accent-ink:#3f6a90;--lumi-icon:#6684a0;--lumi-icon-active:#3f6a90;
+  --lumi-header-line:#aec5df;--lumi-header-fill:#cde0f4;--lumi-header-ink:#2f3a4c;--lumi-header-muted:#4c647b;
+  --lumi-wave:url('../../renderer/src/assets/lumi-header-wave-paper.svg');--lumi-header-texture:url('../../renderer/src/assets/lumi-paper-relief.png');
+  --lumi-band:#cde2f4;--lumi-band-image:url('../../renderer/src/assets/lumi-lace-trim.png'),url('../../renderer/src/assets/lumi-paper-relief.png');--lumi-band-size:54px 22px,270px 270px;--lumi-band-repeat:repeat-x,repeat;--lumi-band-position:bottom left,center;--lumi-band-line:#b2cce3;--lumi-band-space:25px;
+  --lumi-portrait:url('../../renderer/src/assets/lumi-paper-relief.png') center/270px 270px,repeating-linear-gradient(90deg,transparent 0 8px,#91b3da22 8px 16px),repeating-linear-gradient(0deg,#eaf3fc 0 8px,#dfebf7 8px 16px);
+  --lumi-radius-card:10px;--lumi-radius:8px;--lumi-radius-s:6px;
+  --lumi-shadow:0 2px 5px #46618b12;--lumi-shadow-pop:0 16px 40px #36546f38;
+  --lumi-font-heading:Georgia,'Songti SC','SimSun',serif;--lumi-heading-weight:600;--lumi-heading-spacing:-.015em;
+  --lumi-font-brand:LumiNunito,'Segoe UI',sans-serif;--lumi-brand-weight:900;--lumi-brand-spacing:-.04em;
+  --lumi-scroll:#a6bfd6;--lumi-theme-color:#cde0f4;--lumi-backdrop:#283e5466;
+}
+
+@media(prefers-reduced-motion:reduce){
+  :where(:root,.l3-app,.lumi-choice-popover){--lumi-fast:.01ms;--lumi-base:.01ms;--lumi-slow:.01ms;--lumi-enter:.01ms}
+}

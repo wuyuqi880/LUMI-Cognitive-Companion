@@ -155,13 +155,18 @@
   }
   function character(c,state,id,typing){
     const s=state||{};const fn=id==='cloud'?cloud:id==='rabbit'?rabbit:cat;
-    shadow(c,184,235,id==='cloud'?84:73,11);
+    // Breathing and hops move the body around its ground line; the shadow stays put.
+    const hop=s.hop||0,breath=s.breath||0;
+    shadow(c,184,235,(id==='cloud'?84:73)*(1-Math.min(.22,hop*.013)),11);
+    c.save();
+    if(hop||breath){c.translate(184,240-hop);c.scale(1-breath*.004,1+breath*.011);c.translate(-184,-240)}
     const style=fn(c,s);
     for(let i=0;i<2;i++){const hit=i===0?s.leftPawActive:s.rightPawActive,raw=i===0?s.leftPaw:s.rightPaw;
       const end=typing&&hit&&raw?{x:raw.x,y:Math.min(286,Math.max(230,raw.y))}:style.rest[i];
       paw(c,style.shoulders[i],end,style)}
     if(typing&&s.hindFootActive>.2&&s.hindFoot)ellipse(c,s.hindFoot.x,s.hindFoot.y,10,7,style.color(s.hindFoot.x,s.hindFoot.y));
     if(typing&&s.tailTyping>.25&&s.tailTip)ellipse(c,s.tailTip.x,s.tailTip.y,7,6,style.color(s.tailTip.x,s.tailTip.y));
+    c.restore();
   }
   function scene(c,state,id,theme,movie=false,showKeyboard=true,showMouse=true){
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.save();
@@ -173,9 +178,14 @@
     const c=canvas.getContext('2d');if(!c)return;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(canvas.width/300,canvas.height/240);c.translate(-43,-26);c.scale(1.04,1.04);
     character(c,{headPitch:mood==='thinking'?.2:0,headYaw:mood==='thinking'?.3:0,petHead:mood==='alert'?.15:0,time:0},id,false);c.restore()
   }
+  // Animated portrait: the same framing as portrait(), with a caller-supplied pose.
+  function companion(canvas,id,pose){
+    const c=canvas.getContext('2d');if(!c)return;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(canvas.width/300,canvas.height/240);c.translate(-43,-26);c.scale(1.04,1.04);
+    character(c,pose,id,false);c.restore()
+  }
   function keyboardPreview(canvas,id){
     const c=canvas.getContext('2d');if(!c)return;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(canvas.width/225,canvas.height/94);c.translate(-82,-225);keyboard(c,{keyGlow:{}},id,true);c.restore()
   }
-  global.LumiPetArt={drawScene:scene,drawPortrait:portrait,drawKeyboardPreview:keyboardPreview};
+  global.LumiPetArt={drawScene:scene,drawPortrait:portrait,drawCompanion:companion,drawKeyboardPreview:keyboardPreview};
   global.dispatchEvent(new Event('lumi-pet-art-ready'));
 })(window);
