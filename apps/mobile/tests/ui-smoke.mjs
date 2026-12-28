@@ -119,15 +119,11 @@ const steps={
     const pet='document.querySelector(".float-pet")',out='!!'+pet,atHome='!!document.querySelector("[data-pet-home]")&&!'+pet,handle='.float-pet .float-body'
     const box=()=>l.run('(()=>{const r='+pet+'.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()'),kept=()=>l.run('JSON.parse(localStorage.getItem("lumi-float-pet-v1"))')
     const near=(a,b,what,by=2)=>assert.ok(Math.abs(a-b)<=by,what+': '+a+' instead of '+b),inside=async(w,h,what)=>{const b=await box();assert.ok(b.x>=0&&b.y>=0&&b.x+b.w<=w&&b.y+b.h<=h,what+': '+JSON.stringify(b))}
-    // Faults that are written down but not decided yet: named in the result, gone from it once they are mended.
-    const faults=[],open=(what,check)=>{try{check()}catch{faults.push(what)}}
     await fill(l);await computer(l);await l.go('today');await l.reload();assert.ok(await l.run(atHome))
     // Dragged out of its panel it hangs on the pointer, and stays where it is let go.
     const spot=await l.centre('[data-pet-home]');let held=await l.carry(spot,[620,470])
     assert.ok(await l.run(pet+'.classList.contains("carried")'));await l.rest();let b=await box()
-    near(b.x+b.w/2,620,'near the pointer',b.w*.12);near(b.y+b.h*.55,470,'near the pointer',b.h*.12)
-    // lift() measures the pet while its entrance still shows it at 80 %.
-    open('out of its panel the pet hangs a tenth of its size beside the pointer',()=>{near(b.x+b.w/2,620,'pointer');near(b.y+b.h*.55,470,'pointer')})
+    near(b.x+b.w/2,620,'under the pointer');near(b.y+b.h*.55,470,'under the pointer')
     await held.drop();assert.ok(!await l.run(pet+'.matches(".carried,.leaving,.open")'));assert.ok(await l.run('!!document.querySelector("[data-pet-back]")'),'its panel offers to call it back');assert.equal((await kept()).out,true)
     // The second drag keeps the grip: the pet moves exactly as far as the pointer.
     await l.rest();b=await box();let grip=await l.centre(handle);held=await l.carry(grip,[grip[0]-180,grip[1]+90]);await held.drop();let after=await box();near(after.x-b.x,-180,'moved');near(after.y-b.y,90,'moved')
@@ -160,11 +156,9 @@ const steps={
     await l.run('document.querySelector("[data-pet-home]").scrollIntoView({block:"center"})');await pause(200);f=await l.centre('[data-pet-home]');const scrolled=await l.run('scrollY')
     await l.fingers('touchStart',[[f[0],f[1]]]);await pause(400);for(let i=1;i<=8;i++){await l.fingers('touchMove',[[f[0]+(200-f[0])*i/8,f[1]+(300-f[1])*i/8]]);await pause(16)}
     await l.rest();b=await box();assert.ok(await l.run(out),'a finger that rests picks the pet up')
-    // The touched picture leaves the page when the pet is lifted, so the page no longer hears the finger and the browser ends the drag.
-    open('on a phone the pet stops at the first move of the finger that takes it out of its panel',()=>{near(b.x+b.w/2,200,'finger',b.w*.12);near(b.y+b.h*.55,300,'finger',b.h*.12)})
+    near(b.x+b.w/2,200,'under the finger');near(b.y+b.h*.55,300,'under the finger')
     await l.fingers('touchEnd',[]);await pause(150);assert.equal(await l.run('scrollY'),scrolled);await l.picture('pet-on-a-phone')
     await l.rest();grip=await l.centre(handle);await l.swipe([grip[0],grip[1]],[388,842]);await l.rest();await inside(390,await l.run('document.querySelector("nav.tabs").getBoundingClientRect().top'),'above the phone tabs')
-    return faults.length?'known faults: '+faults.join('; '):''
   },
   async calm(l){
     await l.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await fill(l);await computer(l);await l.go('today');await l.reload();await pause(500)

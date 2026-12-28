@@ -60,12 +60,14 @@ function begin(event,fromHome){
   if(carry||event.button)return
   carry={id:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,fromHome,touch:event.pointerType==='touch',up:false}
   justMoved=false
+  // Lifting redraws the panel and takes the touched picture off the page; from then on only the picture itself hears the finger.
+  if(carry.touch)event.target.addEventListener('touchmove',holdPage,{passive:false})
   if(carry.touch&&fromHome)carry.timer=setTimeout(()=>{if(carry){navigator.vibrate?.(12);lift(carry.x,carry.y)}},240)
 }
 function pickUp(event){if(event.target.closest('.float-body')){if(event.pointerType!=='touch')event.preventDefault();begin(event,false)}}
 function lift(x,y){
   carry.up=true;justMoved=true
-  if(carry.fromHome){place.out=true;draw();const r=el.getBoundingClientRect();carry.dx=r.width/2;carry.dy=r.height*.55;hooks.render()}
+  if(carry.fromHome){place.out=true;draw();carry.dx=el.offsetWidth/2;carry.dy=el.offsetHeight*.55;hooks.render()}
   else{const r=el.getBoundingClientRect();carry.dx=carry.x-r.left;carry.dy=carry.y-r.top}
   el.classList.add('carried');moveTo(x-carry.dx,y-carry.dy)
 }
@@ -99,7 +101,8 @@ function drop(event){
 addEventListener('pointerup',event=>{if(event.pointerId===carry?.id)drop(event)})
 addEventListener('pointercancel',event=>{if(event.pointerId===carry?.id)drop()})
 // Once lifted by a finger, the page must not scroll underneath.
-document.addEventListener('touchmove',event=>{if(carry?.up)event.preventDefault()},{passive:false})
+function holdPage(event){if(carry?.up)event.preventDefault()}
+document.addEventListener('touchmove',holdPage,{passive:false})
 document.addEventListener('contextmenu',event=>{if(carry?.touch)event.preventDefault()})
 addEventListener('resize',settle)
 
