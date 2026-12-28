@@ -21,8 +21,8 @@
  --ad-accent:var(--u6-accent);--ad-selection:var(--u6-selected);--ad-border:var(--u6-border);
  --l3-line:var(--u6-border);--l3-tint:var(--u6-soft);--l3-accent:var(--u6-selected);--l3-muted:var(--u6-muted);
 }
-.l3-app :is(.u2,.u3,.life-panel,.life-view,.lumi-journal){color:var(--u6-ink)}
-.l3-app :is(.u2-strip,.u2-group,.u2-manager form,.life-panel,.life-view){background:var(--u6-surface);border:1px solid var(--u6-border);border-radius:var(--u6-radius);box-shadow:var(--u6-shadow)}
+.l3-app :is(.u2,.u3,.life-view,.lumi-journal){color:var(--u6-ink)}
+.l3-app :is(.u2-manager form,.life-view){background:var(--u6-surface);border:1px solid var(--u6-border);border-radius:var(--u6-radius);box-shadow:var(--u6-shadow)}
 .l3-app .u2 .u2-paper{background:var(--u6-paper);border-color:var(--u6-border)}
 .l3-app .u2 article,.l3-app .u3-stats{background:var(--u6-soft)}
 .l3-app .u2 button:not(.task-check){color:var(--u6-ink)}
@@ -31,15 +31,15 @@
 .l3-app .u2 button.u2-add,.l3-app .u2 button.u2-add:hover{background:var(--u6-primary);color:white}
 .l3-app .u2 button.u2-add:hover{background:var(--u6-primary-hover)}
 .l3-app .u2 :is(h3 small,.u2-week span:not(.marked)){background:var(--u6-soft);color:var(--u6-muted)}
-.l3-app .u2 :is(small,p,label),.l3-app .life-panel small,.l3-app .lumi-journal small{color:var(--u6-muted)}
+.l3-app .u2 :is(small,p,label),.l3-app .lumi-journal small{color:var(--u6-muted)}
 .l3-app .u2-manager :is(input:not([type=checkbox]),select,textarea),.l3-app .u3 input{border:1px solid var(--u6-border);background:var(--u6-surface);color:var(--u6-ink)}
 .l3-app .u2-manager input[type=checkbox]{accent-color:var(--u6-accent)}
-.l3-app .u3 button:not(.task-check):not(.lp-task-name),.l3-app .life-panel button,.l3-app .life-view button{background:var(--u6-soft);color:var(--u6-ink);border-radius:var(--u6-radius)}
-.l3-app .u3 button:not(.task-check):not(.lp-task-name):hover,.l3-app .life-panel button:hover,.l3-app .life-view button:hover{background:var(--u6-hover);color:var(--u6-ink)}
-.l3-app .u3 button:not(.task-check):is([aria-pressed=true],.u3-add),.l3-app .u3 .u3-week button:not(.task-check):not(.lp-task-name):is([aria-pressed=true],:hover),.l3-app .life-panel .life-add,.l3-app .lumi-journal .journal-save{background:var(--u6-primary);color:#fff}
-.l3-app .u3 button.u3-add:hover,.l3-app .life-panel .life-add:hover,.l3-app .lumi-journal .journal-save:hover{background:var(--u6-primary-hover);color:white}
-.l3-app .life-panel .journal-open{background:var(--u6-soft);border:1px solid var(--u6-border);color:var(--u6-ink)}
-.l3-app .life-panel .journal-open:hover{background:var(--u6-hover)}
+.l3-app .u3 button:not(.task-check):not(.lp-task-name),.l3-app .life-view button{background:var(--u6-soft);color:var(--u6-ink);border-radius:var(--u6-radius)}
+.l3-app .u3 button:not(.task-check):not(.lp-task-name):hover,.l3-app .life-view button:hover{background:var(--u6-hover);color:var(--u6-ink)}
+.l3-app .u3 button:not(.task-check):is([aria-pressed=true],.u3-add),.l3-app .u3 .u3-week button:not(.task-check):not(.lp-task-name):is([aria-pressed=true],:hover),.l3-app .lumi-journal .journal-save{background:var(--u6-primary);color:#fff}
+.l3-app .u3 button.u3-add:hover,.l3-app .lumi-journal .journal-save:hover{background:var(--u6-primary-hover);color:white}
+
+
 .l3-app .u3-water{background:linear-gradient(var(--u6-soft),var(--u6-surface) 75%);border-color:var(--u6-border);border-radius:var(--u6-radius)}
 .l3-app .u3 .lp-time-events article:not(:last-child):after{background:var(--u6-line)}
 .l3-app .u3-week i:not(.blue):not(.green):not(.gold){background:var(--u6-accent)}
@@ -50,13 +50,13 @@
 .l3-app .lumi-dialog-close:hover{background:var(--u6-hover)}
 .l3-app .l3-archive-dialog .l3-consent-title{display:flex;align-items:center;justify-content:space-between}
 .life-caption{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.life-caption input{flex:1;min-width:120px}
-.l3-app .life-gallery:empty{display:none}
-.l3-app .life-panel button:disabled,.l3-app .life-view button:disabled{opacity:.55;cursor:default}
-.l3-app.skin-stationery :is(.life-panel,.u2-group,.u2-strip){background-image:var(--pl-relief);background-size:240px 240px}
+
+.l3-app .life-view button:disabled{opacity:.55;cursor:default}
+.l3-app.skin-stationery :is(.u2-group){background-image:var(--pl-relief);background-size:240px 240px}
 .l3-app .l3-portrait-action,.l3-app .l3-portrait-action:hover,.l3-app .l3-portrait-action:active{background:transparent!important;box-shadow:none;transition:transform var(--lumi-base) var(--lumi-ease);overflow:visible}
 .l3-app .l3-portrait-action:hover{transform:translateY(-3px)}
 .l3-app .l3-portrait-action:active{transform:translateY(0)}
-.l3-app :is(.l3-main:not(.l3-page-focus),.l3-nav-items,.l3-companion,.l3-calendar-details,.lp-timeline,.u2-scroll,.life-gallery,.lumi-journal,.lumi-journal textarea,.journal-spread aside,.journal-photos,.l3-quick-feed,.l3-quick-task-body){scrollbar-color:var(--u6-scroll) transparent;scrollbar-width:thin}
+.l3-app :is(.l3-main:not(.l3-page-focus),.l3-nav-items,.l3-companion,.l3-calendar-details,.lp-timeline,.u2-scroll,.lumi-journal,.lumi-journal textarea,.journal-spread aside,.journal-photos,.l3-quick-feed,.l3-quick-task-body){scrollbar-color:var(--u6-scroll) transparent;scrollbar-width:thin}
 .l3-app :is(button,input,textarea,select):focus-visible,.lumi-choice-popover button:focus-visible{outline:2px solid var(--u6-accent);outline-offset:2px}
 .l3-app .lp-lane.drop{background:var(--u6-selected);border-color:var(--u6-accent);outline-color:var(--u6-accent)}
 .l3-app :is(.lp-lane-empty,.lp-board-card,.lp-card-footer select,.lp-time-events article){border-color:var(--u6-border)}
@@ -143,24 +143,18 @@
 .l3-app.skin-stationery :is(.l3-chat-utility button,.l3-chat-routing select,.l3-chat-options button){color:var(--u6-ink);border-color:var(--u6-border)}
 .l3-app.skin-stationery :is(.l3-live-launch,.l3-live-trigger,.l3-live-toggle){background:var(--u6-soft);border-color:var(--u6-accent);color:var(--u6-ink);box-shadow:none}
 .l3-app .u2 .u2-paper{background:var(--u6-soft);border-color:var(--u6-line)}
-.l3-app .u2-memo-home{flex-wrap:wrap;align-content:flex-start;align-items:center}
-.u2-memo-list{flex:1 0 100%;display:grid;gap:5px;min-width:0}
-.l3-app .u2 .u2-memo-list .u2-note{max-width:none;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;line-height:1.45;padding:8px 10px}
-.l3-app .u2-memo-list:empty{display:none}
 .l3-app .journal-dot{background:var(--u6-accent)}
 
 .l3-app.skin-stationery:not(.is-pet) .l3-live-quick .l3-live-quick-button{background:var(--u6-soft);border-color:var(--u6-accent);color:var(--u6-ink);box-shadow:none}
 .l3-app.skin-stationery .l3-live-quick .l3-live-quick-button:hover{background:var(--u6-hover)}
 
-.life-sync{display:grid;gap:7px;border-top:1px solid var(--u6-line);padding-top:8px}.life-sync form{display:grid;gap:7px}.life-sync label{display:grid;gap:3px;font-size:12px}.life-sync-reminder{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--u6-soft);padding:8px;border-radius:9px;overflow-wrap:anywhere}
 
-.u2-shared{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--u6-soft);padding:7px 10px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 
 
 /* Blue stationery palette: semantic reasoning and reminder surfaces. */
 .l3-app.skin-stationery:not(.is-pet) :is(.l3-rule-list code,.l3-rule-list span,.l3-context-card p,.l3-context-card small,.l3-decision-score span,.l3-decision-score b,.l3-decision-score strong){color:var(--u6-ink)}
-.l3-app:not(.is-pet) :is(.l3-reminder-row,.l3-reminder-chips button,.l3-reminder-add>button,.u2-memo-list .u2-note,.u2-memos .u2-note){background:var(--u6-soft);color:var(--u6-ink);border-color:var(--u6-border)}
+.l3-app:not(.is-pet) :is(.l3-reminder-row,.l3-reminder-chips button,.l3-reminder-add>button){background:var(--u6-soft);color:var(--u6-ink);border-color:var(--u6-border)}
 .l3-app.skin-stationery:not(.is-pet) :is(.l3-reminder-row small,.l3-chat-star,.l3-chat-utility button,.l3-chat-options button){color:var(--u6-ink)}
 .l3-app.skin-stationery:not(.is-pet) .l3-chat-form{border-color:var(--u6-border)}
 .l3-app.skin-stationery:not(.is-pet) .l3-chat-form button:not(.recording){background:var(--u6-hover);border-color:var(--u6-border);color:var(--u6-ink)}

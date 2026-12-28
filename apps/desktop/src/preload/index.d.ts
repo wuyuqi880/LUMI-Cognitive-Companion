@@ -70,7 +70,8 @@ interface LumiDesktopAPI {
   onLifeSyncStatus:(listener:(s:import('../shared/sync-session').SyncStatus)=>void)=>()=>void
   lifeSyncExtras:()=>Promise<import('../shared/life-sync').SyncRecord[]>
   lifeSyncReminder:(title:string,dueAt:number)=>Promise<void>
-  lifeSyncDone:(id:string)=>Promise<void>
+  lifeSyncDone:(id:string,done?:boolean)=>Promise<void>
+  lifeSyncChange:(id:string,dueAt:number|null)=>Promise<void>
   lifeDetect:(pixels:Float32Array)=>Promise<import('../shared/life').PhotoKind>
   lifeOriginal:(id:string)=>Promise<string|null>
   journalList:()=>Promise<import('../shared/life').JournalEntry[]>

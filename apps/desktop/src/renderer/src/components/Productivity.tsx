@@ -97,7 +97,7 @@ export function FocusClock({focus,onAction,pet}:{focus:FocusState;onAction:(acti
   const scene=<div className={'lp-focus-wrap'+(immersive?' immersive':'')}>
     <section className={'lp-spotlight light-'+light+(running?' running':'')} aria-label="Spotlight focus timer" onClick={()=>{if(menu)setMenu(false)}}>
       <div className="lp-light" aria-hidden="true"/><div className="lp-beam" aria-hidden="true"/>
-      <header><span className="lp-light-status"><i/>{running?'Focusing':paused?'Paused':ended?'Session complete':'Focus room'}</span><button className="lp-ghost" onClick={()=>setImmersive(!immersive)}>{immersive?'Exit immersive':'Immersive'}</button></header>
+      <header><span className="lp-light-status"><i/>{running?'Focusing':paused?'Paused':ended?'Session complete':'Focus room'}</span><button className="lp-ghost" onClick={()=>setImmersive(!immersive)}><Icon name={immersive?'shrink':'expand'} size={14}/>{immersive?'Exit immersive':'Immersive'}</button></header>
       <div className="lp-clock-core"><div className="lp-clock" role="timer" aria-label={clock}>{clock}</div><p>{ended?'Time for a little break.':paused?'Take your time.':running?'One thing at a time.':'Ready when you are.'}</p>
       </div>
       <div className="lp-focus-controls">

@@ -256,7 +256,7 @@
 .l3-character-card strong{font-size:12px;font-weight:900}
 .l3-character-card span{font-size:10px;line-height:1.4;text-align:center}
 .l3-character-card em{font-size:10px;color:#997328;font-weight:900;font-style:normal}
-.l3-setting-label{margin:16px 0 10px!important;font-size:15px;font-weight:900}
+.l3-setting-label{font-size:15px;font-weight:900}
 .l3-style-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
 .l3-style-choice{border:2px solid #b5a7df;border-radius:18px;background:#fff;padding:11px 6px;display:flex;align-items:center;flex-direction:column;gap:8px}
 .l3-style-choice.selected{background:#f4eaff;border-color:#7663c4}

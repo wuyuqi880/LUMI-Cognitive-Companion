@@ -40,46 +40,26 @@ export function useActivities(active:boolean){
   }
   return {entries,clock,busy,error,change}
 }
-type Log=ReturnType<typeof useActivities>
+export type ActivityLog=ReturnType<typeof useActivities>
+type Log=ActivityLog
 const time=(t:number)=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
 const duration=(ms:number)=>ms===0?'0 min':ms<60000?Math.floor(ms/1000)+' sec':Math.floor(ms/60000)+' min'
 
-export function Water({log,today}:{log:Log;today:string}):React.JSX.Element {
-  const {target,water,rows}=dayLog(log.entries,today,log.clock)
-  const last=rows.filter(r=>r.kind==='water').at(-1)
-  const [amount,setAmount]=useState('250')
-  const [goal,setGoal]=useState('')
-  const [editing,setEditing]=useState(false)
-  const percent=Math.min(100,100*water/target)
-  return <section className="u3 u3-water">
-    <header><Icon name="droplet" size={18}/><strong>Water today</strong><button onClick={()=>{setGoal(String(target));setEditing(!editing)}}>{editing?'Cancel':'Edit goal'}</button></header>
-    {editing&&<form onSubmit={e=>{e.preventDefault();void log.change({kind:'target',ml:Number(goal)}).then(ok=>{if(ok)setEditing(false)})}}>
-      <input aria-label="Daily target in mL" required type="number" min="1" max="20000" value={goal} onChange={e=>setGoal(e.target.value)}/> mL
-      <button disabled={log.busy}>Save</button>
-    </form>}
-    <div className="u3-meter">
-      <svg width="92" height="104" viewBox="0 0 100 110" aria-label={Math.round(percent)+'% of daily goal'} role="img">
-        <defs><clipPath id="cup"><path d="M15 17 Q50 28 85 17 L75 91 Q50 104 25 91Z"/></clipPath></defs>
-        <ellipse cx="50" cy="98" rx="32" ry="5" fill="#e8e3f3"/>
-        <path d="M12 13 L23 93 Q50 106 77 93 L88 13" stroke="var(--u6-accent, #998bbd)" fill="#f6fbff" strokeWidth="2"/>
-        <g clipPath="url(#cup)"><g className="u3-fill" style={{transform:'translateY('+(103-percent*.8)+'px)'}}>
-          <path fill="#9ed6ee" d="M0 0Q25 -8 50 0T100 0V100H0Z"/>
-          <path fill="#64add7" opacity=".5" d="M0 4Q25 12 50 4T100 4V100H0Z"/>
-          <circle cx="41" cy="17" r="3" fill="white"/><circle cx="58" cy="30" r="2" fill="white"/>
-        </g></g>
-        <ellipse cx="50" cy="13" rx="38" ry="8" fill="#eef5ff" stroke="var(--u6-accent, #998bbd)" strokeWidth="2"/>
-        <path d="M25 27L30 63" stroke="white" strokeWidth="5" strokeLinecap="round"/>
+/** The glass that fills with the day's water; shared by Home and the calendar. */
+export function WaterGlass({percent}:{percent:number}):React.JSX.Element {
+  return <svg className="lc-glass" width="92" height="104" viewBox="0 0 100 110" aria-label={Math.round(percent)+'% of daily goal'} role="img">
+      <defs><clipPath id="cup"><path d="M15 17 Q50 28 85 17 L75 91 Q50 104 25 91Z"/></clipPath></defs>
+      <ellipse cx="50" cy="98" rx="32" ry="5" fill="#e8e3f3"/>
+      <path d="M12 13 L23 93 Q50 106 77 93 L88 13" stroke="var(--u6-accent, #998bbd)" fill="#f6fbff" strokeWidth="2"/>
+      <g clipPath="url(#cup)"><g className="u3-fill" style={{transform:'translateY('+(103-percent*.8)+'px)'}}>
+        <path fill="#9ed6ee" d="M0 0Q25 -8 50 0T100 0V100H0Z"/>
+        <path fill="#64add7" opacity=".5" d="M0 4Q25 12 50 4T100 4V100H0Z"/>
+        <circle cx="41" cy="17" r="3" fill="white"/><circle cx="58" cy="30" r="2" fill="white"/>
+      </g></g>
+      <ellipse cx="50" cy="13" rx="38" ry="8" fill="#eef5ff" stroke="var(--u6-accent, #998bbd)" strokeWidth="2"/>
+      <path d="M25 27L30 63" stroke="white" strokeWidth="5" strokeLinecap="round"/>
 
-      </svg>
-      <div><b>{water} mL</b><small>of {target} mL</small><small>{water>=target?'Goal reached':(target-water)+' mL to go'}</small></div>
-    </div>
-    <div className="u3-sizes">{[150,250,500].map(n=><button key={n} aria-pressed={amount===String(n)} onClick={()=>setAmount(String(n))}>{n}</button>)}</div>
-    <form onSubmit={e=>{e.preventDefault();void log.change({kind:'water',ml:Number(amount)})}}>
-      <input aria-label="Water in mL" type="number" required min="1" max="20000" value={amount} onChange={e=>setAmount(e.target.value)}/> mL
-      <button className="u3-add" disabled={log.busy}>Log water</button>
-    </form>
-    {last&&<button className="u3-undo" disabled={log.busy} onClick={()=>void log.change(last.id)}>Undo last glass ({last.ml} mL)</button>}
-  </section>
+  </svg>
 }
 
 type TimedTask=ProductivityTask & {completedAt?:string}

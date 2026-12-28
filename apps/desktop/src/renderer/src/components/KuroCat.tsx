@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { CompanionPose } from '../../../shared/design/companion-motion'
+import { keyboards } from '../../../shared/design/catalog'
 
 export type CompanionSkin = 'rabbit' | 'kurocat' | 'cloud'
 export type KeyboardSkin = 'lavender' | 'matcha' | 'midnight'
-export const keyboardSkins: {id:KeyboardSkin;label:string;description:string}[] = [
-  {id:'lavender',label:'Lavender Cream',description:'Lavender case, cream keycaps'},
-  {id:'matcha',label:'Matcha Milk',description:'Sage case, warm ivory keycaps'},
-  {id:'midnight',label:'Midnight Blue',description:'Slate case, periwinkle accents'}
-]
+export const keyboardSkins: {id:KeyboardSkin;label:string;description:string}[] = keyboards.map(k=>({id:k.id,label:k.name,description:k.about}))
 
 type PetMode = 'panel' | 'pet'
 

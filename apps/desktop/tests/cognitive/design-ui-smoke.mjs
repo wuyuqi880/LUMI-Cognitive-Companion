@@ -18,7 +18,7 @@ const strangers=skin=>{
     const [r,g,b]=m.slice(1,4).map(n=>n/255),high=Math.max(r,g,b),low=Math.min(r,g,b),strength=high-low;if(strength<.035)return null
     return {angle:(((high===r?((g-b)/strength)%6:high===g?(b-r)/strength+2:(r-g)/strength+4)*60)+360)%360,strength}
   }
-  const own='.l3-priority,.l3-event-chip,.u3-shortcut,.l3-day-mood,.water,.u3-water,.focus .u3-symbol,.lp-focus-wrap,.l3-insight-art,.life-stack,.l3-side-cloud,.daily-charm,.l3-preview,[data-skin],.u3-week i,.l3-env-status.sim,.task-overdue,.l3-message.user,.l3-voice-error,.lumi-keyboard-preview,.l3-window-small'
+  const own='.l3-priority,.l3-event-chip,.u3-shortcut,.l3-day-mood,.water,.u3-water,.focus .u3-symbol,.lp-focus-wrap,.l3-insight-art,.life-stack,.l3-side-cloud,.daily-charm,.l3-preview,[data-skin],.u3-week i,.lc-water-card,.lc-mark,.l3-env-status.sim,.task-overdue,.l3-message.user,.l3-voice-error,.lumi-keyboard-preview,.l3-window-small'
   const found=new Set()
   for(const e of document.querySelectorAll('.l3-app,.l3-app *')){
     if(!e.getClientRects().length||e.closest(own)||e.closest('svg:not(.l3-icon)'))continue

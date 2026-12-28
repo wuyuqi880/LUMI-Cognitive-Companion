@@ -161,8 +161,10 @@ export class CognitiveStore {
     const input=value as Partial<Activity>
     if(input?.kind!=='water'&&input?.kind!=='target'&&input?.kind!=='activity')throw new Error('Unknown activity.')
     const manual=input.kind==='activity'
-    const a=readActivity({id:randomUUID(),kind:input.kind,start:manual?input.start:now.getTime(),
-      end:manual?input.end:now.getTime(),ml:manual?0:input.ml,title:manual?input.title:''})
+    // Water may be added to an earlier day; it is never dated in the future.
+    const at=input.kind==='water'&&Number.isSafeInteger(input.start)&&Number(input.start)<now.getTime()?Number(input.start):now.getTime()
+    const a=readActivity({id:randomUUID(),kind:input.kind,start:manual?input.start:at,
+      end:manual?input.end:at,ml:manual?0:input.ml,title:manual?input.title:''})
     return this.durable(()=>{this.insertActivity(a);return this.listActivities()})
   }
 

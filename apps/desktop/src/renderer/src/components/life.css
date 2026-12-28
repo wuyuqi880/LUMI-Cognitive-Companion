@@ -13,25 +13,17 @@
 .life-stack.n3 img:nth-child(2){transform:translate(14%,-4%) rotate(11deg)}
 .life-stack.n3 img:nth-child(3){transform:translateY(6%) rotate(-2deg)}
 .life-stack small{position:absolute;right:0;bottom:0;background:var(--lumi-primary);color:white;padding:1px 4px;border-radius:7px;font-size:10px}
-.life-panel,.life-view{background:var(--lumi-surface);border:1px solid var(--lumi-border);color:var(--lumi-ink);border-radius:18px;padding:15px;font-size:14px}
-.life-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
-.life-panel header,.life-view header,.life-view footer,.life-kinds{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
-.life-panel header strong{font-size:17px}
-.life-panel small,.life-panel p{font-size:12px;color:var(--lumi-muted);margin:0}
-.l3-app .life-panel button,.life-view button,.life-panel input:not([hidden]){cursor:pointer;border:none;border-radius:10px;font:inherit;padding:9px;background:var(--lumi-soft);color:var(--lumi-ink-soft)}
+.life-view{background:var(--lumi-surface);border:1px solid var(--lumi-border);color:var(--lumi-ink);border-radius:18px;padding:15px;font-size:14px}
+.life-panel{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.life-view header,.life-view footer,.life-kinds{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.life-view button{cursor:pointer;border:none;border-radius:10px;font:inherit;padding:9px;background:var(--lumi-soft);color:var(--lumi-ink-soft)}
 .life-kinds button{flex:1;font-size:13px!important}
-.l3-app .life-panel button[aria-pressed=true],.l3-app .life-panel .life-add{background:var(--lumi-primary);color:white}
-.life-panel input:not([hidden]){border:1px solid var(--lumi-border);background:white;cursor:text;width:100%;box-sizing:border-box}
-/* A justified album: every row has one height, wide pictures simply take more of it. */
-.life-gallery{display:flex;flex-wrap:wrap;gap:8px;overflow:auto;max-height:345px}
-.l3-app .life-panel .life-gallery>button{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:74px;max-width:100%;padding:8px;overflow:hidden}
-.l3-app .life-gallery>button>img{display:block;flex:none;width:auto;max-width:100%;height:clamp(64px,10vh,104px);object-fit:contain}
-.l3-app .life-gallery>button>span{flex:none;max-width:150px;overflow:hidden;color:var(--lumi-muted);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.life-view button[aria-pressed=true]{background:var(--lumi-primary);color:white}
 .life-view{margin:auto;max-width:80vw;max-height:84vh;overflow:auto}
 .life-view::backdrop{background:var(--lumi-backdrop)}
 .life-view img{display:block;max-width:72vw;max-height:60vh;margin:15px auto}
 .life-view p{overflow-wrap:anywhere;max-width:65vw}
-.life-view button:hover,.l3-app .life-gallery button:hover{background:var(--lumi-hover)}
+.life-view button:hover{background:var(--lumi-hover)}
 
 @media(max-height:790px){
   .l3-app .l3-calendar-page:has(.life-grid){min-height:0}
@@ -40,9 +32,6 @@
   .l3-app .l3-calendar-layout .l3-cal-grid.life-grid{min-height:0}
   .l3-app .life-grid .l3-day-cell{padding:1px 3px;gap:0}
   .l3-app .life-grid .l3-day-number{line-height:14px;font-size:11px}
-  .l3-app .l3-calendar-details:has(.life-panel){min-height:0}
-  .life-panel{padding:10px;gap:7px}
-  .life-gallery{max-height:max(100px,calc(100vh - 490px))}
   .life-stack .life-photo.scenery{border-width:1.5px}
 }
 
@@ -58,7 +47,6 @@
 .lasso-stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .life-view .lasso-hint{margin:0;font-size:12px}
 .life-stack img,.life-stack small{cursor:zoom-in}
-.life-gallery button{display:grid;place-items:center;min-height:74px}
 
 /* The day's originals, opened as a fan. The picture in front can be looked at closely. */
 .life-fan{width:min(880px,92vw);max-width:none;max-height:92vh;margin:auto;padding:0;border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius-card) + 4px);background:var(--lumi-surface);color:var(--lumi-ink);box-shadow:var(--lumi-shadow-pop);overflow:hidden;animation:fan-open var(--lumi-enter) var(--lumi-ease)}

@@ -3,10 +3,12 @@ import {whileVisible} from './while-visible'
 import type { SyncRecord } from '../../../shared/life-sync'
 import type { PlanItem } from '../../../shared/planner'
 import { Icon } from './Icon'
+import { Card } from './Card'
+import { prettyDay, prettyTime } from '../../../shared/design/dates'
 import './planner.css'
 
 export type PlanView = 'Goals' | 'Habits' | 'Memos'
-type Props = { today:string; view?:PlanView; water?:()=>void; open?:(view:PlanView)=>void }
+type Props = { today:string; view?:PlanView; remind?:()=>void; open?:(view:PlanView)=>void }
 
 function lastWeek(today:string): string[] {
   return Array.from({length:7},(_,i)=>{
@@ -16,7 +18,7 @@ function lastWeek(today:string): string[] {
   })
 }
 
-export function Planner({today,view,open,water}:Props): React.JSX.Element {
+export function Planner({today,view,open,remind}:Props): React.JSX.Element {
   const [items,setItems] = useState<PlanItem[]>([])
   const [shared,setShared]=useState<SyncRecord[]>([])
   const [editing,setEditing] = useState<PlanItem|null>(null)
@@ -69,45 +71,39 @@ export function Planner({today,view,open,water}:Props): React.JSX.Element {
   const alert = error && <small role="alert">{error}</small>
   const reminders=shared.filter(r=>!r.deleted&&r.type==='reminder'&&!r.data?.done)
   if(!view)return <div className="u2 u2-home">
-    <section className="u2-strip">
-      <header><Icon name="repeat" size={18}/><h3>Daily habits</h3>{!!habits.length&&<span className="u2-count">{habits.filter(done).length}/{habits.length}</span>}
-        <button className="u2-link" onClick={()=>open?.('Habits')}>{habits.length?'Manage':'Add habit'}<Icon name="chevron-right" size={14}/></button></header>
-      <div className="u2-scroll">{habits.map(i=><span className="u2-chip" key={i.id}>{check(i)}<span title={i.title} className={done(i)?'u2-done':''}>{i.title}</span></span>)}{!habits.length&&<p>Small things you want to do each day live here.</p>}</div>
-    </section>
-    <section className="u2-strip u2-memo-home">
-      <header><Icon name="flag" size={18}/><h3>Remember</h3>
-        <button className="u2-link u3-shortcut" onClick={water}><Icon name="droplet" size={14}/>Water</button>
-        <button className="u2-link" onClick={()=>open?.('Memos')}>Memos<Icon name="chevron-right" size={14}/></button></header>
-      <div className="u2-memo-list">
-        {reminders.map(r=><div key={r.id} className="u2-note u2-shared"><button className="task-check" aria-label={'Complete '+String(r.data?.title)} onClick={()=>void window.api.lifeSyncDone(r.id).then(()=>window.api.lifeSyncExtras()).then(setShared)}/><span>{String(r.data?.title)}</span></div>)}
-        {memos.map(i=><button className="u2-note" title={i.title} key={i.id} onClick={()=>open?.('Memos')}>{i.title}</button>)}
-        {!memos.length&&!reminders.length&&<p>Pinned memos and shared reminders appear here.</p>}
+    <Card icon="repeat" title="Daily habits" className="u2-strip" side={<>{!!habits.length&&<span className="u2-count">{habits.filter(done).length}/{habits.length}</span>}<button type="button" className="u2-link" onClick={()=>open?.('Habits')}>{habits.length?'Manage':'Add habit'}<Icon name="chevron-right" size={14}/></button></>}>
+      <div className="u2-scroll">{habits.map(i=><span className="u2-chip" key={i.id}>{check(i)}<span title={i.title} className={done(i)?'u2-done':''}>{i.title}</span></span>)}{!habits.length&&<p className="lc-empty">Small things you want to do each day live here.</p>}</div>
+    </Card>
+    <Card icon="flag" title="Remember" className="u2-strip u2-memo-home" side={<button type="button" onClick={()=>open?.('Memos')}>Memos<Icon name="chevron-right" size={14}/></button>}>
+      <div className="lc-stack u2-memo-list">
+        {reminders.map(r=><div key={r.id} className="lc-note lc-check-note"><button className="task-check" aria-label={'Complete '+String(r.data?.title)} onClick={()=>void window.api.lifeSyncDone(r.id).then(()=>window.api.lifeSyncExtras()).then(setShared)}/><button type="button" className="lc-name" onClick={remind}><span>{String(r.data?.title)}</span><small>{prettyDay(Number(r.data?.dueAt))} · {prettyTime(Number(r.data?.dueAt))}</small></button></div>)}
+        {memos.map(i=><button type="button" className="lc-note u2-note" title={i.title} key={i.id} onClick={()=>open?.('Memos')}>{i.title}</button>)}
+        {!memos.length&&!reminders.length&&<p className="lc-empty">Pinned memos and shared reminders appear here.</p>}
       </div>
-    </section>{alert}
+    </Card>{alert}
   </div>
   const week=lastWeek(today)
   function group(type:PlanItem['kind'],heading:string):React.JSX.Element {
     const entries=items.filter(i=>i.kind===type && i.title.toLowerCase().includes(query.trim().toLowerCase()))
     if(type==='memo')entries.reverse().sort((a,b)=>Number(b.pinned)-Number(a.pinned))
-    return <section className="u2-group">
-      <h3>{heading}<small>{type==='memo'?entries.length:entries.filter(done).length+' / '+entries.length}</small></h3>
-      {!entries.length && <p>{query?'No matching memos.':'No entries yet.'}</p>}
+    return <Card icon={type==='memo'?'flag':type==='habit'?'repeat':'target'} title={heading} className="u2-group" side={<span>{type==='memo'?entries.length:entries.filter(done).length+' / '+entries.length}</span>}>
+      {!entries.length && <p className="lc-empty">{query?'No matching memos.':'Nothing here yet.'}</p>}
       {entries.map(i=><article key={i.id} className={i.pinned?'u2-paper':''}>
         {type!=='memo'&&check(i)}
         <div className="u2-copy">
           <strong className={done(i)?'u2-done':''}>{i.title}</strong>
-          {goal && i.target && <small>{!i.done && i.target<today?'Overdue':'Target'} &middot; {i.target}</small>}
+          {goal && i.target && <small>{!i.done && i.target<today?'Overdue':'Target'} &middot; {prettyDay(i.target,{month:'short',day:'numeric',year:'numeric'})}</small>}
           {type==='habit'&&<div className="u2-week">{week.map(d=><span key={d} title={d+(i.days.includes(d)?' completed':'')} className={i.days.includes(d)?'marked':''}>{d.slice(-2)}</span>)}<small>{i.days.length} {i.days.length===1?'day':'days'} total</small></div>}
         </div>
         <div className="u2-actions">
           {deleting===i.id?<><button disabled={busy} onClick={()=>void save(i,true)}>Confirm delete</button><button onClick={()=>setDeleting('')}>Cancel</button></>:<>
             {type==='memo'&&<button disabled={busy} onClick={()=>void save({...i,pinned:!i.pinned})}>{i.pinned?'Unpin':'Pin to Home'}</button>}
-            <button disabled={busy} onClick={()=>{setEditing(i);setDeleting('');document.querySelector<HTMLElement>('.u2-entry')?.focus()}}>Edit</button>
-            <button onClick={()=>setDeleting(i.id)}>Delete</button>
+            <button aria-label={'Edit '+i.title} title="Edit" disabled={busy} onClick={()=>{setEditing(i);setDeleting('');document.querySelector<HTMLElement>('.u2-entry')?.focus()}}><Icon name="edit" size={15}/></button>
+            <button aria-label={'Delete '+i.title} title="Delete" onClick={()=>setDeleting(i.id)}><Icon name="trash" size={15}/></button>
           </>}
         </div>
       </article>)}
-    </section>
+    </Card>
   }
   return <div className="u2 u2-manager">
     <form onSubmit={e=>{e.preventDefault();if(draft.title.trim())void save(draft,false,true)}}>

@@ -9,16 +9,17 @@ import {exchangeClick,exchangeSubmit} from './exchange-mobile.js'
 import {dueMobileReminders} from './reminder-schedule.mjs'
 import {openTaskDialog} from './task-dialog.js'
 import {connectSync,push,stopSync,syncState,wakeSync} from './sync.js'
-import {ask,dialogHead,errorText,esc,icon,openDialog,patch,prettyDay,toast} from './ui.js'
+import {ask,dialogHead,errorText,esc,icon,openDialog,patch,prettyDay,prettyTime,toast} from './ui.js'
 import {companionPanel,homeClick,homePage,homeSubmit} from './pages/home.js'
 import {calendarClick,calendarPage,viewSwitch} from './pages/calendar.js'
 import {lifeClick,lifePage,lifeSubmit} from './pages/life.js'
-import {tasksClick,tasksDrag,tasksInput,tasksPage,tasksSubmit} from './pages/tasks.js'
+import {tasksClick,tasksDrag,tasksInput,tasksPage,tasksSubmit,showsTasks} from './pages/tasks.js'
 import {focusClick,focusPage,leaveFocus,tickFocus} from './pages/focus.js'
 import {journalClick,journalInput,journalMounted,journalPage,journalSubmit,writingLetter} from './pages/journal.js'
 import {remindersClick,remindersPage,remindersSubmit} from './pages/reminders.js'
 import {reasoningClick,reasoningInput,reasoningPage} from './pages/reasoning.js'
-import {charactersClick,charactersPage} from './pages/characters.js'
+import {charactersChange,charactersClick,charactersPage} from './pages/characters.js'
+import {canLeaveBrowser,connectPet,petClick,petPlace,petSays,refreshPet,showPet} from './float-pet.js'
 import {applySkin,offerInstall,readStorage,settingsClick,settingsPage,settingsSubmit,whenSynced} from './pages/settings.js'
 
 const pages={
@@ -95,8 +96,8 @@ function morePage(){
 function render(){
   const page=pages[tab],home=tab==='today'
   const nav=Object.entries(pages).filter(([id])=>id!=='more').map(([id,p])=>'<button type="button" data-tab="'+id+'" data-key="nav-'+id+'"'+(id===tab?' class="active" aria-current="page"':'')+'>'+icon(p.icon,20,1.8)+'<span>'+p.label+'</span></button>').join('')
-  const side=tab==='tasks'?'<button type="button" class="btn primary" data-new-task="">'+icon('plus',17)+'New task</button>':''
-  patch(app,'<div class="shell page-'+tab+'"><header class="topbar"><div class="brand"><span class="brand-mark">'+icon('sparkle',24,1.9)+'</span><b>LUMI</b><small>cognitive companion</small></div>'+statusChip()+'</header>'+
+  const side=tab==='tasks'&&showsTasks()?'<button type="button" class="btn primary" data-new-task="">'+icon('plus',17)+'New task</button>':tab==='reasoning'?'<span class="tag">Rule-Based + Fuzzy Logic</span>':''
+  patch(app,'<div class="shell page-'+tab+'"><header class="topbar"><div class="brand"><span class="brand-mark">'+icon('sparkle',24,1.9)+'</span><b>LUMI</b><small>cognitive companion</small><i aria-hidden="true">✦</i></div><div class="top-actions"><button type="button" class="chip-status pet-button" data-pet-desk aria-pressed="'+(petPlace()!=='home')+'">'+icon('monitor',16)+(petPlace()==='window'||(petPlace()==='page'&&!canLeaveBrowser())?'Call LUMI back':'Desktop pet')+'</button>'+statusChip()+'</div></header>'+
     '<div class="body"><nav class="sidebar" aria-label="Main navigation"><div>'+nav+'</div><div class="side-art" aria-hidden="true"></div></nav>'+
     '<main class="main" data-key="main-'+tab+'"><div class="page">'+(tab==='focus'?'<h1 class="sr">Focus</h1>':'<div class="page-head'+(home?' home-head':'')+'"><span class="page-icon">'+icon(page.icon,22,1.8)+'</span><div><h1>'+page.title+'</h1>'+(['today','life','journal','calendar'].includes(tab)?'<small>'+esc(prettyDay(home?localDay():day,{weekday:'long',month:'long',day:'numeric'}))+'</small>':'')+'</div>'+side+'</div>')+page.draw(ctx)+'</div></main>'+
     (home?companionPanel(records,localDay()):'')+'</div>'+
@@ -104,7 +105,7 @@ function render(){
     (withQuickAdd.includes(tab)?'<button type="button" class="fab" data-quick aria-label="Add something">'+icon('plus',26,2.2)+'</button>':'')+
     '<input hidden id="photo-file" type="file" accept="image/*" multiple><input hidden id="camera-file" type="file" accept="image/*" capture="environment"></div>')
   document.title=(home?'':page.title+' · ')+'LUMI'
-  drawPortraits(app);journalMounted(ctx)
+  drawPortraits(app);journalMounted(ctx);refreshPet()
 }
 function openQuickAdd(){
   const target=['life','journal','calendar'].includes(tab)?day:localDay()
@@ -150,6 +151,7 @@ app.addEventListener('click',async event=>{
       if(task)openTaskDialog(ctx,{task});return
     }
     const d=b.dataset
+    if(petClick(d))return
     if(d.tab){ctx.go(d.tab,d.section);return}
     if('quick'in d){openQuickAdd();return}
     if('newTask'in d){openTaskDialog(ctx,{day:d.newTask||undefined});return}
@@ -181,6 +183,7 @@ app.addEventListener('input',input)
 app.addEventListener('change',event=>{
   const target=event.target
   if(dailyMobileChange(target,records)){render();return}
+  if(charactersChange(target,ctx))return
   if(target.id==='photo-file'||target.id==='camera-file'){const files=[...target.files];target.value='';void addPhotos(files);return}
   if(target.localName==='select'||target.type==='date')input(event)
 })
@@ -201,13 +204,20 @@ async function tick(){
     const deliver=async()=>{
       for(const r of dueMobileReminders(await all(),Date.now())){
         const key='notified:'+r.key;if(localStorage.getItem(key))continue
-        try{await registration.showNotification('LUMI reminder',{body:r.title,tag:r.key,icon:'/icon-192.png'});localStorage.setItem(key,'1')}catch{/* Left unmarked, so the next check tries again. */}
+        try{await registration.showNotification('LUMI reminder',{body:r.title,tag:r.key,icon:'/icon-192.png'});localStorage.setItem(key,'1');petSays(r.title)}catch{/* Left unmarked, so the next check tries again. */}
       }
     }
     if(navigator.locks)await navigator.locks.request('lumi-reminders',deliver);else await deliver()
   }finally{ticking=false}
 }
 connectSync({busy:()=>!!work,synced:use,changed:render,registration:()=>registration})
+/** What LUMI says in its small window: the running session, or the next thing due today. */
+function petLine(){
+  const left=focusRemaining(focus);if(focus.until&&left>0)return 'Focus · '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')
+  const due=tasksOf(records).find(t=>t.status==='pending'&&Date.parse(t.dueAt)>=Date.now()&&localDay(new Date(t.dueAt))===localDay())
+  return due?prettyTime(due.dueAt)+' · '+due.title:'Nothing more due today'
+}
+connectPet({render,line:petLine});showPet()
 addEventListener('online',()=>{render();void tick();wakeSync()})
 addEventListener('offline',render)
 // Dates, "today" labels and overdue marks follow the clock even if LUMI stays open overnight.

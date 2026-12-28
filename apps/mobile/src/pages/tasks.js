@@ -9,6 +9,7 @@ const views=[['list','List'],['board','Board'],['Goals','Goals'],['Habits','Habi
 const lanes=[['todo','To do'],['doing','In progress'],['done','Done']]
 const rank={'Very High':4,High:3,Medium:2,Low:1}
 let view='list',filter='all',query='',sort='due',editing=null,memoQuery='',dragged=null
+export const showsTasks=()=>view==='list'||view==='board'
 export const showPlanner=name=>{view=name;editing=null}
 
 function visible(records){
@@ -56,15 +57,16 @@ function planGroup(records,kind,title){
   const today=localDay(),week=Array.from({length:7},(_,i)=>shift(today,i-6)),finished=i=>i.kind==='habit'?i.days.includes(today):i.done
   let rows=plansOf(records).filter(i=>i.kind===kind)
   if(kind==='memo')rows=rows.filter(i=>i.title.toLowerCase().includes(memoQuery.trim().toLowerCase())).reverse().sort((a,b)=>Number(b.pinned)-Number(a.pinned))
-  return '<section class="card" data-key="group-'+kind+'"><header class="card-head"><h2>'+title+'</h2><span class="tag">'+(kind==='memo'?rows.length:rows.filter(finished).length+' / '+rows.length)+'</span></header>'+
+  return '<section class="card" data-key="group-'+kind+'"><header class="card-head">'+icon(kind==='memo'?'flag':kind==='habit'?'repeat':'target',22,1.8)+'<h2>'+title+'</h2><span class="tag">'+(kind==='memo'?rows.length:rows.filter(finished).length+' / '+rows.length)+'</span></header>'+
     (rows.map(i=>planRow(i,kind,today,week)).join('')||'<p class="empty">'+(memoQuery&&kind==='memo'?'No matching memos.':'Nothing here yet.')+'</p>')+'</section>'
 }
 export function tasksPage(ctx){
   const records=ctx.records(),rows=visible(records)
-  const switcher='<div class="segments wide" role="group" aria-label="Task view">'+views.map(([id,label])=>'<button type="button" data-task-view="'+id+'" aria-pressed="'+(view===id)+'">'+label+'</button>').join('')+'</div>'
+  let switcher='<div class="segments wide" role="group" aria-label="Task view">'+views.map(([id,label])=>'<button type="button" data-task-view="'+id+'" aria-pressed="'+(view===id)+'">'+label+'</button>').join('')+'</div>'
   if(view==='board')return switcher+toolbar()+board(rows)
   if(view==='list')return switcher+toolbar()+'<div class="task-list">'+(rows.map(t=>taskRow(t,localDay(),{actions:true})).join('')||
     '<p class="empty large">'+(tasksOf(records).length?'No tasks match this view.':'No tasks yet. Add the first one and LUMI will suggest a priority.')+'</p>')+'</div>'
+  switcher+='<p class="muted">'+{Goals:'Set a target date or leave it open. Goals stay here until you remove them.',Habits:'Check in each day. The last seven days are shown below.',Memos:'Pin important notes to Home.'}[view]+'</p>'
   if(view==='Goals')return switcher+planForm()+planGroup(records,'short','Short-term goals')+planGroup(records,'long','Long-term goals')
   if(view==='Habits')return switcher+planForm()+planGroup(records,'habit','Daily habits')
   return switcher+planForm()+(plansOf(records).some(i=>i.kind==='memo')?'<label class="search">'+icon('search',16)+'<input type="search" id="memo-search" value="'+esc(memoQuery)+'" placeholder="Search memos" aria-label="Search memos"></label>':'')+planGroup(records,'memo','My memos')

@@ -8,14 +8,14 @@ export type CompanionMood = 'idle' | 'happy' | 'thinking' | 'listening' | 'speak
 export type CompanionPose = {
   time: number; headYaw: number; headPitch: number; headTilt: number; headOffsetY: number
   eyeGazeX: number; eyeGazeY: number; blinkProgress: number; sleepiness: number; petHead: number
-  tailPhase: number; breath: number; hop: number
+  tailPhase: number; breath: number; hop: number; lean: number
 }
-type Spring = 'headYaw' | 'headPitch' | 'headTilt' | 'headOffsetY' | 'eyeGazeX' | 'eyeGazeY' | 'petHead' | 'sleepiness'
+type Spring = 'headYaw' | 'headPitch' | 'headTilt' | 'headOffsetY' | 'eyeGazeX' | 'eyeGazeY' | 'petHead' | 'sleepiness' | 'lean'
 
 const REACTION_SECONDS = 0.9
 const rest = (): CompanionPose => ({
   time: 0, headYaw: 0, headPitch: 0, headTilt: 0, headOffsetY: 0, eyeGazeX: 0, eyeGazeY: 0,
-  blinkProgress: 0, sleepiness: 0, petHead: 0, tailPhase: 0, breath: 0, hop: 0
+  blinkProgress: 0, sleepiness: 0, petHead: 0, tailPhase: 0, breath: 0, hop: 0, lean: 0
 })
 
 /** One quiet frame, used when the system asks for reduced motion. */
@@ -36,17 +36,20 @@ export class CompanionMotion {
   private nextBlink = 1.6
   private reaction = 0
   private look: { x: number; y: number } | null = null
+  private carried = 0
 
   constructor(random: () => number = Math.random) { this.random = random }
 
   /** A short hop and a pleased squint, for a tap or a finished item. */
   react(): void { this.reaction = REACTION_SECONDS }
+  /** Leans away from the direction it is carried in, -1..1. */
+  sway(amount: number): void { this.carried = Math.max(-1, Math.min(1, amount)) }
   /** Direction of interest in -1..1, or null to look ahead again. */
   lookAt(point: { x: number; y: number } | null): void {
     this.look = point && { x: Math.max(-1, Math.min(1, point.x)), y: Math.max(-1, Math.min(1, point.y)) }
   }
   /** True while a visible reaction is playing; callers may draw at full frame rate only then. */
-  get lively(): boolean { return this.reaction > 0 || this.mood === 'speaking' || this.mood === 'listening' }
+  get lively(): boolean { return this.reaction > 0 || Math.abs(this.carried) > 0.02 || Math.abs(this.pose.lean) > 0.02 || this.mood === 'speaking' || this.mood === 'listening' }
 
   private spring(key: Spring, target: number, dt: number, stiffness: number, damping: number): void {
     let velocity = this.velocity[key] ?? 0, value = this.pose[key]
@@ -81,6 +84,8 @@ export class CompanionMotion {
       pleased = 0.95 * (1 - progress * progress)
     }
     p.hop = hop
+    this.carried *= Math.max(0, 1 - dt * 7)
+    this.spring('lean', this.carried, dt, 120, 13)
     this.spring('headYaw', yaw, dt, 62, 12.5)
     this.spring('headPitch', pitch, dt, 62, 12.5)
     this.spring('headTilt', tilt, dt, 60, 12)

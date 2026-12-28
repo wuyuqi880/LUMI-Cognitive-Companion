@@ -1,8 +1,13 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {dayLog,activityDay,shiftDay,type Activity} from '../../../shared/activity'
-import {moodEmoji,type JournalEntry,type LifePhoto} from '../../../shared/life'
+import {moodEmoji,type JournalEntry} from '../../../shared/life'
 import {closeLetter,openLetter} from '../../../shared/journal-layout'
+import {walkDays} from '../../../shared/design/walk-days'
+import {prettyDay} from '../../../shared/design/dates'
 import {MoodPicker} from './MoodPicker'
+import {LetterTools} from './LetterTools'
+import {usePhotoAdder,type Album} from './Life'
+import {Card} from './Card'
 import {Icon} from './Icon'
 import {PaperEditor,type PaperValue} from './paper-editor'
 import './journal.css'
@@ -14,11 +19,27 @@ const clean=(entry?:JournalEntry)=>entry&&({...entry,body:entry.body.replace(/da
 const detailsOf=(entry?:JournalEntry):Details=>({mood:entry?.mood??'',moodEmoji:entry?.moodEmoji,book:entry?.book??'Daily life'})
 const mark=(page:PaperValue,d:Details)=>JSON.stringify([page.layout,page.texts,d.mood,d.moodEmoji??'',d.book])
 
-export function Journal({day,photos,entries,close,go,tasks,activities,changed,onSaved}:{
-  day:string;photos:LifePhoto[];entries:JournalEntry[];close:()=>void;go:(date:string)=>void
-  tasks:Task[];activities:Activity[];changed:(day:string,entry?:JournalEntry)=>void;onSaved:()=>void
+/** A small month: which days have a letter, and a quick way to another one. */
+function MiniMonth({day,entries,go}:{day:string;entries:JournalEntry[];go:(day:string)=>void}):React.JSX.Element{
+  const [month,setMonth]=useState(day.slice(0,7))
+  useEffect(()=>setMonth(day.slice(0,7)),[day])
+  const first=month+'-01',lead=new Date(first+'T12:00').getDay(),length=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate(),today=activityDay(Date.now())
+  const days=Array.from({length:Math.ceil((lead+length)/7)*7},(_,n)=>shiftDay(first,n-lead)),turn=(n:number):void=>setMonth(shiftDay(first,n<0?-1:length).slice(0,7))
+  return <section className="l3-card lc lc-month"><div className="lc-body">
+    <header><button type="button" className="quiet" aria-label="Previous month" onClick={()=>turn(-1)}><Icon name="chevron-left" size={17}/></button><strong>{prettyDay(first,{month:'long',year:'numeric'})}</strong><button type="button" className="quiet" aria-label="Next month" onClick={()=>turn(1)}><Icon name="chevron-right" size={17}/></button></header>
+    <div className="lc-weekdays" aria-hidden="true">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><span key={d}>{d}</span>)}</div>
+    <div className="lc-month-grid" onKeyDown={e=>walkDays(e,e.currentTarget.querySelectorAll('button'))}>{days.map(d=>{
+      const entry=entries.find(e=>e.day===d),face=moodEmoji(entry)
+      return <button type="button" key={d} aria-label={prettyDay(d,{weekday:'long',month:'long',day:'numeric'})+(entry?', letter written':'')} aria-pressed={d===day} className={(d===today?'today ':'')+(d.slice(0,7)!==month?'other ':'')+(entry?'written':'')} onClick={()=>{if(d!==day)go(d)}}><span>{Number(d.slice(8))}</span>{face&&<i>{face}</i>}</button>
+    })}</div></div></section>
+}
+
+/** The letter of one day, as a page of its own: the same layout as in the web app. */
+export function Journal({day,album,entries,go,tasks,activities,changed,onSaved,onDirty}:{
+  day:string;album:Album;entries:JournalEntry[];go:(date:string)=>void
+  tasks:Task[];activities:Activity[];changed:(day:string,entry?:JournalEntry)=>void;onSaved:()=>void;onDirty:(dirty:boolean)=>void
 }):React.JSX.Element{
-  const dialog=useRef<HTMLDialogElement>(null)
+  const photos=useMemo(()=>album.photos.filter(p=>p.day===day),[album.photos,day]),adder=usePhotoAdder(album,day)
   const host=useRef<HTMLDivElement>(null)
   const editor=useRef<PaperEditor|null>(null)
   const saved=entries.find(e=>e.day===day)
@@ -30,7 +51,6 @@ export function Journal({day,photos,entries,close,go,tasks,activities,changed,on
   const [busy,wait]=useState(false)
   const [remove,ask]=useState(false)
   const [leaving,leave]=useState<string>()
-  const [expanded,expand]=useState(false)
   const dirty=mark(page,details)!==baseline
   const written=page.texts.some(t=>t.text.trim())
 
@@ -39,13 +59,11 @@ export function Journal({day,photos,entries,close,go,tasks,activities,changed,on
     setPage(next);setDetails(d);setBaseline(mark(next,d));notify({text:''});ask(false);leave(undefined)
     editor.current?.load(next,photos.map(p=>({...p,src:p.thumb})))
   }
+  useEffect(()=>onDirty(dirty),[dirty]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
-    const d=dialog.current!
-    d.showModal()
-    d.focus()
     const paper=new PaperEditor(host.current!,{onChange:value=>{setPage(value);notify({text:''});ask(false)},sharp:id=>window.api.lifeGet(id)})
     editor.current=paper
-    return ()=>{paper.destroy();editor.current=null;d.close()}
+    return ()=>{paper.destroy();editor.current=null}
   },[])
   // Another day is another letter in the same window. The same letter can also change underneath, by a sync.
   const shown=useRef(day)
@@ -74,43 +92,35 @@ export function Journal({day,photos,entries,close,go,tasks,activities,changed,on
     catch{notify({text:'The entry could not be deleted. Please try again.',failed:true})}
     finally{wait(false)}
   }
-  function move(to:string,force=false):void{
-    if(dirty&&!force){leave(to);return}
-    if(to)go(to)
-    else close()
-  }
+  // Unsaved words are never dropped by a look at another day.
+  function move(to:string,force=false):void{if(dirty&&!force)leave(to);else go(to)}
   const matches=entries.filter(e=>[e.title,e.day,e.book,e.body,e.mood].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-  return <dialog ref={dialog} tabIndex={-1} className={'lumi-journal'+(expanded?' expanded':'')} aria-label="Journal" onCancel={e=>{e.preventDefault();move('')}}>
-    <header><strong><Icon name="letter" size={21}/>My Journal</strong>
-      <div className="journal-day"><button className="quiet" aria-label="Previous day" onClick={()=>move(shiftDay(day,-1))}><Icon name="chevron-left" size={17}/></button><span>{new Date(day+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span><button className="quiet" aria-label="Next day" onClick={()=>move(shiftDay(day,1))}><Icon name="chevron-right" size={17}/></button></div>
-      <div className="journal-header-actions"><button className="quiet lumi-dialog-close" aria-label="Close journal" title="Close" onClick={()=>move('')}><Icon name="close" size={18}/></button><button className="quiet journal-expand" aria-label={expanded?'Restore journal':'Expand journal'} title={expanded?'Restore':'Expand'} onClick={()=>expand(v=>!v)}><Icon name={expanded?'shrink':'expand'} size={17}/></button></div></header>
-    {leaving!==undefined&&<p className="journal-notice" role="alert"><span>This letter has unsaved changes.</span><button onClick={()=>leave(undefined)}>Keep writing</button><button className="journal-discard" onClick={()=>move(leaving,true)}>Discard</button><button className="journal-save" disabled={busy} onClick={()=>void save().then(ok=>{if(ok){if(leaving)go(leaving);else onSaved()}})}>Save</button></p>}
-    <div className="journal-spread">
-      <aside>
-        <input type="search" aria-label="Search journal" placeholder="Search entries" value={query} onChange={e=>search(e.target.value)}/>
-        {matches.map(entry=><button key={entry.day} aria-pressed={entry.day===day} onClick={()=>{if(entry.day!==day)move(entry.day)}}>
-          <small>{entry.day}{entry.mood&&<> &middot; {moodEmoji(entry)} {entry.mood}</>}</small>
-          <strong>{entry.title||clean(entry)!.body.slice(0,36)||entry.mood}</strong><small>{entry.book}</small>
-        </button>)}
-        {!matches.length&&<p>{query?'No matching entries':'Your saved letters will appear here.'}</p>}
-      </aside>
-      <section className="journal-letter">
-        <div className="journal-fields">
-          <input list="journal-books" aria-label="Notebook" placeholder="Notebook" maxLength={60} value={details.book} onChange={e=>setDetails(d=>({...d,book:e.target.value}))}/>
-          <datalist id="journal-books">{[...new Set(['Daily life','Food notes','Little trips',...entries.map(e=>e.book)])].map(b=><option key={b} value={b}/>)}</datalist>
-          <MoodPicker item={details} entries={entries} onChange={mood=>setDetails(d=>({...d,...mood}))}/>
-        </div>
-        <div className="paper-host" ref={host}/>
-        <div className="journal-facts"><small>{facts.join('  ·  ')}</small>
-          {!!notes.length&&<details><summary>Moments from this day</summary>{notes.map((text,i)=><p key={i}>{text}</p>)}</details>}</div>
-      </section>
-    </div>
-    <div className="journal-actions">
-      {remove?<><span role="status">Delete this entry?</span><button onClick={()=>ask(false)}>Cancel</button><button disabled={busy} onClick={()=>void erase()}>Confirm delete</button></>:<>
-        {saved&&<button onClick={()=>ask(true)}><Icon name="trash" size={16}/>Delete</button>}
-        <small role="status" className={status.failed?'failed':''}>{status.text||(dirty?'Unsaved changes':'')}</small>
-        <button className="journal-save" disabled={busy||!(written||details.mood.trim()||photos.length||dirty)} onClick={()=>void save().then(ok=>{if(ok)onSaved()})}><Icon name="tick" size={16}/>Save entry</button>
-      </>}
-    </div>
-  </dialog>
+  return <div className="lumi-journal"><section className="l3-card lc journal-letter"><div className="lc-body">
+      <header><div className="journal-day"><button type="button" className="quiet" aria-label="Previous day" onClick={()=>move(shiftDay(day,-1))}><Icon name="chevron-left" size={18}/></button><label><strong>{prettyDay(day)}</strong><input type="date" required aria-label="Go to a day" value={day} onChange={e=>{if(e.target.value)move(e.target.value)}}/></label><button type="button" className="quiet" aria-label="Next day" onClick={()=>move(shiftDay(day,1))}><Icon name="chevron-right" size={18}/></button></div>
+        <MoodPicker item={details} entries={entries} onChange={mood=>setDetails(d=>({...d,...mood}))}/></header>
+      {leaving!==undefined&&<p className="journal-notice" role="alert"><span>This letter has unsaved changes.</span><button type="button" onClick={()=>leave(undefined)}>Keep writing</button><button type="button" className="journal-discard" onClick={()=>move(leaving,true)}>Discard</button><button type="button" className="journal-save" disabled={busy} onClick={()=>void save().then(ok=>{if(ok){onSaved();go(leaving)}})}>Save</button></p>}
+      <div className="paper-host" ref={host}/>
+      {adder.picker}
+      <div className="journal-actions">
+        {remove?<><span role="status">Delete this letter?</span><button type="button" onClick={()=>ask(false)}>Cancel</button><button type="button" disabled={busy} onClick={()=>void erase()}>Confirm delete</button></>:<>
+          <button type="button" disabled={!!adder.progress} onClick={adder.choose}><Icon name="image" size={17}/>{adder.progress||'Add photos'}</button>
+          <small role="status" className={status.failed?'failed':''}>{status.text||adder.message||(dirty?'Unsaved changes':'')}</small>
+          {saved&&<button type="button" className="quiet journal-delete" aria-label="Delete this letter" title="Delete" onClick={()=>ask(true)}><Icon name="trash" size={16}/></button>}
+          <button type="button" className="journal-save" disabled={busy||!(written||details.mood.trim()||photos.length||dirty)} onClick={()=>void save().then(ok=>{if(ok)onSaved()})}><Icon name="tick" size={16}/>Save journal</button>
+        </>}
+      </div>
+    </div></section>
+    <aside className="journal-side"><MiniMonth day={day} entries={entries} go={move}/>
+      <Card icon="book" title="Letters" side={<span>{entries.length}</span>}>
+        <label className="lc-field">Notebook<input list="journal-books" maxLength={60} value={details.book} onChange={e=>setDetails(d=>({...d,book:e.target.value}))}/></label>
+        <datalist id="journal-books">{[...new Set(['Daily life','Food notes','Little trips',...entries.map(e=>e.book)])].map(b=><option key={b} value={b}/>)}</datalist>
+        <label className="lc-search"><Icon name="search" size={16}/><input type="search" aria-label="Search letters" placeholder="Search letters" value={query} onChange={e=>search(e.target.value)}/></label>
+        <div className="lc-stack journal-letters">{matches.slice(0,60).map(entry=><button type="button" className="lc-note" key={entry.day} aria-pressed={entry.day===day} onClick={()=>{if(entry.day!==day)move(entry.day)}}>
+          <strong>{moodEmoji(entry)} {entry.title||clean(entry)!.body.slice(0,40)||entry.mood||'Letter'}</strong><small>{prettyDay(entry.day,{month:'short',day:'numeric',year:'numeric'})} · {entry.book}</small></button>)}
+          {!matches.length&&<p className="lc-empty">{query?'No matching letters.':'Letters you save appear here.'}</p>}</div>
+      </Card>
+      <Card icon="star" title="This day" className="journal-facts"><small>{facts.join('  ·  ')}</small>{notes.map((text,i)=><p key={i}>{text}</p>)}</Card>
+      <LetterTools day={day} go={move}/>
+    </aside>
+  </div>
 }

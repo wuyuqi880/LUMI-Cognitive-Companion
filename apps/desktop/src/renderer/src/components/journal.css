@@ -1,44 +1,46 @@
-/* The journal window of the Windows app. The page itself is styled in paper.css. */
-.lumi-journal{box-sizing:border-box;width:min(980px,92vw);height:min(92vh,860px);max-width:none;max-height:none;margin:auto;padding:0;border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius-card) + 4px);background:var(--lumi-surface);color:var(--lumi-ink);font-size:14px;box-shadow:var(--lumi-shadow-pop);overflow:hidden}
-.lumi-journal:focus{outline:none}
-.lumi-journal[open]{display:flex;flex-direction:column;animation:journal-in var(--lumi-slow) var(--lumi-ease)}
-.lumi-journal.expanded{width:96vw;height:95vh}
-@keyframes journal-in{from{opacity:0;transform:translateY(14px) scale(.98)}}
-.lumi-journal>header{display:flex;align-items:center;gap:10px;flex:none;padding:9px 12px 9px 18px;border-bottom:1px solid var(--lumi-line);background:var(--lumi-soft)}
-.lumi-journal>header strong{display:flex;align-items:center;gap:9px;font:var(--lumi-heading-weight) 19px/1.2 var(--lumi-font-heading);color:var(--lumi-heading)}
-.lumi-journal>header strong .l3-icon{color:var(--lumi-icon-active)}
-.journal-day{display:flex;align-items:center;gap:2px;margin:0 auto;font-weight:680;font-variant-numeric:tabular-nums}
-.journal-header-actions{display:flex;flex-direction:row-reverse;align-items:center;gap:4px}
-.lumi-journal button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-surface);color:var(--lumi-ink-soft);font:650 13px/1.25 var(--lumi-font);cursor:pointer}
-.lumi-journal button:hover:not(:disabled){background:var(--lumi-hover)}
-.lumi-journal button:disabled{opacity:.5;cursor:default}
-.lumi-journal .quiet.quiet{min-width:34px;padding:6px;border-color:transparent;background:none}
-.lumi-journal .quiet.quiet:hover{background:var(--lumi-hover)}
-.lumi-journal :is(input,select){min-width:0;min-height:36px;padding:7px 11px;border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-surface);color:var(--lumi-ink);font:inherit}
-.lumi-journal small{color:var(--lumi-muted);font-size:12px}
-.lumi-journal .journal-notice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:none;margin:0;padding:9px 18px;border-bottom:1px solid var(--lumi-warn-line);background:var(--lumi-warn-bg);color:var(--lumi-warn-ink);font-weight:650}
-.journal-notice span{flex:1}
+/* The journal page of the Windows app. The letter itself is styled in paper.css. */
+.lumi-journal{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr);min-width:0;color:var(--lumi-ink)}
+@media(min-width:1000px){.lumi-journal{grid-template-columns:minmax(0,2.1fr) minmax(250px,1fr)}}
+.journal-side{display:grid;gap:12px;min-width:0;align-content:start}
+.lumi-journal button:not(.l3-primary-btn,.lc-note,.paper-editor *){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 13px;border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-surface);color:var(--lumi-ink-soft);font:650 13px/1.3 var(--lumi-font);cursor:pointer;box-shadow:none}
+.lumi-journal button:not(.l3-primary-btn,.lc-note,.journal-save,.paper-editor *):hover:not(:disabled){background:var(--lumi-hover)}
+.lumi-journal button:not(.paper-editor *):disabled{opacity:.5;cursor:default}
+.lumi-journal button.quiet.quiet{min-width:34px;padding:6px;border-color:transparent;background:none}
+.lumi-journal button.journal-save.journal-save{border-color:var(--lumi-primary);background:var(--lumi-primary);color:var(--lumi-on-primary)}
+.lumi-journal button.journal-save.journal-save:hover:not(:disabled){background:var(--lumi-primary-hover)}
 
-.journal-spread{flex:1;min-height:0;display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr)}
-.expanded .journal-spread{grid-template-columns:minmax(0,1fr)}.expanded .journal-spread aside{display:none}
-.journal-spread aside{display:flex;flex-direction:column;gap:7px;min-height:0;padding:12px;border-right:1px solid var(--lumi-line);background:var(--lumi-canvas);overflow-y:auto}
-.lumi-journal .journal-spread aside button{display:grid;flex:none;justify-items:start;gap:2px;padding:9px 11px;border:1px solid var(--lumi-line);text-align:left;overflow-wrap:anywhere}
-.lumi-journal .journal-spread aside button[aria-pressed=true]{border-color:var(--lumi-selected-line);background:var(--lumi-selected)}
-.journal-spread aside strong{color:var(--lumi-ink);font-weight:700}
-.journal-spread aside p{color:var(--lumi-muted);font-size:13px}
-.journal-letter{display:flex;flex-direction:column;gap:9px;min-width:0;min-height:0;padding:12px 16px;overflow-y:auto}
-.journal-fields{display:flex;align-items:center;gap:8px}
-.journal-fields>input{flex:0 1 200px}
-.journal-letter .paper-editor{flex:1;grid-template-rows:auto minmax(260px,1fr) auto auto}
-.journal-letter .paper-frame{height:auto}
-.journal-facts{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px}
-.journal-facts details{flex-basis:100%;font-size:13px}.journal-facts summary{color:var(--lumi-accent-ink);font-weight:700;cursor:pointer}.journal-facts p{margin:4px 0}
-
-.lumi-journal .journal-actions{display:flex;align-items:center;gap:8px;flex:none;padding:10px 16px;border-top:1px solid var(--lumi-line)}
+.journal-letter header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.journal-day{display:flex;align-items:center;gap:2px}
+.journal-day label{position:relative;display:block;padding:4px 6px;border-radius:var(--lumi-radius);cursor:pointer}
+.journal-day strong{font-size:16px;font-weight:730;white-space:nowrap}
+.lumi-journal .journal-day input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;cursor:pointer}
+.journal-day input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.journal-day label:has(:focus-visible){outline:2px solid var(--lumi-accent)}
+.lumi-journal .journal-notice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;padding:9px 12px;border:1px solid var(--lumi-warn-line);border-radius:var(--lumi-radius);background:var(--lumi-warn-bg);color:var(--lumi-warn-ink);font-size:13px;font-weight:650}
+.journal-notice span{flex:1 1 200px}
+.journal-letter .paper-frame{height:clamp(280px,calc(100vh - 452px),760px)}
+.journal-facts p{margin:0;font-size:13px;overflow-wrap:anywhere}
+/* Saving stays in reach when the window is low and the page has to scroll. */
+.journal-actions{position:sticky;bottom:-20px;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 -14px -14px;padding:10px 14px 12px;border-top:1px solid var(--lumi-line);border-radius:0 0 var(--lumi-radius-card) var(--lumi-radius-card);background:var(--lumi-surface)}
 .journal-actions [role=status]{flex:1;min-width:0}
-.journal-actions .failed{color:var(--lumi-danger-ink);font-weight:650}
-.lumi-journal .journal-mood-actions .journal-save{border-color:var(--lumi-primary);background:var(--lumi-primary);color:var(--lumi-on-primary)}
+.journal-actions .failed.failed{color:var(--lumi-danger-ink);font-weight:650}
+
+.lc-month header{display:flex;align-items:center;justify-content:space-between}.lc-month strong{font-size:15px;font-weight:770}
+.lc-weekdays,.lc-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.lc-weekdays{color:var(--lumi-muted);font-size:11.5px;font-weight:700}
+.lc-month-grid{gap:1px;border:1px solid var(--lumi-line);border-radius:var(--lumi-radius);background:var(--lumi-line);overflow:hidden}
+.lumi-journal .lc-month-grid button.lc-month-grid,.lumi-journal .lc-month-grid>button:not(.l3-primary-btn,.lc-note){position:relative;display:block;min-height:40px;padding:3px;border:0;border-radius:0;background:var(--lumi-surface);color:var(--lumi-ink);text-align:left}
+.lumi-journal .lc-month-grid>button:not(.l3-primary-btn,.lc-note):hover{background:var(--lumi-soft)}
+.lumi-journal .lc-month-grid>button.other:not(.l3-primary-btn,.lc-note){background:color-mix(in srgb,var(--lumi-soft) 70%,var(--lumi-surface));color:var(--lumi-faint)}
+.lumi-journal .lc-month-grid>button[aria-pressed=true]:not(.l3-primary-btn,.lc-note){background:var(--lumi-selected);box-shadow:inset 0 0 0 2px var(--lumi-selected-line)}
+.lc-month-grid span{display:inline-block;min-width:23px;padding:2px 5px;border-radius:20px;font-size:13px;font-weight:720;line-height:1.35;text-align:center;font-variant-numeric:tabular-nums}
+.lc-month-grid .today span{background:var(--lumi-primary);color:var(--lumi-on-primary)}
+.lc-month-grid i{position:absolute;right:2px;bottom:2px;font-size:14px;font-style:normal;line-height:1.2}
+.lc-month-grid .written:not(:has(i))::after{content:'';position:absolute;right:6px;bottom:7px;width:7px;height:7px;border-radius:50%;background:var(--lumi-accent)}
+.lc-field{display:grid;gap:5px;color:var(--lumi-ink-soft);font-size:12.5px;font-weight:680}
+.lc-search{position:relative;display:block}.lc-search .l3-icon{position:absolute;left:12px;top:50%;translate:0 -50%;color:var(--lumi-icon);pointer-events:none}
+.lumi-journal .lc-search input{width:100%;box-sizing:border-box;padding-left:36px}
+.journal-letters{max-height:300px;overflow:auto}.journal-letters strong{font-size:13px;font-weight:730}
+
 .life-correct{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
-.life-grid .l3-day-cell.has-entry:after{position:absolute;content:'';right:6px;top:6px;width:7px;height:10px;background:var(--lumi-accent);clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)}
-@media(max-width:760px){.journal-spread{grid-template-columns:minmax(0,1fr)}.journal-spread aside{display:none}}
-@media(prefers-reduced-motion:reduce){.lumi-journal[open]{animation:none}}
+.life-grid .l3-day-cell.has-entry:not(.has-mood)::after{position:absolute;content:'';right:7px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--lumi-accent)}

@@ -21,6 +21,18 @@ const step=n=>'<div class="step"><b>'+n+'</b><div><h3>'+esc(syncSteps[n-1].title
 const preview=id=>'<span class="skin-preview" data-skin="'+id+'" aria-hidden="true"><i></i><b></b><span><em></em><em></em></span></span>'
 const line=(ok,title,text)=>'<li class="status-line '+(ok?'ok':'')+'"><i></i><div><strong>'+title+'</strong><small>'+esc(text)+'</small></div></li>'
 
+/** First steps with their real state, as on Windows. Every step is optional. */
+function startCard(ctx){
+  const seen=name=>localStorage.getItem('lumi-seen-'+name)==='1',records=ctx.records()
+  const steps=[
+    [seen('characters')||!['kurocat',null].includes(localStorage.getItem('lumi-character')),'bunny','Choose your companion','Three characters, three keyboards, any combination.','data-step="characters"','Choose','Change'],
+    [records.some(r=>r.type==='task'&&!r.deleted),'check','Make your first task','LUMI suggests a priority and shows why.','data-new-task=""','New task','Add another'],
+    ['Notification'in window&&Notification.permission==='granted','bell','Let LUMI remind you','This device asks once for your permission.','data-step="reminders"','Set up','Review'],
+    [!!syncState().last,'monitor','Connect your computer (optional)','Encrypted with a passphrase only you know.','data-step="sync"','Connect','Review']
+  ]
+  return '<section class="card" data-key="set-start"><header class="card-head">'+icon('flag',21,1.8)+'<h2>Getting started</h2><span class="tag">'+steps.filter(s=>s[0]).length+' of '+steps.length+'</span></header><div class="steps">'+
+    steps.map(([done,name,title,text,action,first,again])=>'<div class="'+(done?'done':'')+'"><span aria-hidden="true">'+icon(done?'tick':name,17,done?2.8:1.9)+'</span><div><strong>'+title+'</strong><small>'+text+'</small></div><button type="button" class="btn small" '+action+'>'+(done?again:first)+'</button></div>').join('')+'</div></section>'
+}
 function dataCard(ctx){
   const s=syncState(),n=ctx.records().filter(r=>!r.deleted).length
   return '<section class="card" data-key="set-data"><header class="card-head">'+icon('info',21,1.8)+'<h2>Where your data is</h2></header><ul class="status-list">'+
@@ -67,10 +79,10 @@ function deviceCard(){
 function platformCard(){
   const row=(name,web,windows)=>'<tr><th scope="row">'+name+'</th><td>'+web+'</td><td>'+windows+'</td></tr>',yes='<span class="yes">'+icon('tick',15,2.6)+'<b class="sr">Yes</b></span>',no='<span class="no">–<b class="sr">No</b></span>'
   return '<section class="card" data-key="set-platform"><header class="card-head">'+icon('monitor',21,1.8)+'<h2>What works where</h2></header><table class="platforms"><thead><tr><th scope="col">Feature</th><th scope="col">Web &amp; phone</th><th scope="col">Windows</th></tr></thead><tbody>'+
-    row('Tasks, calendar, focus, habits',yes,yes)+row('Life photos and letters',yes,yes)+row('Priority reasoning',yes,yes)+row('Phone camera and closed-app reminders',yes,no)+row('Chat and voice',no,yes)+row('Floating desktop pet and keyboards',no,yes)+row('ESP32 sensors',no,yes)+'</tbody></table></section>'
+    row('Tasks, calendar, focus, habits',yes,yes)+row('Life photos and letters',yes,yes)+row('Priority reasoning',yes,yes)+row('Phone camera and closed-app reminders',yes,no)+row('Chat and voice',no,yes)+row('Pet beside you, with keyboards',yes,yes)+row('Pet above other programs','<small>Chrome, Edge</small>',yes)+row('Pet follows typing in other programs',no,yes)+row('ESP32 sensors',no,yes)+'</tbody></table></section>'
 }
 export function settingsPage(ctx){
-  return '<div class="settings-grid"><div><section class="card" data-key="set-look"><header class="card-head">'+icon('palette',21,1.8)+'<h2>Appearance</h2></header><div class="skin-picker" role="group" aria-label="LUMI skin">'+skins.map(s=>'<button type="button" data-skin-choice="'+s.id+'" aria-pressed="'+(skin()===s.id)+'">'+preview(s.id)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.about)+'</small></button>').join('')+'</div></section>'+dataCard(ctx)+deviceCard()+platformCard()+'</div><div>'+syncCard()+pushCard()+keepCard()+'</div></div>'
+  return '<div class="settings-grid"><div>'+startCard(ctx)+'<section class="card" data-key="set-look"><header class="card-head">'+icon('palette',21,1.8)+'<h2>Appearance</h2></header><div class="skin-picker" role="group" aria-label="LUMI skin">'+skins.map(s=>'<button type="button" data-skin-choice="'+s.id+'" aria-pressed="'+(skin()===s.id)+'">'+preview(s.id)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.about)+'</small></button>').join('')+'</div></section>'+dataCard(ctx)+deviceCard()+platformCard()+'</div><div>'+syncCard()+pushCard()+keepCard()+'</div></div>'
 }
 
 export async function readStorage(ctx){
@@ -84,6 +96,11 @@ export async function readStorage(ctx){
 export async function settingsClick(b,ctx){
   const choice=b.dataset.skinChoice
   if(choice){localStorage.setItem('lumi-ui-skin',choice);applySkin(choice);ctx.render();return true}
+  if(b.dataset.step){
+    const step=b.dataset.step;localStorage.setItem('lumi-seen-'+step,'1')
+    if(step==='sync')document.getElementById('section-sync')?.scrollIntoView({block:'start',behavior:'smooth'});else ctx.go(step)
+    return true
+  }
   if(b.id==='disconnect'){disconnect();toast('Disconnected. Everything on this device is kept.');return true}
   if(b.id==='persist-storage'){
     let granted=false

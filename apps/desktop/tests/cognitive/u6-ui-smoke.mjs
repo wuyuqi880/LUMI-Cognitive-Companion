@@ -42,7 +42,7 @@ try {
    assert.notEqual(add.bg,journal.bg)
    colors.push(add.bg)
    // White text on the shared primary blue reaches 4.5:1; the earlier rgb(83, 127, 166) did not.
-   if(skin==='stationery'){assert.equal(add.bg,'rgb(77, 120, 158)');assert.equal(journal.bg,'rgb(234, 243, 251)')}
+   if(skin==='stationery'){assert.equal(add.bg,'rgb(77, 120, 158)');assert.equal(journal.bg,'rgb(252, 253, 255)')}
    await picture(skin+'-life')
    await ready('.journal-open:enabled');await click('.journal-open');await ready('.lumi-journal .journal-body')
    assert.equal((await styles('.journal-save')).bg,add.bg)
@@ -51,10 +51,8 @@ try {
    const scroll=await run('(()=>{let t=document.querySelector(".journal-body");t.scrollTop=37;return {top:t.scrollTop,height:t.scrollHeight,client:t.clientHeight,line:getComputedStyle(t).lineHeight}})()')
    assert.ok(scroll.top>0&&scroll.height>scroll.client&&scroll.line==='21px',JSON.stringify(scroll))
    await picture(skin+'-journal-scroll')
-   await click('.lumi-journal .lumi-dialog-close');await ready('.journal-notice');await click('.journal-discard')
-   await click('.l3-segments button:nth-last-child(2)');await ready('.u3-water')
-   assert.equal((await styles('.u3-add')).bg,add.bg)
-   assert.equal((await styles('.u3-sizes button[aria-pressed=true]')).bg,add.bg)
+   await click('.journal-day button[aria-label="Previous day"]');await ready('.journal-notice');await click('.journal-discard');await wait('document.querySelector(".journal-body").value===""','discarded')
+   await nav('Calendar');await click('.l3-segments button:nth-last-child(2)');await ready('.lc-water-card .lc-amounts button')
    await picture(skin+'-water')
    console.log(skin,add,journal,scroll,'OK')
  }

@@ -53,6 +53,7 @@ export const iconPaths = {
   undo: '<path d="M4 9h10a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4"/>',
   download: '<path d="M12 4v11m-5-4.5 5 5 5-5M4 20h16"/>',
   cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.500 8 20 18M8.500 16 20 6"/>',
+  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"/>',
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   corner: '<path d="M20 10v10H10M20 20 9 9"/>',
   'turn-left': '<path d="M4 12a8 8 0 1 0 3-6.200L4 8.500M4 4v4.500h4.500"/>',

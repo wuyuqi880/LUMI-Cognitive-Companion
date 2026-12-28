@@ -4,6 +4,8 @@ import { preparePhoto, originalFile, manualCutout, type CutPoint } from './photo
 import {LifeSync} from './LifeSync'
 import './life.css'
 import {LetterTools} from './LetterTools'
+import {Card} from './Card'
+import {prettyDay} from '../../../shared/design/dates'
 import {Icon} from './Icon'
 import {PhotoZoom} from './photo-zoom'
 
@@ -28,7 +30,36 @@ export function useAlbum(active:boolean,first:string,last:string,showPhotos=true
   const letterChanged=(day:string,entry?:JournalEntry):void=>{setEntries(list=>[...list.filter(e=>e.day!==day),...(entry?[entry]:[])].sort((a,b)=>b.day.localeCompare(a.day)));reload()}
   return {entries,ready,photos,error,reload,letterChanged}
 }
-type Album=ReturnType<typeof useAlbum>
+export type Album=ReturnType<typeof useAlbum>
+
+/** Adds pictures to one day and says how it went. Used by the Life page and by Home. */
+export function usePhotoAdder(album:Album,day:string){
+  const [progress,setProgress]=useState('')
+  const [message,setMessage]=useState('')
+  const input=useRef<HTMLInputElement>(null)
+  useEffect(()=>setMessage(''),[day])
+  async function add(files:File[]):Promise<void>{
+    let failed=0,kept=0
+    setMessage('')
+    for(const [i,file] of files.entries()){
+      setProgress('Preparing '+(i+1)+' / '+files.length+' for '+day)
+      try{
+        const data=await preparePhoto(file,'auto')
+        await window.api.lifeAdd({day,original:await originalFile(file),caption:'',...data})
+        if(data.fallback)kept++
+      }catch{failed++}
+    }
+    setProgress('')
+    album.reload()
+    setMessage(failed?failed+' could not be added. Try a clearer picture.':files.length+' saved for '+day+(kept?' ('+kept+' kept in full)':''))
+  }
+  const picker=<input hidden ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={e=>{
+    const files=Array.from(e.target.files??[])
+    e.target.value=''
+    if(files.length)void add(files)
+  }}/>
+  return {progress,message,picker,choose:()=>input.current?.click()}
+}
 
 export function PhotoStack({photos}:{photos:LifePhoto[]}):React.JSX.Element {
   const top=photos.slice(-3)
@@ -104,47 +135,26 @@ function Viewer({photo,close,remove}:{photo:LifePhoto;close:()=>void;remove:()=>
   </dialog>
 }
 
-export function LifePanel({album,day,open,go,setupSync}:{album:Album;day:string;open:()=>void;go:(day:string)=>void;setupSync:()=>void}):React.JSX.Element {
-  const [progress,setProgress]=useState('')
-  const [message,setMessage]=useState('')
+export function LifePanel({album,day,open,go,setupSync,children}:{album:Album;day:string;open:()=>void;go:(day:string)=>void;setupSync:()=>void;children?:React.ReactNode}):React.JSX.Element {
   const [selected,setSelected]=useState<LifePhoto>()
-  const input=useRef<HTMLInputElement>(null)
-  const photos=album.photos.filter(p=>p.day===day)
-  useEffect(()=>{setMessage('');setSelected(undefined)},[day])
-  async function add(files:File[]){
-    let failed=0,kept=0
-    setMessage('')
-    for(const [i,file] of files.entries()){
-      setProgress('Preparing '+(i+1)+' / '+files.length+' for '+day)
-      try{
-        const data=await preparePhoto(file,'auto')
-        await window.api.lifeAdd({day,original:await originalFile(file),caption:'',...data})
-        if(data.fallback)kept++
-      }catch{failed++}
-    }
-    setProgress('')
-    album.reload()
-    setMessage(failed?failed+' could not be added. Try a clearer picture.':files.length+' saved for '+day+(kept?' ('+kept+' kept in full)':''))
-  }
-  return <section className="life-panel">
-    <header><strong>{new Date(day+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</strong>
-      <small>{photos.length} {photos.length===1?'photo':'photos'}</small></header>
-    <input hidden ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={e=>{
-      const files=Array.from(e.target.files??[])
-      e.target.value=''
-      if(files.length)void add(files)
-    }}/>
-    <button className="life-add" disabled={!!progress} onClick={()=>input.current?.click()}>{progress||<><Icon name="plus" size={17}/>Add photos</>}</button>
-    <button disabled={!album.ready} className="journal-open" onClick={open}><Icon name="letter" size={17}/>{album.entries.some(e=>e.day===day)?'Read journal':'Write journal'}</button>
-    {(album.error||message)&&<small role="status">{album.error||message}</small>}
-    <div className="life-gallery">{photos.map(photo=><button key={photo.id} onClick={()=>setSelected(photo)}>
-      <img className={'life-photo '+photo.kind} src={photo.thumb} alt={photo.caption||labels[photo.kind]}/>
-      {photo.caption&&<span>{photo.caption}</span>}
-    </button>)}</div>
+  const photos=album.photos.filter(p=>p.day===day),{progress,message,picker,choose}=usePhotoAdder(album,day)
+  useEffect(()=>setSelected(undefined),[day])
+  return <div className="life-panel">
+    <Card icon="calendar" title={prettyDay(day)}><button type="button" disabled={!album.ready} className="journal-open l3-outline-action" onClick={open}><Icon name="letter" size={17}/>{album.entries.some(e=>e.day===day)?'Open this day’s letter':'Write a letter for this day'}</button></Card>
+    <Card icon="image" title="Memories" side={<span>{photos.length} {photos.length===1?'photo':'photos'}</span>}>
+      {picker}
+      <button type="button" className="life-add l3-primary-btn" disabled={!!progress} onClick={choose}>{progress||<><Icon name="plus" size={17}/>Add photos</>}</button>
+      {(album.error||message)&&<small role="status">{album.error||message}</small>}
+      {photos.length?<div className="life-gallery lc-photos">{photos.map(photo=><button type="button" key={photo.id} onClick={()=>setSelected(photo)}>
+        <img className={'life-photo '+photo.kind} src={photo.thumb} alt={photo.caption||labels[photo.kind]}/>
+        {photo.caption&&<span>{photo.caption}</span>}
+      </button>)}</div>:!progress&&<p className="lc-empty">Photos you add for this day become little stickers on the calendar.</p>}
+      <LifeSync refresh={album.reload} setup={setupSync}/>
+    </Card>
+    {children}
     <LetterTools day={day} go={go}/>
-    <small>Photos are kept on this device unless you enable encrypted sync.</small><LifeSync refresh={album.reload} setup={setupSync}/>
     {selected&&<Viewer photo={selected} close={()=>setSelected(undefined)} remove={()=>{setSelected(undefined);album.reload()}}/>}
-  </section>
+  </div>
 }
 
 

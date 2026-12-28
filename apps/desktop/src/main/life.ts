@@ -112,9 +112,19 @@ export function registerLife(store:CognitiveStore):void {
     const d=new Date(dueAt),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
     mark(randomUUID(),'reminder',false,Date.now(),{title:title.trim(),dueAt,day,done:false})
   })
-  ipcMain.handle('life:sync-done',(_,id:string)=>{
-    const r=extraRecords().find(r=>r.id===id&&r.type==='reminder'&&!r.deleted)
-    if(r?.data)mark(id,'reminder',false,Date.now(),{...r.data,done:true})
+  const reminder=(id:string)=>extraRecords().find(r=>r.id===id&&r.type==='reminder'&&!r.deleted)
+  ipcMain.handle('life:sync-done',(_,id:string,done=true)=>{
+    const r=reminder(id)
+    if(r?.data)mark(id,'reminder',false,undefined,{...r.data,done:done!==false})
+  })
+  // A new time postpones a reminder, null deletes it. Both reach the phone with the next sync.
+  ipcMain.handle('life:sync-change',(_,id:string,dueAt:number|null)=>{
+    const r=reminder(id)
+    if(!r?.data)return
+    if(dueAt===null){mark(id,'reminder',true);return}
+    if(typeof dueAt!=='number'||!Number.isFinite(dueAt))throw Error('Invalid reminder.')
+    const d=new Date(dueAt),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+    mark(id,'reminder',false,undefined,{...r.data,dueAt,day})
   })
   const reminderTimer=setInterval(()=>{
     if(!Notification.isSupported()||(!db&&!existsSync(join(app.getPath('userData'),'life-v1.sqlite'))))return

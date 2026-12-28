@@ -2,9 +2,10 @@
 import {activityDay,dayLog} from '../../../desktop/src/shared/activity.ts'
 import {activitiesOf,plansOf,tasksOf,toggleHabitDay,planRecord,moveTask} from '../task-records.mjs'
 import {dailyMobileMarkup,mobileGrowth} from '../daily-tools.js'
-import {companion,companions,livingPortrait,cheer} from '../companion.js'
+import {cheer,companion,companionNow,companions,keyboard,keyboardPicture,keyboards,livingPortrait} from '../companion.js'
+import {petHint,petSpot} from '../float-pet.js'
 import {make,localDay} from '../store.js'
-import {esc,icon,prettyDay,prettyTime,priorityClass,toast} from '../ui.js'
+import {esc,icon,plural,prettyDay,prettyTime,priorityClass,toast} from '../ui.js'
 import {photosCard,timelineCard} from './life.js'
 
 const taskIcon=title=>/water|drink|hydrate/i.test(title)?'droplet':/meet|appointment|call|session/i.test(title)?'users':/revise|study|exam|midterm|quiz|read/i.test(title)?'book':'calendar'
@@ -14,7 +15,7 @@ export function taskRow(t,today,{actions=false}={}){
   const done=t.status==='completed',overdue=!done&&activityDay(Date.parse(t.dueAt))<today
   return '<article class="task-row'+(done?' is-done':'')+'" data-key="row-'+esc(t.id)+'" data-open-task="'+esc(t.id)+'">'+checkButton('data-task-done="'+esc(t.recordId)+'"',done,t.title)+
     '<div class="task-text"><button type="button" class="task-name" data-edit-task="'+esc(t.id)+'">'+esc(t.title)+'</button><small>'+icon(taskIcon(t.title),13)+esc(dueLabel(t.dueAt,today))+(t.inProgress?' · In progress':'')+'</small></div>'+
-    '<div class="task-meta">'+(overdue?'<span class="pill overdue">Overdue</span>':'')+'<span class="'+priorityClass(t.priority)+'">'+esc(t.priority)+'</span>'+(actions?'<button type="button" class="icon-btn small" data-why="'+esc(t.id)+'" aria-label="Explain '+esc(t.title)+'" title="Why this priority?">'+icon('bulb',16)+'</button><button type="button" class="icon-btn small danger" data-delete-task="'+esc(t.id)+'" aria-label="Delete '+esc(t.title)+'" title="Delete">'+icon('trash',16)+'</button>':'')+'</div></article>'
+    '<div class="task-meta">'+(overdue?'<span class="pill overdue">Overdue</span>':'')+'<span class="'+priorityClass(t.priority)+'">'+esc(t.priority)+'</span>'+(actions?'<button type="button" class="icon-btn small wide-only" data-edit-task="'+esc(t.id)+'" aria-label="Edit '+esc(t.title)+'" title="Edit task">'+icon('edit',16)+'</button><button type="button" class="icon-btn small" data-why="'+esc(t.id)+'" aria-label="Explain '+esc(t.title)+'" title="Why this priority?">'+icon('bulb',16)+'</button><button type="button" class="reminder-count wide-only" data-edit-task="'+esc(t.id)+'" aria-label="Reminders for '+esc(t.title)+'">'+icon('bell',15)+(t.reminderOffsets.length?plural(t.reminderOffsets.length,'reminder'):'No reminder')+'</button><button type="button" class="icon-btn small danger" data-delete-task="'+esc(t.id)+'" aria-label="Delete '+esc(t.title)+'" title="Delete">'+icon('trash',16)+'</button>':'')+'</div></article>'
 }
 const heading=(name,title,side='')=>'<header class="card-head">'+icon(name,22,1.8)+'<h2>'+title+'</h2>'+side+'</header>'
 const more=(attrs,label)=>'<button type="button" class="link" '+attrs+'>'+label+icon('chevron-right',14)+'</button>'
@@ -52,14 +53,16 @@ export function waterCard(records,day,editing=false){
   const {water,target,rows}=dayLog(activitiesOf(records),day,Date.now()),last=rows.filter(r=>r.kind==='water').at(-1),percent=Math.min(100,100*water/target)
   return '<section class="card area-water">'+heading('droplet','Water today','<button type="button" class="link" data-water-goal>'+(editing?'Cancel':'Edit goal')+'</button>')+
     (editing?'<form id="water-goal-form" class="inline"><input name="goal" type="number" min="1" max="20000" inputmode="numeric" required aria-label="Daily goal in mL" value="'+target+'"><span>mL</span><button class="btn primary">Save</button></form>':'')+
-    '<div class="water">'+cup(percent)+'<div><b>'+water+' mL</b><small>of '+target+' mL · '+(water>=target?'goal reached':(target-water)+' mL to go')+'</small><div class="water-buttons">'+[150,250,500].map(n=>'<button type="button" class="btn soft" data-water="'+n+'">+'+n+' mL</button>').join('')+'</div>'+(last?'<button type="button" class="link" data-water-undo="'+esc(last.id)+'">'+icon('undo',14)+'Undo last glass ('+last.ml+' mL)</button>':'')+'</div></div></section>'
+    '<div class="water">'+cup(percent)+'<div><b>'+water+' mL</b><small>of '+target+' mL · '+(water>=target?'goal reached':(target-water)+' mL to go')+'</small><div class="water-buttons">'+[150,250,500].map(n=>'<button type="button" class="btn soft" data-water="'+n+'">+'+n+' mL</button>').join('')+'</div>'+(last?'<button type="button" class="link" data-water-undo="'+esc(last.id)+'">'+icon('undo',14)+'Undo last glass ('+last.ml+' mL)</button>':'')+'</div></div>'+
+    '<details data-persist-open><summary>Other amount</summary><form id="water-other-form" class="inline"><input name="ml" type="number" min="1" max="20000" inputmode="numeric" required aria-label="Water in mL" placeholder="330"><span>mL</span><button class="btn">Log water</button></form></details></section>'
 }
 export function companionPanel(records,today){
-  const rows=focusToday(records,today),done=rows.filter(t=>t.status==='completed').length,growth=mobileGrowth(records),name=companions.find(c=>c.id===companion())
+  const rows=focusToday(records,today),done=rows.filter(t=>t.status==='completed').length,growth=mobileGrowth(records),name=companionNow()
   const line=!rows.length?'Nothing due today':done===rows.length?'Everything for today is done':(rows.length-done)+' left for today'
-  return '<aside class="companion" aria-label="Companion"><button type="button" class="stage" data-pet-lumi aria-label="Say hello to '+esc(name.name)+'"><span class="spark a" aria-hidden="true">✦</span><span class="spark b" aria-hidden="true">✧</span>'+livingPortrait()+(growth.charm?'<span class="charm" aria-hidden="true">'+esc(growth.charm)+'</span>':'')+'</button>'+
-    '<div class="companion-text"><strong>'+esc(name.name)+'</strong><small>'+esc(line)+(growth.enabled?' · Lv '+growth.level:'')+'</small></div>'+
-    '<section class="switcher"><header><h3>Switch companion</h3><button type="button" class="icon-btn small" data-tab="characters" aria-label="Open the companion collection">'+icon('palette',17)+'</button></header><div class="switcher-row">'+companions.map(c=>'<button type="button" data-choose-companion="'+c.id+'" aria-pressed="'+(c.id===companion())+'" aria-label="'+esc(c.name)+'"><canvas class="art" data-portrait="'+c.id+'" aria-hidden="true"></canvas></button>').join('')+'</div></section></aside>'
+  return '<aside class="companion" aria-label="Companion">'+petSpot(livingPortrait(),growth.charm)+
+    '<div class="companion-text"><strong>'+esc(name.name)+'</strong><small class="on-phone">'+esc(line)+(growth.enabled?' · Lv '+growth.level:'')+'</small><small>'+petHint()+'</small></div>'+
+    '<section class="switcher"><header><h3>Switch companion</h3><button type="button" class="icon-btn small" data-tab="characters" aria-label="Open the companion collection">'+icon('palette',17)+'</button></header><div class="switcher-row">'+companions.map(c=>'<button type="button" data-choose-companion="'+c.id+'" aria-pressed="'+(c.id===companion())+'" aria-label="'+esc(c.name)+'"><canvas class="art" data-portrait="'+c.id+'" aria-hidden="true"></canvas></button>').join('')+'</div></section>'+
+    '<section class="switcher"><header><h3>Switch keyboard</h3></header><div class="switcher-row">'+keyboards.map(k=>'<button type="button" data-choose-keyboard="'+k.id+'" aria-pressed="'+(k.id===keyboard())+'" aria-label="'+esc(k.name)+'">'+keyboardPicture(k.id)+'</button>').join('')+'</div><small>'+esc(keyboards.find(k=>k.id===keyboard()).name)+'</small></section></aside>'
 }
 let editingGoal=false
 export function homePage(ctx){
@@ -69,7 +72,6 @@ export function homePage(ctx){
 }
 export async function homeClick(b,ctx){
   const d=b.dataset,records=ctx.records()
-  if('petLumi'in d){cheer();return true}
   if(d.taskDone){
     const r=records.find(x=>x.id===d.taskDone);if(!r||r.deleted)return true
     const done=r.data.task.status!=='completed'
@@ -89,14 +91,17 @@ export async function homeClick(b,ctx){
     return true
   }
   if(d.water){
-    const day=ctx.day(),today=localDay()
-    const record=make('water',{day,ml:Number(d.water),start:day===today?Date.now():Date.parse(day+'T12:00')})
-    await ctx.save([record]);toast(d.water+' mL logged',{action:'Undo',onAction:()=>void ctx.remove([record])})
-    return true
+    await drink(ctx,Number(d.water));return true
   }
   return false
 }
+/** A glass added to an earlier day belongs to that day, not to this minute. */
+async function drink(ctx,ml){
+  const day=ctx.day(),record=make('water',{day,ml,start:day===localDay()?Date.now():Date.parse(day+'T12:00')})
+  await ctx.save([record]);toast(ml+' mL logged',{action:'Undo',onAction:()=>void ctx.remove([record])})
+}
 export async function homeSubmit(form,_submitter,ctx){
+  if(form.id==='water-other-form'){await drink(ctx,Number(new FormData(form).get('ml')));form.reset();return true}
   if(form.id!=='water-goal-form')return false
   const ml=Number(new FormData(form).get('goal')),now=Date.now()
   await ctx.saveActivity({kind:'target',start:now,end:now,ml});editingGoal=false;ctx.render();toast('Water goal set to '+ml+' mL')
