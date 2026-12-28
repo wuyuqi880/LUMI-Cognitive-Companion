@@ -51,7 +51,14 @@ export const iconPaths = {
   shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
   undo: '<path d="M4 9h10a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4"/>',
-  download: '<path d="M12 4v11m-5-4.5 5 5 5-5M4 20h16"/>'
+  download: '<path d="M12 4v11m-5-4.5 5 5 5-5M4 20h16"/>',
+  cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.500 8 20 18M8.500 16 20 6"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+  corner: '<path d="M20 10v10H10M20 20 9 9"/>',
+  'turn-left': '<path d="M4 12a8 8 0 1 0 3-6.200L4 8.500M4 4v4.500h4.500"/>',
+  'turn-right': '<path d="M20 12a8 8 0 1 1-3-6.200l3 2.700M20 4v4.500h-4.500"/>',
+  'layer-up': '<rect x="8" y="3" width="13" height="13" rx="2"/><path d="M16 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h3M14.500 12.500v-6m-2.500 2.500 2.500-2.500 2.500 2.500"/>',
+  'layer-down': '<rect x="3" y="8" width="13" height="13" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3M9.500 11.500v6m-2.500-2.500 2.500 2.500 2.500-2.500"/>'
 } as const
 export type IconName = keyof typeof iconPaths
 export const iconMarkup = (name: IconName, size = 19, strokeWidth = 2.1): string =>

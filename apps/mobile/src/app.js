@@ -14,7 +14,7 @@ import {calendarClick,calendarPage,viewSwitch} from './pages/calendar.js'
 import {lifeClick,lifePage,lifeSubmit} from './pages/life.js'
 import {tasksClick,tasksDrag,tasksInput,tasksPage,tasksSubmit} from './pages/tasks.js'
 import {focusClick,focusPage,leaveFocus,tickFocus} from './pages/focus.js'
-import {journalPage,journalSubmit} from './pages/journal.js'
+import {journalClick,journalInput,journalMounted,journalPage,journalSubmit} from './pages/journal.js'
 import {remindersClick,remindersPage,remindersSubmit} from './pages/reminders.js'
 import {reasoningClick,reasoningInput,reasoningPage} from './pages/reasoning.js'
 import {charactersClick,charactersPage} from './pages/characters.js'
@@ -103,7 +103,7 @@ function render(){
     (withQuickAdd.includes(tab)?'<button type="button" class="fab" data-quick aria-label="Add something">'+icon('plus',26,2.2)+'</button>':'')+
     '<input hidden id="photo-file" type="file" accept="image/*" multiple><input hidden id="camera-file" type="file" accept="image/*" capture="environment"></div>')
   document.title=(home?'':page.title+' · ')+'LUMI'
-  drawPortraits(app)
+  drawPortraits(app);journalMounted(ctx)
 }
 function openQuickAdd(){
   const target=['life','journal','calendar'].includes(tab)?day:localDay()
@@ -162,7 +162,7 @@ app.addEventListener('click',async event=>{
     if(b.id==='upload'){document.querySelector('#photo-file').click();return}
     if(d.exchange){await exchangeClick(b,{records,day,all,reload,render});return}
     if(Object.keys(d).some(k=>/^(daily|growth|insight)/.test(k))&&await dailyMobileClick(b,ctx))return
-    for(const handle of [homeClick,lifeClick,tasksClick,focusClick,remindersClick,reasoningClick,charactersClick,settingsClick,calendarClick])if(await handle(b,ctx,event))return
+    for(const handle of [homeClick,lifeClick,tasksClick,focusClick,remindersClick,reasoningClick,charactersClick,settingsClick,journalClick,calendarClick])if(await handle(b,ctx,event))return
   }catch(err){report(err)}
 })
 app.addEventListener('submit',async event=>{
@@ -174,13 +174,13 @@ app.addEventListener('submit',async event=>{
     for(const handle of [homeSubmit,lifeSubmit,tasksSubmit,journalSubmit,remindersSubmit,settingsSubmit])if(await handle(form,event.submitter,ctx))return
   }catch(err){report(err);render()}
 })
-const input=event=>{const target=event.target;if(reasoningInput(target,ctx))return;void tasksInput(target,ctx,event).catch(report)}
+const input=event=>{const target=event.target;if(reasoningInput(target,ctx)||journalInput(target,ctx,event))return;void tasksInput(target,ctx,event).catch(report)}
 app.addEventListener('input',input)
 app.addEventListener('change',event=>{
   const target=event.target
   if(dailyMobileChange(target,records)){render();return}
   if(target.id==='photo-file'||target.id==='camera-file'){const files=[...target.files];target.value='';void addPhotos(files);return}
-  if(target.localName==='select')input(event)
+  if(target.localName==='select'||target.type==='date')input(event)
 })
 for(const type of ['dragstart','dragover','drop','dragend'])app.addEventListener(type,event=>tasksDrag(event,ctx))
 addEventListener('popstate',()=>{if(tab==='focus')leaveFocus();tab=routeTab()??'today';render()})

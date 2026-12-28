@@ -1,0 +1,99 @@
+/* The letter page and its tools, used by LUMI for Windows, the web app and the phone.
+   Everything inside .journal-paper is measured in page units (800 x 600 or 600 x 800); the whole
+   page is scaled at once, which is why it looks the same everywhere and in the export. */
+.paper-editor{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0;color:var(--lumi-ink);font:550 13px/1.4 var(--lumi-font)}
+.paper-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+:is(.journal-style-picker,.journal-format,.paper-actions,.paper-pair,.paper-zoom,.paper-bar){display:flex;align-items:center;gap:4px}
+.paper-actions{margin-left:auto}
+.paper-editor :is(.paper-tools,.paper-foot) button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:32px;min-height:32px;padding:4px 8px;border:1px solid transparent;border-radius:var(--lumi-radius);background:none;color:var(--lumi-ink-soft);font:650 12.5px/1.2 var(--lumi-font);white-space:nowrap;cursor:pointer;box-shadow:none;transition:background-color var(--lumi-fast)}
+.paper-editor :is(.paper-tools,.paper-foot) button:hover:not(:disabled){background:var(--lumi-hover)}
+.paper-editor :is(.paper-tools,.paper-foot) button:disabled{opacity:.4;cursor:default}
+.paper-editor button:focus-visible{outline:2px solid var(--lumi-accent);outline-offset:2px}
+.paper-editor .paper-pair{gap:2px;padding:2px;border-radius:var(--lumi-radius);background:var(--lumi-sunken)}
+.paper-editor .paper-pair button{min-height:28px;border-radius:var(--lumi-radius-s)}
+.paper-editor .paper-pair button[aria-pressed=true]{background:#fff;color:var(--lumi-selected-ink);box-shadow:0 1px 4px #36304a1f}
+.paper-editor .paper-tools .paper-option{min-width:70px;border:1px solid var(--lumi-border);background:#fffcf5 url('../assets/lumi-paper-fiber.png') center/180px;color:#4a5562}
+.paper-editor .paper-tools .paper-option.lace{background:#f4fafe;box-shadow:inset 0 0 0 3px #c9e0ed}
+.paper-editor .paper-tools .paper-option.linen{background:#f9faf5 url('../assets/lumi-linen-weave.png') center/140px;box-shadow:inset 0 0 0 3px #d9e4de}
+.paper-editor .paper-tools .paper-option:hover:not(:disabled){background-color:#fff}
+.paper-editor .paper-option[aria-pressed=true]{outline:2px solid var(--lumi-accent);outline-offset:1px}
+.paper-editor .journal-add-text{border-color:var(--lumi-border);background:var(--lumi-surface)}
+.paper-editor .flip svg{scale:-1 1}
+
+.paper-frame{position:relative;height:420px;overflow:hidden;border:7px solid var(--lumi-sunken);border-radius:var(--lumi-radius);background:var(--lumi-sunken);touch-action:pan-y;outline:none}
+.paper-frame.zoomed{touch-action:none;cursor:grab;overscroll-behavior:contain}
+.paper-frame.zoomed:active{cursor:grabbing}
+.journal-paper{position:absolute;left:0;top:0;box-sizing:border-box;transform-origin:0 0;background:#fffcf5 url('../assets/lumi-paper-fiber.png') center/230px;box-shadow:0 2px 10px #4b4a5a2b;color:#344454}
+.journal-paper.gliding{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.journal-paper.cotton{box-shadow:0 2px 10px #6f62452a,inset 0 0 0 5px #f0e8db}
+.journal-paper.cotton::before{content:'';position:absolute;inset:12px;border:1px solid #d8cdbd90;pointer-events:none}
+.journal-paper.lace{background:#fdfefe;box-shadow:0 2px 10px #597f992e,inset 0 0 0 12px #c9e0ed,inset 0 0 0 14px #f7fbfd}
+.journal-paper.lace::before,.journal-paper.lace::after{content:'';position:absolute;left:0;right:0;top:0;height:18px;background:url('../assets/lumi-lace-trim.png') left top/120px 18px repeat-x;pointer-events:none}
+.journal-paper.lace::after{top:auto;bottom:0;scale:1 -1}
+.journal-paper.linen{background:#f9faf5 url('../assets/lumi-linen-weave.png') center/180px;box-shadow:0 2px 10px #56706b2a,inset 0 0 0 10px #d9e4de,inset 0 0 0 12px #a5bdb2}
+.journal-paper.linen::before,.journal-paper.linen::after{content:'';position:absolute;right:9px;top:12px;width:62px;height:22px;rotate:17deg;background:repeating-linear-gradient(90deg,#b9d0d3a0 0 5px,#ffffff90 5px 10px),#dfeaea;pointer-events:none}
+.journal-paper.linen::after{right:auto;top:auto;left:9px;bottom:12px;rotate:-13deg}
+/* Printed lines: the first at 54, then every 21, exactly where the text rests. */
+.journal-rules{--line:max(.8px,var(--unscale,1)*1px);position:absolute;inset:54px 26px 26px;background:repeating-linear-gradient(#a5aeb866 0 var(--line),transparent var(--line) 21px);pointer-events:none}
+.journal-paper.plain .journal-rules{display:none}
+
+.journal-text-box{position:absolute;box-sizing:border-box;border-radius:3px;touch-action:pan-y}
+.zoomed .journal-text-box{touch-action:none}
+.journal-text-box :is(.journal-title,.journal-body){position:absolute;inset:0;display:block;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;max-width:none;margin:0;padding:3px;border:0;border-radius:0;background:none;box-shadow:none;outline:none;resize:none;overflow:auto;translate:0 var(--line-offset,0);color:inherit;font:500 15px/21px LumiNunito,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;letter-spacing:0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:none;cursor:text}
+.journal-text-box .journal-title{font-weight:700;font-size:22px;line-height:26px}
+.journal-text-box :is(.journal-title,.journal-body)::placeholder{color:#7d8b98;opacity:.75}
+.journal-text-box::before,.journal-photo::before,.paper-grips::before{content:'';position:absolute;inset:-3px;border:calc(1px*var(--unscale,1)) dashed transparent;border-radius:4px;pointer-events:none}
+@media(hover:hover){:is(.journal-text-box,.journal-photo):hover::before{border-color:var(--lumi-accent)}}
+.paper-grips{position:absolute;z-index:9999;box-sizing:border-box;pointer-events:none}
+.paper-grips[hidden]{display:none}
+.paper-editor .paper-grips::before{border:calc(2px*var(--unscale,1)) solid var(--lumi-accent)}
+/* A chosen photo can be dragged even where text lies over it. */
+.paper-grips.photo{pointer-events:auto;cursor:grab;touch-action:none}
+.paper-grips.photo:active{cursor:grabbing}
+
+/* Handles keep one size on screen at every zoom level. */
+:is(.journal-text-actions,.journal-text-resize,.journal-text-more,.photo-size,.photo-turn){position:absolute;z-index:3;scale:var(--unscale,1);pointer-events:auto}
+.journal-text-actions{left:-3px;bottom:calc(100% + 4px);display:flex;gap:3px;transform-origin:left bottom}
+.near-top>.journal-text-actions{bottom:auto;top:calc(100% + 4px);transform-origin:left top}
+.journal-text-resize,.photo-size{right:-3px;bottom:-3px;translate:50% 50%}
+.photo-turn{left:50%;top:-3px;translate:-50% calc(-50% - 16px*var(--unscale,1))}
+.journal-text-more{left:50%;bottom:-3px;translate:-50% 50%}
+.paper-editor .journal-paper button{display:grid;place-items:center;width:28px;height:28px;min-width:0;min-height:0;padding:0;border:1px solid var(--lumi-border);border-radius:8px;background:var(--lumi-surface);color:var(--lumi-ink-soft);font:650 11.5px/1 var(--lumi-font);box-shadow:0 1px 4px #2d26441f;cursor:pointer;touch-action:none}
+.paper-editor .journal-paper .journal-text-more[hidden]{display:none}
+.paper-editor .journal-paper .journal-text-more{width:auto;height:24px;padding:0 9px;border-radius:12px;color:var(--lumi-accent-ink);white-space:nowrap}
+.paper-editor .journal-paper button:hover{background:var(--lumi-hover)}
+.paper-editor .journal-paper .journal-text-move{cursor:grab}.paper-editor .journal-paper .journal-text-move:active{cursor:grabbing}
+.paper-editor .journal-paper :is(.journal-text-resize,.photo-size){width:24px;height:24px;border-radius:50%;cursor:nwse-resize}
+.paper-editor .journal-paper .photo-turn{width:24px;height:24px;border-radius:50%;cursor:grab}
+
+
+.journal-photo{position:absolute;box-sizing:border-box;outline:none;cursor:grab;touch-action:none;user-select:none}
+.journal-photo:active{cursor:grabbing}
+.journal-photo>img.life-photo{display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;object-fit:contain;background:none;filter:drop-shadow(0 2px 3px #43566a38);box-shadow:none;pointer-events:none;-webkit-user-drag:none}
+.journal-photo.scenery>img.life-photo{background:#fff;filter:none;box-shadow:0 0 0 3px #fff,0 2px 8px #43566a45}
+
+.paper-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
+.paper-bar{min-width:0;flex-wrap:wrap}
+.paper-bar small{color:var(--lumi-muted);font-size:12px}
+.paper-editor .paper-foot button.danger:hover:not(:disabled){background:var(--lumi-danger-bg);color:var(--lumi-danger-ink)}
+.paper-zoom{flex:none;padding:1px;border-radius:var(--lumi-radius);background:var(--lumi-soft)}
+.paper-editor .paper-zoom [data-do=fit]{min-width:52px;font-variant-numeric:tabular-nums}
+.paper-tray{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--lumi-radius);background:var(--lumi-soft);overflow-x:auto}
+.paper-tray[hidden]{display:none}
+.paper-tray span{flex:none;color:var(--lumi-muted);font-size:12px}
+.paper-tray button{flex:none;display:grid;place-items:center;width:50px;height:50px;padding:3px;border:1px solid var(--lumi-line);border-radius:var(--lumi-radius);background:var(--lumi-surface);cursor:pointer}
+.paper-tray button:hover{border-color:var(--lumi-selected-line)}
+.paper-tray img{max-width:100%;max-height:42px;object-fit:contain}
+.paper-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+
+@media(pointer:coarse){
+  /* On a phone, text opens in a comfortable field outside the page; on the page a finger arranges it. */
+  .journal-text-box :is(.journal-title,.journal-body){pointer-events:none}
+  .paper-grips.text{pointer-events:auto;touch-action:none}
+  .journal-text-actions{display:none}
+  .paper-editor :is(.paper-tools,.paper-foot) button{min-width:40px;min-height:40px}
+  .paper-editor .paper-pair button{min-height:36px}
+  .paper-editor .journal-paper :is(.journal-text-resize,.photo-size,.photo-turn){width:34px;height:34px}
+  .photo-turn{translate:-50% calc(-50% - 22px*var(--unscale,1))}
+}
+@media(prefers-reduced-motion:reduce){.journal-paper.gliding{transition:none}}

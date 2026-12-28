@@ -45,22 +45,14 @@
 .l3-app .u3-week i:not(.blue):not(.green):not(.gold){background:var(--u6-accent)}
 .l3-app .life-stack small{background:var(--u6-primary)}
 .l3-app .life-grid .l3-day-cell.has-entry:after{background:var(--u6-accent)}
-.l3-app .lumi-journal{background:var(--u6-dialog);border-color:var(--u6-border);border-radius:calc(var(--u6-radius) + 7px);box-sizing:border-box;max-height:90vh}
-.l3-app .journal-spread section{background:var(--u6-paper);border-color:var(--u6-line);border-radius:var(--u6-radius)}
-.l3-app .lumi-journal :is(input,select,button),.l3-app .life-correct select,.l3-app .life-caption input{background:var(--u6-surface);border:1px solid var(--u6-border);color:var(--u6-ink);font:inherit;border-radius:var(--u6-radius);padding:8px;min-width:0}
-.l3-app .lumi-journal .journal-title{background:none;border:0;font-size:21px;font-weight:700}
-.l3-app .lumi-journal button:hover,.l3-app .lumi-journal [aria-pressed=true],.l3-app .lumi-journal blockquote{background:var(--u6-soft)}
-.l3-app .lumi-journal aside button{border-left:3px solid var(--u6-accent)}
-.l3-app .lumi-journal textarea{--journal-row:28px;line-height:var(--journal-row);font:inherit;line-height:var(--journal-row);color:var(--u6-ink);padding:0 8px;min-height:calc(var(--journal-row)*5);border:0;border-radius:0;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--journal-row) - 1px),var(--u6-line) calc(var(--journal-row) - 1px) var(--journal-row));background-attachment:local;background-origin:content-box;background-clip:padding-box;overflow-y:auto;resize:vertical;box-sizing:border-box;max-width:100%;outline-offset:2px}
-.l3-app .lumi-journal>header{display:grid;grid-template-columns:1fr auto 1fr;position:sticky;top:-18px;background:var(--u6-dialog);z-index:2;padding:6px 0}
-.l3-app .lumi-journal>header .lumi-dialog-close{justify-self:end}
+.l3-app .life-correct select,.l3-app .life-caption input{background:var(--u6-surface);border:1px solid var(--u6-border);color:var(--u6-ink);font:inherit;border-radius:var(--u6-radius);padding:8px;min-width:0}
 .l3-app .lumi-dialog-close{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--u6-border);border-radius:9px;background:transparent;color:var(--u6-ink);font:400 25px/1 'Segoe UI',sans-serif;padding:0;cursor:pointer;flex:none}
 .l3-app .lumi-dialog-close:hover{background:var(--u6-hover)}
 .l3-app .l3-archive-dialog .l3-consent-title{display:flex;align-items:center;justify-content:space-between}
 .life-caption{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.life-caption input{flex:1;min-width:120px}
 .l3-app .life-gallery:empty{display:none}
 .l3-app .life-panel button:disabled,.l3-app .life-view button:disabled{opacity:.55;cursor:default}
-.l3-app.skin-stationery :is(.life-panel,.journal-spread section,.u2-group,.u2-strip){background-image:var(--pl-relief);background-size:240px 240px}
+.l3-app.skin-stationery :is(.life-panel,.u2-group,.u2-strip){background-image:var(--pl-relief);background-size:240px 240px}
 .l3-app .l3-portrait-action,.l3-app .l3-portrait-action:hover,.l3-app .l3-portrait-action:active{background:transparent!important;box-shadow:none;transition:transform .18s ease;overflow:visible}
 .l3-app .l3-portrait-action:hover{transform:translateY(-3px)}
 .l3-app .l3-portrait-action:active{transform:translateY(0)}
@@ -99,8 +91,6 @@
 .l3-app.skin-stationery .lp-focus-wrap .lp-spotlight .lp-start{background:#c8dff1;color:#243c52}
 .lumi-choice-popover{background:var(--u6-surface);border-color:var(--u6-border);color:var(--u6-ink);scrollbar-color:var(--u6-scroll) transparent}
 .lumi-choice-popover button:is([data-active=true],[aria-selected=true],:hover){background:var(--u6-selected);color:var(--u6-ink)}
-@media(max-width:660px){.l3-app .journal-spread{grid-template-columns:1fr}.l3-app .journal-spread aside{max-height:120px}.l3-app .lumi-journal>header{grid-template-columns:1fr auto auto}}
-@media(max-height:740px){.l3-app .lumi-journal>header{top:-12px}.l3-app .lumi-journal textarea{min-height:112px}}
 @media(prefers-reduced-motion:reduce){.l3-app .l3-portrait-action{transition:none}.l3-app .l3-portrait-action:hover{transform:none}}
 
 .l3-app .l3-chat-consent-dialog .l3-consent-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -108,7 +98,6 @@
 .l3-app.skin-stationery:not(.is-pet) .l3-character-choice.selected:after{background:var(--u6-hover);color:var(--u6-ink);border-color:var(--u6-accent)}
 .l3-app.skin-stationery .l3-quick-pet .l3-modal-form .l3-primary-btn:hover{background:var(--u6-hover)}
 .l3-app:is(.skin-classic,.skin-refined,.skin-stationery):not(.is-pet) :is(button,input,textarea,select):focus-visible{outline:2px solid var(--u6-accent);outline-offset:2px}
-.l3-app:is(.skin-classic,.skin-refined,.skin-stationery) .lumi-journal textarea:focus-visible{outline:1px solid var(--u6-accent);outline-offset:2px;border-radius:3px}
 .l3-app :is(.lumi-journal,.life-view,.l3-chat-consent-dialog) button.lumi-dialog-close{font:400 25px/1 'Segoe UI',sans-serif;padding:0;background:transparent;color:var(--u6-ink)}
 .l3-app :is(.lumi-journal,.life-view,.l3-chat-consent-dialog) button.lumi-dialog-close:hover{background:var(--u6-hover)}
 .l3-app .u3 .u3-week button:not(.task-check):not(.lp-task-name):not([aria-pressed=true]):not(:hover){background:transparent}
@@ -158,27 +147,7 @@
 .u2-memo-list{flex:1 0 100%;display:grid;gap:5px;min-width:0}
 .l3-app .u2 .u2-memo-list .u2-note{max-width:none;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;line-height:1.45;padding:8px 10px}
 .l3-app .u2-memo-list:empty{display:none}
-.l3-app .journal-letter{position:relative;outline:1px dashed var(--u6-line);outline-offset:-6px;padding:22px 19px;background-color:var(--u6-paper)}
-.l3-app .journal-letter:after{content:'✦';position:absolute;right:18px;bottom:12px;color:var(--u6-accent);opacity:.4;pointer-events:none}
-.l3-app.skin-stationery .journal-letter{border-radius:9px 9px 13px 13px;background-image:var(--pl-relief);box-shadow:0 3px 12px #6d94b017}
-.l3-app.skin-classic .journal-letter{border-radius:19px;outline-style:dotted}
-.l3-app.skin-refined .journal-letter{outline-style:solid}
 .l3-app .journal-dot{background:var(--u6-accent)}
-.l3-app .life-fan{border:1px solid var(--u6-border);background:var(--u6-dialog);color:var(--u6-ink);width:min(820px,88vw);max-height:91vh;border-radius:22px;padding:0;margin:auto;overflow:hidden;box-shadow:0 20px 60px #25374c40;animation:fan-open .38s cubic-bezier(.2,.8,.2,1)}
-.life-fan::backdrop{background:#27364578;backdrop-filter:blur(4px)}
-.life-fan-sheet{padding:22px;display:grid;gap:10px}
-.life-fan header,.life-fan footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.life-fan header div,.life-fan footer div{display:grid;gap:5px}
-.life-fan header strong{font-size:20px}.life-fan small{color:var(--u6-muted)}
-.life-fan-stage{height:min(48vh,410px);min-height:150px;position:relative;overflow:hidden;isolation:isolate}
-.life-fan-card{position:absolute;left:50%;top:50%;width:min(53%,370px);height:85%;background:#fff;border:6px solid white;border-bottom-width:13px;border-radius:4px;box-shadow:0 9px 18px #293d5130;transform:translate(calc(-50% + var(--offset)*35%),calc(-50% + max(var(--offset),calc(-1 * var(--offset)))*9%)) rotate(calc(var(--offset)*12deg)) scale(.88);transition:transform .35s cubic-bezier(.2,.8,.2,1);cursor:pointer;overflow:hidden}
-.life-fan-card.current{transform:translate(-50%,-50%) scale(1);cursor:default}
-.life-fan-card img{width:100%;height:100%;display:block;object-fit:contain;background:#f9fbfc}.life-fan-card span{display:grid;height:100%;place-items:center;color:var(--u6-muted)}
-.life-fan footer button,.life-fan-play{border:1px solid var(--u6-border);background:var(--u6-soft);color:var(--u6-ink);border-radius:12px;padding:8px 18px;font:inherit;cursor:pointer}
-.life-fan footer button:disabled{opacity:.4}.life-fan footer div{text-align:center;min-width:0;overflow-wrap:anywhere}
-.life-fan-play{justify-self:center}.life-fan-play:hover,.life-fan footer button:hover{background:var(--u6-hover)}
-@keyframes fan-open{from{opacity:0;transform:translate(var(--fan-dx,0px),var(--fan-dy,0px)) scale(.24)}to{opacity:1;transform:translate(0,0) scale(1)}}
-@media(prefers-reduced-motion:reduce){.life-fan,.life-fan-card{animation:none!important;transition:none!important}}
 
 .l3-app.skin-stationery:not(.is-pet) .l3-live-quick .l3-live-quick-button{background:var(--u6-soft);border-color:var(--u6-accent);color:var(--u6-ink);box-shadow:none}
 .l3-app.skin-stationery .l3-live-quick .l3-live-quick-button:hover{background:var(--u6-hover)}
@@ -187,19 +156,7 @@
 
 .u2-shared{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--u6-soft);padding:7px 10px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
 
-.l3-app .journal-letter:before{content:"";position:absolute;right:11px;top:11px;width:19px;height:13px;border:1px solid var(--u6-line);border-radius:2px;background:linear-gradient(146deg,transparent 48%,var(--u6-line) 49% 52%,transparent 53%),linear-gradient(214deg,transparent 48%,var(--u6-line) 49% 52%,transparent 53%);opacity:.65;pointer-events:none}
 
-/* Compact original-ratio photo fan */
-.l3-app .life-fan{width:min(860px,92vw);border-radius:18px;animation-duration:.24s}
-.life-fan-sheet{padding:10px 12px 12px;gap:4px;position:relative}
-.life-fan-sheet>header{justify-content:flex-end;z-index:10;position:absolute;right:10px;top:10px}
-.life-fan-stage{height:min(61vh,470px);min-height:160px;overflow:hidden;container-type:inline-size}
-.l3-app .life-fan-card{left:calc(50% + var(--offset)*14%);width:max-content;height:auto;max-width:54%;max-height:94%;padding:0;border:4px solid #fff;border-radius:3px;background:transparent;display:grid;place-items:center;transform:translate(-50%,-50%) rotate(calc(var(--offset)*10deg)) scale(.89);transition:transform .18s ease-out,left .18s ease-out;box-shadow:0 6px 16px #293d5130}
-.l3-app .life-fan-card.current{transform:translate(-50%,-50%) scale(1)}
-.l3-app .life-fan-card img{display:block;width:auto;height:auto;max-width:min(49cqw,440px);max-height:min(53vh,410px);object-fit:contain;background:transparent}
-.l3-app .life-fan-card span{padding:22px;min-height:80px;background:var(--u6-surface)}
-.life-fan-sheet>footer{justify-content:center;gap:8px}.life-fan-sheet>footer button{padding:5px 10px;min-width:32px;line-height:1.2;border-color:transparent;background:transparent}.life-fan-sheet>footer button:hover{background:var(--u6-soft)}
-@media(prefers-reduced-motion:reduce){.life-fan-card{transition:none!important}}
 
 /* Blue stationery palette: semantic reasoning and reminder surfaces. */
 .l3-app.skin-stationery:not(.is-pet) :is(.l3-rule-list code,.l3-rule-list span,.l3-context-card p,.l3-context-card small,.l3-decision-score span,.l3-decision-score b,.l3-decision-score strong){color:var(--u6-ink)}
@@ -209,8 +166,6 @@
 .l3-app.skin-stationery:not(.is-pet) .l3-chat-form button:not(.recording){background:var(--u6-hover);border-color:var(--u6-border);color:var(--u6-ink)}
 .l3-app.skin-stationery:not(.is-pet) .l3-cal-grid .l3-day-cell.chosen{background:var(--u6-soft);outline-color:var(--u6-accent)}
 .l3-app.skin-stationery:not(.is-pet) .l3-cal-grid .l3-day-cell.today .l3-day-number,.l3-app.skin-stationery .life-stack small{background:var(--u6-accent);color:white}
-.l3-app .lumi-journal .journal-paper textarea{resize:none;min-height:100px;background-attachment:local!important}
-.l3-app .lumi-journal .journal-paper .journal-photos img{height:auto}
 .l3-app .life-view .life-view-actions button:first-child{color:#95475a;background:#f9edf0}
 .l3-app .life-view .life-view-actions button:first-child:hover{background:#f4dce3}
 
@@ -225,32 +180,7 @@
 .l3-app.skin-stationery:not(.is-pet) .l3-decision-box .l3-context-card{background:#f7fafc;border:1px solid #dae4ed;color:#344555}
 .l3-app.skin-stationery:not(.is-pet) .l3-reason-intro p{color:#536778}
 .l3-app.skin-stationery:not(.is-pet) .l3-env-tab.active{background:#dcebf6;color:#304c61;border-color:#9abbd3}
-.l3-app .life-panel .life-gallery{grid-auto-rows:max-content;align-content:start;align-items:start;min-height:0}
-.l3-app .life-panel .life-gallery>button{box-sizing:border-box;width:100%;height:clamp(92px,13vh,140px);min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:8px;gap:4px}
-.l3-app .life-panel .life-gallery>button>img{display:block;flex:0 1 auto;min-height:0;min-width:0;max-height:100%;max-width:100%;height:auto;width:auto;object-fit:contain}
-.l3-app .life-panel .life-gallery>button:has(span)>img{max-height:calc(100% - 23px)}
-.l3-app .life-panel .life-gallery>button>span{flex:none;max-width:100%;margin:0}
 .l3-app .journal-saved-toast{position:fixed;z-index:1000;right:24px;bottom:24px;max-width:calc(100vw - 48px);padding:11px 18px;border:1px solid var(--u6-border);border-radius:12px;background:var(--u6-surface);color:var(--u6-ink);box-shadow:0 4px 18px #31425325;font-weight:600;pointer-events:none}
-.l3-app .lumi-journal.expanded{width:min(96vw,1450px);max-height:94vh}
-.l3-app .lumi-journal.expanded .journal-spread{grid-template-columns:minmax(0,1fr)}
-.l3-app .lumi-journal.expanded .journal-spread aside{display:none}
-.l3-app .lumi-journal.expanded .journal-paper.landscape{width:min(100%,1050px)}
-.l3-app .lumi-journal.expanded .journal-paper.portrait{width:min(100%,680px);max-width:none}
-.l3-app .lumi-journal .journal-header-actions{display:flex;flex-direction:row-reverse;align-items:center;justify-self:end;gap:7px}
-.l3-app .lumi-journal .journal-paper{display:block;min-height:0;padding:0}
-.l3-app .lumi-journal .journal-paper.landscape{aspect-ratio:4/3}
-.l3-app .lumi-journal .journal-paper .journal-rules{position:absolute;inset:5% 4%;pointer-events:none;background:repeating-linear-gradient(transparent 0 27px,#94a3b53a 27px 28px);z-index:0}
-.l3-app .lumi-journal .journal-paper .journal-text-box{position:absolute;box-sizing:border-box;z-index:3;min-width:0;min-height:0;outline:1px dashed transparent}
-.l3-app .lumi-journal .journal-paper .journal-text-box:is(:hover,:focus-within){outline-color:var(--u6-accent);background:#ffffffb8;z-index:5}
-.l3-app .lumi-journal .journal-paper .journal-text-box :is(input,textarea){width:100%;height:100%;min-height:0;box-sizing:border-box;display:block;padding:2px 6px;border:0;background:transparent!important;outline:none;box-shadow:none;position:relative;z-index:1;resize:none;max-width:100%;color:#344454}
-.l3-app .lumi-journal .journal-paper .journal-text-box .journal-title{font-size:clamp(14px,2vw,24px);font-weight:700;border-bottom:0}
-.l3-app .lumi-journal .journal-paper .journal-text-box textarea{line-height:28px;overflow:auto;background-attachment:local!important}
-.l3-app .lumi-journal .journal-paper .journal-text-actions{position:absolute;right:0;top:0;transform:translateY(-100%);display:flex;gap:2px;z-index:3;opacity:0;pointer-events:none}
-.l3-app .lumi-journal .journal-paper .journal-text-box:is(:hover,:focus-within) :is(.journal-text-actions,.journal-text-resize){opacity:1;pointer-events:auto}
-.l3-app .lumi-journal .journal-paper .journal-text-actions button,.l3-app .lumi-journal .journal-paper .journal-text-resize{padding:0;width:25px;height:24px;min-height:0;font-size:14px;line-height:1;border-radius:5px;background:var(--u6-surface);touch-action:none;color:var(--u6-ink)}
-.l3-app .lumi-journal .journal-paper .journal-text-move{cursor:grab}
-.l3-app .lumi-journal .journal-paper .journal-text-resize{position:absolute;bottom:0;right:0;z-index:3;cursor:nwse-resize;opacity:0;pointer-events:none}
-.l3-app .lumi-journal .journal-paper .journal-photos{z-index:2}
 
 
 .l3-app.skin-stationery:not(.is-pet) :is(.l3-pref-toggle,.l3-soft-badge){background:var(--u6-soft);border-color:var(--u6-border);color:var(--u6-ink)}
@@ -260,17 +190,7 @@
 .l3-app.skin-stationery:not(.is-pet) .l3-nav-items .l3-nav-btn:is(.active,.active:hover){background:#edf5fa;border-color:#b7cddd;color:#304c61;box-shadow:none}
 .l3-app.skin-stationery:not(.is-pet) .l3-env-tab:is(.active,.active:hover){background:#dcebf6;color:#304c61;border-color:#9abbd3}
 
-.l3-app .lumi-journal .journal-letter>footer{position:sticky;bottom:-1px;z-index:9;background:var(--u6-paper);border-top:1px solid var(--u6-line);padding:8px 0;margin-top:4px;box-shadow:0 -6px 10px var(--u6-paper)}
-.l3-app .lumi-journal .journal-letter>footer>.journal-save{margin-left:auto}
-.l3-app .lumi-journal .journal-paper.landscape{aspect-ratio:3/2}
 
-.l3-app .lumi-journal[open]{display:flex;flex-direction:column;overflow:hidden;gap:8px}
-.l3-app .lumi-journal>header{position:relative;top:auto;flex:none}
-.l3-app .lumi-journal .journal-spread{overflow:auto;min-height:0;margin-top:0;padding:1px 6px 4px 1px;scrollbar-color:var(--u6-scroll) transparent;scrollbar-width:thin;align-items:start}
-.l3-app .lumi-journal .journal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;border-top:1px solid var(--u6-line);padding:8px 0 0}
-.l3-app .lumi-journal .journal-actions>.journal-save{margin-left:auto}
-.l3-app .lumi-journal .journal-actions small:empty{display:none}
-.l3-app .lumi-journal .journal-actions small:not(:empty){width:100%}
 
 .l3-app.skin-stationery:not(.is-pet) .l3-page-reasoning :is(.l3-env-tab:not(.active),.l3-soft-badge){background:#fcfdfe;color:#425565;border-color:#d6e3ec}
 .l3-app.skin-stationery:not(.is-pet) .l3-page-reasoning .l3-env-tab:not(.active):hover{background:#edf5fa;border-color:#b7cddd}

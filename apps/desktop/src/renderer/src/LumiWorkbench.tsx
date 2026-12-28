@@ -929,7 +929,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           {page === 'calendar' && <div className="l3-calendar-page">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="calendar" size={23}/><h1>My Schedule</h1></div><p>Your calendar, tasks and reminders in one place.</p></div>
             <div className="l3-calendar-layout">{calendar}
-              {journalOpen&&<Journal key={selectedDay} day={selectedDay} entries={album.entries} photos={album.photos.filter(p=>p.day===selectedDay)} tasks={tasks} activities={activityLog.entries} refresh={album.reload} onSaved={()=>{setJournalOpen(false);setJournalNotice(Date.now())}} close={()=>setJournalOpen(false)} go={key=>selectDate(new Date(key+'T12:00'))}/>}
+              {journalOpen&&<Journal day={selectedDay} entries={album.entries} photos={album.photos.filter(p=>p.day===selectedDay)} tasks={tasks} activities={activityLog.entries} refresh={album.reload} onSaved={()=>{setJournalOpen(false);setJournalNotice(Date.now())}} close={()=>setJournalOpen(false)} go={key=>selectDate(new Date(key+'T12:00'))}/>}
               {galleryOpen&&album.photos.some(p=>p.day===galleryOpen.day)&&<DayGallery day={galleryOpen.day} photos={album.photos.filter(p=>p.day===galleryOpen.day)} origin={galleryOpen} close={()=>setGalleryOpen(undefined)}/>}
               <div className="l3-calendar-details">
                 {view==='life'?<><LifePanel album={album} day={selectedDay} open={()=>setJournalOpen(true)} go={key=>selectDate(new Date(key+'T12:00'))}/>

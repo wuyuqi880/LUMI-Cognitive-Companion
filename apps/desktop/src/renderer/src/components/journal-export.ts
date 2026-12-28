@@ -1,4 +1,5 @@
 import {normalizeJournalLayout,journalTextBlocks,type JournalEntry,type LifePhoto} from '../../../shared/life.ts'
+import {letterFont,lineOffset,pageSize,photoBox,rules,sortPhotos,stack,textStyle} from '../../../shared/journal-layout.ts'
 import fiber from '../assets/lumi-paper-fiber.png'
 import linen from '../assets/lumi-linen-weave.png'
 import lace from '../assets/lumi-lace-trim.png'
@@ -27,42 +28,57 @@ export function wrapLetter(text:string,measure:(s:string)=>number,max:number){
 }
 const bgCache=new Map<string,Promise<HTMLImageElement>>()
 function decoration(src:string){if(!bgCache.has(src))bgCache.set(src,loadImage(src));return bgCache.get(src)!}
+/** An empty page in the chosen paper, drawn like the editor shows it. */
 async function paper(entry:JournalEntry){
- const l=normalizeJournalLayout(entry.layout),w=l.orientation==='landscape'?800:600,h=l.orientation==='landscape'?600:800
+ const l=normalizeJournalLayout(entry.layout),{w,h}=pageSize(l.orientation)
  const canvas=document.createElement('canvas');canvas.width=w*3;canvas.height=h*3
- const ctx=canvas.getContext('2d')!;ctx.scale(3,3)
- ctx.fillStyle=l.style==='lace'?'#f9fcff':l.style==='linen'?'#f9faf5':'#fffaf1';ctx.fillRect(0,0,w,h)
- const texture=await decoration(l.style==='linen'?linen:fiber)
- ctx.save();ctx.globalAlpha=.44;const pattern=ctx.createPattern(texture,'repeat');if(pattern){ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h)}ctx.restore()
- ctx.strokeStyle=l.style==='lace'?'#c9e0ed':l.style==='linen'?'#a5bdb2':'#e1d8c9';ctx.lineWidth=l.style==='cotton'?9:15;ctx.strokeRect(8,8,w-16,h-16)
- ctx.strokeStyle=l.style==='lace'?'#f8fcff':'#d8d6c8';ctx.lineWidth=1;ctx.strokeRect(18,18,w-36,h-36)
- if(l.style==='lace'){const trim=await decoration(lace);for(let x=10;x<w-10;x+=120){ctx.drawImage(trim,x,9,120,18);ctx.drawImage(trim,x,h-27,120,18)}}
- if(l.ruled){ctx.strokeStyle='#a5aeb844';ctx.lineWidth=.7;for(let y=54;y<h-28;y+=28){ctx.beginPath();ctx.moveTo(26,y);ctx.lineTo(w-26,y);ctx.stroke()}}
+ const ctx=canvas.getContext('2d')!;ctx.scale(3,3);ctx.imageSmoothingQuality='high'
+ const [color,texture,tile]=l.style==='lace'?['#fdfefe','',0] as const:l.style==='linen'?['#f9faf5',linen,180] as const:['#fffcf5',fiber,230] as const
+ ctx.fillStyle=color;ctx.fillRect(0,0,w,h)
+ if(texture){const image=await decoration(texture);for(let y=0;y<h;y+=tile)for(let x=0;x<w;x+=tile)ctx.drawImage(image,x,y,tile,tile)}
+ const band=(inset:number,width:number,stroke:string)=>{ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.strokeRect(inset+width/2,inset+width/2,w-2*inset-width,h-2*inset-width)}
+ if(l.style==='cotton'){band(0,5,'#f0e8db');band(12,1,'#d8cdbd90')}
+ if(l.style==='lace'){
+  band(0,12,'#c9e0ed');band(12,2,'#f7fbfd');const trim=await decoration(lace)
+  for(let x=0;x<w;x+=120){ctx.drawImage(trim,x,0,120,18);ctx.save();ctx.translate(x,h);ctx.scale(1,-1);ctx.drawImage(trim,0,0,120,18);ctx.restore()}
+ }
+ if(l.style==='linen'){
+  band(0,10,'#d9e4de');band(10,2,'#a5bdb2')
+  for(const [x,y,turn] of [[w-40,23,17],[40,h-23,-13]]){ctx.save();ctx.translate(x,y);ctx.rotate(turn*Math.PI/180);ctx.fillStyle='#dfeaea';ctx.fillRect(-31,-11,62,22);ctx.fillStyle='#b9d0d3a0';for(let s=-31;s<31;s+=10)ctx.fillRect(s,-11,Math.min(5,31-s),22);ctx.restore()}
+ }
+ if(l.ruled){ctx.strokeStyle='#a5aeb866';ctx.lineWidth=.8;for(let y=rules.start;y<=h-rules.margin;y+=rules.step){ctx.beginPath();ctx.moveTo(rules.margin,y+.4);ctx.lineTo(w-rules.margin,y+.4);ctx.stroke()}}
  return {canvas,ctx,w,h,l}
 }
 export async function renderLetter(entry:JournalEntry,photos:ExportPhoto[],includeMetadata:boolean,progress?:(page:LetterPage)=>Promise<void>|void){
  if(photos.length>200)throw Error('Too many photos for one letter. Choose a smaller range.')
- const first=await paper(entry),{ctx,w,h,l}=first,overflow:{heading:string;lines:string[]}[]=[]
- const metadata=()=>{if(!includeMetadata)return;ctx.fillStyle='#506778';ctx.font='11px sans-serif';ctx.textAlign='right';ctx.fillText([entry.day,entry.mood,entry.book].filter(Boolean).join(' · ').slice(0,110),w-30,h-17);ctx.textAlign='left'}
- const overflowPhotos:ExportPhoto[]=[];const placed=photos.filter(p=>Boolean(l.photos[p.id]));const unplaced=photos.filter(p=>!l.photos[p.id]);const photoOnly=!journalTextBlocks(entry).some(t=>t.text.trim())&&!placed.length
- for(const [i,p] of photos.entries()){
-  if(photoOnly||(!l.photos[p.id]&&unplaced.indexOf(p)>=8)){overflowPhotos.push(p);continue}
-  const img=await loadImage(p.source),pos=l.photos[p.id]??{x:.15+(i%4)*.23,y:Math.min(.9,.64+Math.floor(i/4)*.13)}
-  const scale=Math.min(w*.20/img.naturalWidth,h*.19/img.naturalHeight)
-  const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale,x=Math.max(20,Math.min(w-20-iw,pos.x*w-iw/2)),y=Math.max(24,Math.min(h-24-ih,pos.y*h-ih/2))
-  ctx.save();ctx.shadowColor='#43566a38';ctx.shadowBlur=5;ctx.shadowOffsetY=2
-  if(p.kind==='scenery'){ctx.fillStyle='#fff';ctx.fillRect(x-3,y-3,iw+6,ih+6)}
-  ctx.drawImage(img,x,y,iw,ih);ctx.restore()
+ // Line breaks depend on the font, so it has to be ready before anything is measured.
+ await Promise.all([textStyle.title,textStyle.body].map(t=>document.fonts.load(t.weight+' '+t.size+'px LumiNunito'))).catch(()=>undefined)
+ const first=await paper(entry),{ctx,w,h,l}=first,page={w,h},texts=journalTextBlocks(entry),overflow:{heading:string;lines:string[]}[]=[]
+ const metadata=()=>{if(!includeMetadata)return;ctx.fillStyle='#506778';ctx.font='500 11px '+letterFont;ctx.textAlign='right';ctx.fillText([entry.day,entry.mood,entry.book].filter(Boolean).join(' · ').slice(0,110),w-30,h-17);ctx.textAlign='left'}
+ const {onPage,beside}=sortPhotos(l,photos),photoOnly=!texts.some(t=>t.text.trim())&&!onPage.some(p=>l.photos[p.photo.id])
+ // Photos without a spot follow on their own page; ones taken off the page on purpose stay out.
+ const overflowPhotos=photoOnly?photos.filter(p=>!l.photos[p.id]?.off):beside.filter(p=>!l.photos[p.id]?.off)
+ const drawPhoto=async(photo:ExportPhoto,place:typeof onPage[number]['place'])=>{
+  const img=await loadImage(photo.source),box=photoBox(place,{w:img.naturalWidth,h:img.naturalHeight},page)
+  ctx.save();ctx.translate(box.x+box.w/2,box.y+box.h/2);ctx.rotate((place.angle??0)*Math.PI/180)
+  ctx.shadowColor='#43566a38';ctx.shadowBlur=15;ctx.shadowOffsetY=6
+  if(photo.kind==='scenery'){ctx.fillStyle='#fff';ctx.fillRect(-box.w/2-3,-box.h/2-3,box.w+6,box.h+6);ctx.shadowColor='transparent'}
+  ctx.drawImage(img,-box.w/2,-box.h/2,box.w,box.h);ctx.restore()
  }
- for(const t of journalTextBlocks(entry)){
-  if(!t.text.trim())continue
-  const size=t.kind==='title'?22:15,lh=t.kind==='title'?26:21
-  ctx.font=(t.kind==='title'?'700 ':'400 ')+size+'px sans-serif';ctx.fillStyle='#354554'
-  const x=t.x*w+3,y=t.y*h+3,bw=t.w*w-6,bh=t.h*h-6
-  const lines=wrapLetter(t.text,s=>ctx.measureText(s).width,bw),fit=Math.max(0,Math.floor(bh/lh))
-  // Follow saved layout; overflowing text is continued on extra pages.
-  for(let i=0;i<Math.min(fit,lines.length);i++)ctx.fillText(lines[i],x,y+size+i*lh)
+ const drawText=(t:typeof texts[number])=>{
+  if(!t.text.trim())return
+  const style=textStyle[t.kind],inset=textStyle.inset
+  ctx.font=style.weight+' '+style.size+'px '+letterFont;ctx.fillStyle='#344454'
+  const x=t.x*w+inset,y=t.y*h+inset+lineOffset(t,page,l.ruled),bw=t.w*w-inset*2,bh=t.h*h-inset*2
+  const lines=wrapLetter(t.text,s=>ctx.measureText(s).width,bw),fit=Math.max(0,Math.floor(bh/style.line))
+  // Follow the saved layout; text that does not fit its box continues on extra pages.
+  for(let i=0;i<Math.min(fit,lines.length);i++)ctx.fillText(lines[i],x,y+style.size+i*style.line)
   if(lines.length>fit)overflow.push({heading:t.kind==='title'?'Title continued':'Letter continued',lines:lines.slice(fit)})
+ }
+ if(!photoOnly)for(const layer of stack(onPage.map(p=>({id:p.photo.id,place:p.place})),texts)){
+  const photo=layer.kind==='photo'?onPage.find(p=>p.photo.id===layer.id):undefined
+  if(photo)await drawPhoto(photo.photo,photo.place)
+  else drawText(texts.find(t=>t.id===layer.id)!)
  }
  metadata();let index=0;if(!photoOnly||!overflowPhotos.length)await progress?.({day:entry.day,index:++index,canvas:first.canvas});else{first.canvas.width=0;first.canvas.height=0}
  // Explicit continuation pages, not silently clipped. Reflow remaining text for full width.
@@ -70,18 +86,18 @@ export async function renderLetter(entry:JournalEntry,photos:ExportPhoto[],inclu
   const pending=item.lines.join('\n');let remaining:string[]|undefined
   do{
    if(index>=100)throw Error('Letter requires too many pages.')
-   const p=await paper(entry),c=p.ctx;c.fillStyle='#354554';c.font='700 17px sans-serif';c.fillText(item.heading,36,47);c.font='15px sans-serif'
+   const p=await paper(entry),c=p.ctx;c.fillStyle='#344454';c.font='700 17px '+letterFont;c.fillText(item.heading,36,47);c.font='500 15px '+letterFont
    remaining??=wrapLetter(pending,s=>c.measureText(s).width,p.w-72)
    const visible=remaining.splice(0,Math.floor((p.h-105)/21))
    visible.forEach((s,i)=>c.fillText(s,36,78+i*21))
-   if(includeMetadata){c.font='11px sans-serif';c.fillText(entry.day,36,p.h-17)}
+   if(includeMetadata){c.font='500 11px '+letterFont;c.fillText(entry.day,36,p.h-17)}
    await progress?.({day:entry.day,index:++index,canvas:p.canvas})
   }while(remaining.length)
  }
  for(let i=0;i<overflowPhotos.length;i+=9){
   const p=await paper(entry),c=p.ctx,group=overflowPhotos.slice(i,i+9),cellW=(p.w-60)/3,cellH=(p.h-65)/3
   for(const [n,photo] of group.entries()){const img=await loadImage(photo.source),scale=Math.min((cellW-14)/img.naturalWidth,(cellH-14)/img.naturalHeight),iw=img.naturalWidth*scale,ih=img.naturalHeight*scale,x=30+(n%3)*cellW+(cellW-iw)/2,y=28+Math.floor(n/3)*cellH+(cellH-ih)/2;if(photo.kind==='scenery'){c.fillStyle='#fff';c.fillRect(x-3,y-3,iw+6,ih+6)}c.drawImage(img,x,y,iw,ih)}
-  if(includeMetadata){c.font='11px sans-serif';c.fillStyle='#506778';c.fillText(entry.day,36,p.h-17)}
+  if(includeMetadata){c.font='500 11px '+letterFont;c.fillStyle='#506778';c.fillText(entry.day,36,p.h-17)}
   await progress?.({day:entry.day,index:++index,canvas:p.canvas})
  }
  return index

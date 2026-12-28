@@ -4,6 +4,8 @@ import { preparePhoto, originalFile, manualCutout, type CutPoint } from './photo
 import {LifeSync} from './LifeSync'
 import './life.css'
 import {LetterTools} from './LetterTools'
+import {Icon} from './Icon'
+import {PhotoZoom} from './photo-zoom'
 
 const labels={auto:'Auto',scenery:'Scenery',food:'Food',drink:'Drink'}
 export function useAlbum(active:boolean,first:string,last:string,showPhotos=true){
@@ -77,7 +79,7 @@ function Viewer({photo,close,remove}:{photo:LifePhoto;close:()=>void;remove:()=>
   },[photo.id])
   return <dialog className="life-view" ref={dialog} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <section>
-      <header><strong>{photo.day}</strong><div className="life-view-actions"><button disabled={busy} onClick={()=>setConfirm(true)}>Delete photo</button><button className="lumi-dialog-close" aria-label="Close photo" title="Close" onClick={close}>&times;</button></div></header>
+      <header><strong>{photo.day}</strong><div className="life-view-actions"><button disabled={busy} onClick={()=>setConfirm(true)}>Delete photo</button><button className="lumi-dialog-close" aria-label="Close photo" title="Close" onClick={close}><Icon name="close" size={18}/></button></div></header>
       {drawing?<><p className="lasso-hint">Draw around the subject, including the bowl. Release to close the outline.</p><div className="lasso-stage"><img src={original} draggable={false} alt="Original for editing"/><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Draw photo outline" onPointerDown={e=>{if(busy)return;e.currentTarget.setPointerCapture(e.pointerId);dragging.current=true;path.current=[point(e)];setPoints(path.current)}} onPointerMove={e=>{if(!dragging.current||path.current.length>=10000)return;path.current=[...path.current,point(e)];setPoints(path.current)}} onPointerUp={()=>{dragging.current=false}} onPointerCancel={()=>{dragging.current=false}}><polygon points={points.map(p=>p.x*1000+','+p.y*1000).join(' ')} fill="#86bbd44d" stroke="#fff" strokeWidth="2" vectorEffect="non-scaling-stroke"/><polyline points={points.map(p=>p.x*1000+','+p.y*1000).join(' ')} fill="none" stroke="#245c82" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeDasharray="5 3"/></svg></div><div className="life-correct"><button disabled={busy} onClick={()=>{setDrawing(false);setPoints([])}}>Cancel</button><button disabled={busy} onClick={()=>{setPoints([]);path.current=[]}}>Redraw</button><button disabled={busy||points.length<3} onClick={()=>void apply()}>Apply cutout</button></div></>:<>
       <img className={'life-photo '+photo.kind} src={show?original:picture||photo.thumb} alt={photo.caption||'Photo'}/>
       {photo.hasOriginal?<div className="life-correct">
@@ -128,8 +130,8 @@ export function LifePanel({album,day,open,go}:{album:Album;day:string;open:()=>v
       e.target.value=''
       if(files.length)void add(files)
     }}/>
-    <button className="life-add" disabled={!!progress} onClick={()=>input.current?.click()}>{progress||'+ Add photos'}</button>
-    <button disabled={!album.ready} className="journal-open" onClick={open}>{album.entries.some(e=>e.day===day)?'Read journal':'Write journal'}</button>
+    <button className="life-add" disabled={!!progress} onClick={()=>input.current?.click()}>{progress||<><Icon name="plus" size={17}/>Add photos</>}</button>
+    <button disabled={!album.ready} className="journal-open" onClick={open}><Icon name="letter" size={17}/>{album.entries.some(e=>e.day===day)?'Read journal':'Write journal'}</button>
     {(album.error||message)&&<small role="status">{album.error||message}</small>}
     <div className="life-gallery">{photos.map(photo=><button key={photo.id} onClick={()=>setSelected(photo)}>
       <img className={'life-photo '+photo.kind} src={photo.thumb} alt={photo.caption||labels[photo.kind]}/>
@@ -144,13 +146,21 @@ export function LifePanel({album,day,open,go}:{album:Album;day:string;open:()=>v
 
 export function DayGallery({photos,day,origin,close}:{photos:LifePhoto[];day:string;origin:{x:number;y:number};close:()=>void}):React.JSX.Element{
   const dialog=useRef<HTMLDialogElement>(null)
+  const stage=useRef<HTMLDivElement>(null)
+  const zoom=useRef<PhotoZoom|null>(null)
+  const [zoomed,setZoomed]=useState(false)
   const [index,setIndex]=useState(0)
   const [images,setImages]=useState<Record<string,string>>({})
   const [playing,play]=useState(false)
   const [failure,setFailure]=useState<string[]>([])
-  const count=photos.length
-  const move=(step:number)=>setIndex(i=>(i+step+count)%count)
+  const count=photos.length,now=photos[index]
+  const show=(i:number):void=>{zoom.current?.reset();setIndex((i+count)%count)}
   useEffect(()=>{const d=dialog.current!;d.showModal();return()=>d.close()},[])
+  useEffect(()=>{
+    const el=stage.current!,z=new PhotoZoom(el,()=>el.querySelector('.current'),setZoomed)
+    zoom.current=z
+    return()=>{z.destroy();zoom.current=null}
+  },[])
   useEffect(()=>{
     let active=true
     const nearby=photos.filter((_,i)=>Math.min(Math.abs(i-index),count-Math.abs(i-index))<=2)
@@ -159,17 +169,26 @@ export function DayGallery({photos,day,origin,close}:{photos:LifePhoto[];day:str
     }
     return()=>{active=false}
   },[index,photos,images,failure,count])
-  useEffect(()=>{if(!playing||count<2)return;const t=setInterval(()=>setIndex(i=>(i+1)%count),1400);return()=>clearInterval(t)},[playing,count])
-  return <dialog ref={dialog} className="life-fan" aria-label={"Photos for "+day} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}} onKeyDown={e=>{if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}if(e.key==='ArrowRight'){e.preventDefault();move(1)}}}
+  // Looking closely at one picture pauses the slideshow.
+  useEffect(()=>{if(!playing||zoomed||count<2)return;const t=setInterval(()=>setIndex(i=>(i+1)%count),1400);return()=>clearInterval(t)},[playing,zoomed,count])
+  return <dialog ref={dialog} className="life-fan" aria-label={"Photos for "+day} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}
+    onKeyDown={e=>{
+      if(e.key==='ArrowLeft'){e.preventDefault();show(index-1)}
+      if(e.key==='ArrowRight'){e.preventDefault();show(index+1)}
+      if(e.key==='+'||e.key==='=')zoom.current?.by(1.4)
+      if(e.key==='-')zoom.current?.by(1/1.4)
+      if(e.key==='0')zoom.current?.reset()
+    }}
     style={{'--fan-dx':origin.x+'px','--fan-dy':origin.y+'px'} as React.CSSProperties}>
     <section className="life-fan-sheet">
-      <header><button className="lumi-dialog-close" aria-label="Close gallery" onClick={close}>&times;</button></header>
-      <div className="life-fan-stage" onWheel={e=>{if(Math.abs(e.deltaX)>8||Math.abs(e.deltaY)>8){const now=Date.now();if(now-Number(e.currentTarget.dataset.lastWheel||0)>140){e.currentTarget.dataset.lastWheel=String(now);move((e.deltaX||e.deltaY)>0?1:-1)}}}}>
-        {photos.map((p,i)=>{let offset=(i-index+count)%count;if(offset>count/2)offset-=count;if(Math.abs(offset)>2)return null;return <button key={p.id} className={'life-fan-card'+(offset===0?' current':'')} aria-label={'Photo '+(i+1)} onClick={()=>setIndex(i)} style={{'--offset':offset,zIndex:5-Math.abs(offset)} as React.CSSProperties}>
-          {images[p.id]?<img src={images[p.id]} alt={p.caption||'Original photo'}/>:<span>{failure.includes(p.id)?'Original not available':'Opening photo…'}</span>}
+      <header><strong>{now?.caption}</strong><button className="lumi-dialog-close" aria-label="Close gallery" title="Close" onClick={close}><Icon name="close" size={18}/></button></header>
+      <div ref={stage} className="life-fan-stage" onWheel={e=>{if(Math.abs(e.deltaX)>8||Math.abs(e.deltaY)>8){const t=Date.now();if(t-Number(e.currentTarget.dataset.lastWheel||0)>140){e.currentTarget.dataset.lastWheel=String(t);show(index+((e.deltaX||e.deltaY)>0?1:-1))}}}}>
+        {photos.map((p,i)=>{let offset=(i-index+count)%count;if(offset>count/2)offset-=count;if(Math.abs(offset)>2)return null;return <button key={p.id} className={'life-fan-card'+(offset===0?' current':'')} aria-label={'Photo '+(i+1)} onClick={()=>{if(offset&&!zoom.current?.moved)show(i)}} style={{'--offset':offset,zIndex:5-Math.abs(offset)} as React.CSSProperties}>
+          {images[p.id]?<img src={images[p.id]} draggable={false} alt={p.caption||'Original photo'}/>:<span>{failure.includes(p.id)?'Original not available':'Opening photo…'}</span>}
         </button>})}
       </div>
-      {count>1&&<footer><button aria-label="Previous photo" disabled={count<2} onClick={()=>move(-1)}>&lsaquo;</button><button className="life-fan-play" aria-pressed={playing} aria-label={playing?"Pause memories":"Play memories"} title={playing?"Pause":"Play"} onClick={()=>play(!playing)}>{playing?"Ⅱ":"▶"}</button><button aria-label="Next photo" disabled={count<2} onClick={()=>move(1)}>&rsaquo;</button></footer>}
+      <footer>{count>1&&<><button aria-label="Previous photo" title="Previous" onClick={()=>show(index-1)}><Icon name="chevron-left"/></button><button className="life-fan-play" aria-pressed={playing} aria-label={playing?"Pause memories":"Play memories"} title={playing?"Pause":"Play"} onClick={()=>{zoom.current?.reset();play(!playing)}}><Icon name={playing?'stop':'play'} size={17}/></button><button aria-label="Next photo" title="Next" onClick={()=>show(index+1)}><Icon name="chevron-right"/></button><i/></>}
+        <button aria-label="Zoom out" title="Zoom out" disabled={!zoomed} onClick={()=>zoom.current?.by(1/1.6)}><Icon name="minus" size={17}/></button><button aria-label="Zoom in" title="Zoom in (or double-click)" onClick={()=>zoom.current?.by(1.6)}><Icon name="plus" size={17}/></button></footer>
     </section>
   </dialog>
 }

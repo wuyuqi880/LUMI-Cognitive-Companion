@@ -22,10 +22,11 @@
 .life-kinds button{flex:1;font-size:13px!important}
 .l3-app .life-panel button[aria-pressed=true],.l3-app .life-panel .life-add{background:var(--lumi-primary);color:white}
 .life-panel input:not([hidden]){border:1px solid var(--lumi-border);background:white;cursor:text;width:100%;box-sizing:border-box}
-.life-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:auto;max-height:345px}
-.life-gallery button{min-width:0}
-.life-gallery img{max-width:100%;max-height:105px}
-.life-gallery span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}
+/* A justified album: every row has one height, wide pictures simply take more of it. */
+.life-gallery{display:flex;flex-wrap:wrap;gap:8px;overflow:auto;max-height:345px}
+.l3-app .life-panel .life-gallery>button{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:74px;max-width:100%;padding:8px;overflow:hidden}
+.l3-app .life-gallery>button>img{display:block;flex:none;width:auto;max-width:100%;height:clamp(64px,10vh,104px);object-fit:contain}
+.l3-app .life-gallery>button>span{flex:none;max-width:150px;overflow:hidden;color:var(--lumi-muted);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
 .life-view{margin:auto;max-width:80vw;max-height:84vh;overflow:auto}
 .life-view::backdrop{background:var(--lumi-backdrop)}
 .life-view img{display:block;max-width:72vw;max-height:60vh;margin:15px auto}
@@ -42,7 +43,6 @@
   .l3-app .l3-calendar-details:has(.life-panel){min-height:0}
   .life-panel{padding:10px;gap:7px}
   .life-gallery{max-height:max(100px,calc(100vh - 490px))}
-  .life-gallery img{max-height:70px}
   .life-stack .life-photo.scenery{border-width:1.5px}
 }
 
@@ -59,3 +59,22 @@
 .life-view .lasso-hint{margin:0;font-size:12px}
 .life-stack img,.life-stack small{cursor:zoom-in}
 .life-gallery button{display:grid;place-items:center;min-height:74px}
+
+/* The day's originals, opened as a fan. The picture in front can be looked at closely. */
+.life-fan{width:min(880px,92vw);max-width:none;max-height:92vh;margin:auto;padding:0;border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius-card) + 4px);background:var(--lumi-surface);color:var(--lumi-ink);box-shadow:var(--lumi-shadow-pop);overflow:hidden;animation:fan-open .3s cubic-bezier(.2,.8,.2,1)}
+.life-fan-sheet{display:grid}
+.life-fan-sheet>header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px}
+.life-fan-sheet>header strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.life-fan-sheet>footer{display:flex;align-items:center;justify-content:center;gap:4px;padding:8px}
+.life-fan-stage{position:relative;height:min(64vh,520px);min-height:160px;overflow:hidden;isolation:isolate;container-type:size;touch-action:none}
+.life-fan-stage.zoomed{cursor:grab}.life-fan-stage.zoomed:active{cursor:grabbing}
+.life-fan-card{position:absolute;left:calc(50% + var(--offset)*14%);top:50%;display:grid;place-items:center;width:max-content;height:auto;padding:0;border:4px solid #fff;border-radius:3px;background:none;box-shadow:0 7px 20px #29314740;transform:translate(-50%,-50%) rotate(calc(var(--offset)*10deg)) scale(.88);transition:transform var(--lumi-slow) var(--lumi-ease),left var(--lumi-slow) var(--lumi-ease),opacity var(--lumi-slow);cursor:pointer}
+.life-fan-card.current{transform:translate(-50%,-50%) translate(var(--pan-x,0),var(--pan-y,0)) scale(var(--zoom,1));cursor:inherit}
+.zoomed>.life-fan-card.current{transition:none}.zoomed>.life-fan-card:not(.current){opacity:0;pointer-events:none}
+.life-fan-card img{display:block;width:auto;height:auto;max-width:min(56cqw,560px);max-height:92cqh;object-fit:contain}
+.life-fan-card span{display:grid;place-items:center;min-height:80px;padding:22px;background:var(--lumi-surface);color:var(--lumi-muted)}
+.life-fan button:not(.life-fan-card){display:inline-grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:var(--lumi-radius);background:none;color:var(--lumi-ink-soft);cursor:pointer}
+.life-fan button:not(.life-fan-card):hover{background:var(--lumi-hover)}
+.life-fan footer i{width:1px;height:20px;margin:0 6px;background:var(--lumi-line)}
+@keyframes fan-open{from{opacity:0;transform:translate(var(--fan-dx,0),var(--fan-dy,0)) scale(.24)}}
+@media(prefers-reduced-motion:reduce){.life-fan,.life-fan-card{animation:none!important;transition:none!important}}

@@ -80,6 +80,10 @@
   :is(.l3-outline-action,.l3-pref-toggle button,.l3-modal-actions>button:not(.l3-primary-btn),.l3-focus-setting button,.l3-env-actions>button:not(.l3-primary-btn),.l3-home-env-link,.l3-task-filters button,.l3-privacy-tab,.l3-env-tab){border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-surface);color:var(--lumi-ink-soft);font-weight:650;box-shadow:none}
   :is(.l3-outline-action,.l3-pref-toggle button,.l3-modal-actions>button:not(.l3-primary-btn),.l3-focus-setting button,.l3-env-actions>button:not(.l3-primary-btn),.l3-home-env-link,.l3-task-filters button,.l3-privacy-tab,.l3-env-tab):hover:not(:disabled){background:var(--lumi-hover)}
   :is(.l3-task-filters button.active,.l3-privacy-tab[aria-pressed=true]){background:var(--lumi-selected);border-color:var(--lumi-selected-line);color:var(--lumi-selected-ink);font-weight:750}
+  :is(.life-panel,.life-view) button:not(.life-add,.lumi-dialog-close){border:1px solid var(--lumi-line);border-radius:var(--lumi-radius);background:var(--lumi-soft);color:var(--lumi-ink-soft);font-weight:650}
+  :is(.life-panel,.life-view) button:not(.life-add,.lumi-dialog-close):hover:not(:disabled){background:var(--lumi-hover)}
+  .life-view .life-view-actions button:first-child{border-color:var(--lumi-danger-line);background:var(--lumi-danger-bg);color:var(--lumi-danger-ink)}
+  .lumi-dialog-close{border-color:transparent}
   :is(.l3-segments,.lp-view-switch){gap:3px;padding:3px;border:0;border-radius:var(--lumi-radius);background:var(--lumi-sunken)}
   :is(.l3-segments,.lp-view-switch) button{border:0;border-radius:var(--lumi-radius-s);color:var(--lumi-ink-soft);font-weight:650}
   :is(.l3-segments,.lp-view-switch) button.active{background:#fff;color:var(--lumi-selected-ink);font-weight:770;box-shadow:0 1px 4px #36304a1f}
@@ -344,6 +348,8 @@
   .l3-reminder-chips button{border:1px solid var(--lumi-line);border-radius:20px;background:var(--lumi-soft);color:var(--lumi-ink-soft)}
   .l3-conflict-warning{border:1px solid var(--lumi-warn-line);border-radius:var(--lumi-radius);background:var(--lumi-warn-bg);color:var(--lumi-warn-ink)}
   .l3-preview-result{border:0;border-radius:var(--lumi-radius);background:var(--lumi-soft)}
+  .life-panel :is(.life-add,.journal-open){display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:680}
+  .life-panel header strong{color:var(--lumi-heading);font-weight:750}
   :is(.lumi-journal,.life-fan,.life-view,.l3-archive-dialog,.l3-chat-consent-dialog)::backdrop{background:var(--lumi-backdrop);backdrop-filter:none}
 
   .l3-intro{border:1px solid var(--lumi-border);border-radius:var(--lumi-radius-card);background:var(--lumi-surface)}
