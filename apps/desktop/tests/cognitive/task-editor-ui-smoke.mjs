@@ -22,9 +22,9 @@ try {
 
  const set=async (selector,value)=>run('(()=>{const i=document.querySelector('+JSON.stringify(selector)+');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(i,'+JSON.stringify(value)+');i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}))})()')
  const pick=async (selector,option)=>{await click(selector);await wait('!!document.querySelector("[role=listbox]")','Select opens');await run('Array.from(document.querySelectorAll("[role=option]")).find(b=>b.textContent.trim()==='+JSON.stringify(option)+').click()')}
- for(const [skin,name] of [['classic','Classic LUMI'],['refined','Soft Minimal'],['stationery','Paper & Lavender']]){
+ for(const [skin,name] of [['refined','Soft Minimal'],['stationery','Paper & Lavender']]){
    await click('.l3-nav-btn[title=Settings]');await click('[aria-label='+JSON.stringify(name)+']')
-   await click('.l3-nav-btn[title=Tasks]');await label('New Task');await wait('!!document.querySelector(".l3-modal-form")','Editor opens')
+   await click('.l3-nav-btn[title=Tasks]');await label('New task');await wait('!!document.querySelector(".l3-modal-form")','Editor opens')
    assert.ok(await run('!document.querySelector(".l3-field-row")'))
    await set('.l3-modal-form input',skin+' custom reminder test')
    const date=new Date(Date.now()+24*3600000);date.setMinutes(date.getMinutes()-date.getTimezoneOffset())
@@ -55,5 +55,5 @@ try {
    await wait('window.api.cognitiveListTasks().then(a=>a.find(t=>t.title==='+JSON.stringify(skin+' custom reminder test')+').status==="completed")','Checkbox completes')
    assert.ok(await run('!document.querySelector(".l3-modal-backdrop")'))
  }
- console.log('PASS three skins, manual task creation, custom/multiple reminders, full card edit and completion. Evidence:',root)
+ console.log('PASS both skins, manual task creation, custom/multiple reminders, full card edit and completion. Evidence:',root)
 }finally{socket?.close();child.kill()}

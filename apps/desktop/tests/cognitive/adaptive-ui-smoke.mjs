@@ -93,6 +93,7 @@ try{
  await menu();await label('Quick reminder');await wait('!!document.querySelector(".quick-reminder")','Quick task form')
 
  assert.ok(await run('!document.querySelector(".quick-reminder select")'),'No OS-native dropdown in quick task')
+ await click('.l3-auto-estimate button');await wait('!!document.querySelector(".l3-field-row")','Manual estimates open')
  await click('[role="combobox"][aria-label="Importance (1–5)"]')
  await wait('!!document.querySelector(".lumi-choice-popover[role=listbox]")','Themed dropdown')
  await shot('quick-reminder-dropdown')
@@ -108,8 +109,9 @@ try{
  await pause(150)
  console.log('Quick reminder input',await run('document.querySelector(".l3-modal-form input[required]").value'))
  await click('.l3-modal-form button[type=submit]')
- try{await wait('!!document.querySelector(".l3-modal-review")','Task review')}catch(e){console.log(await run('document.querySelector(".quick-reminder")?.innerText'));throw e}
- await click('.l3-modal-actions .l3-primary-btn')
+ // A clear task is saved at once; only a schedule conflict asks for a review first.
+ await wait('!!document.querySelector(".l3-modal-review")||!document.querySelector(".quick-reminder")','Task saved or under review')
+ if(await run('!!document.querySelector(".l3-modal-review")'))await click('.l3-modal-actions .l3-primary-btn')
  await wait('!!document.querySelector(".l3-pet-tools")&&!document.querySelector(".quick-reminder")','Saving task returns to pet')
  assert.ok(await run('window.api.cognitiveListTasks().then(t=>t.some(x=>x.title==="Adaptive smoke test reminder"))'))
  await menu();await label('Quick reminder');await wait('!!document.querySelector(".quick-reminder")','Quick form again')
@@ -141,6 +143,7 @@ try{
  await wait('JSON.parse(localStorage.getItem("lumi-pet-window")).edgeDock===false','Dock toggle persisted')
  await run('window.api.petSize(100)');await wait('innerWidth<=300','Restore size')
  await click('.l3-pet-open');await wait('!!document.querySelector(".l3-window")','Return')
+ await wait('!!document.querySelector(".l3-keyboard-choices button[aria-pressed=true]")','Companion panel after the window has grown back')
  assert.equal(await run('document.querySelector(".l3-keyboard-choices button[aria-pressed=true]").getAttribute("aria-label")'),'Choose Matcha Milk')
  await click('.l3-nav-btn[title="Chat"]');await wait('Array.from(document.querySelectorAll(".l3-message.user")).some(x=>x.innerText.includes("Show my tasks for today"))','Quick chat history shared with main')
  await click('.l3-nav-btn[title="Calendar"]')

@@ -41,7 +41,8 @@ try {
    const add=await styles('.life-add'),journal=await styles('.journal-open')
    assert.notEqual(add.bg,journal.bg)
    colors.push(add.bg)
-   if(skin==='stationery'){assert.equal(add.bg,'rgb(83, 127, 166)');assert.equal(journal.bg,'rgb(234, 243, 251)')}
+   // White text on the shared primary blue reaches 4.5:1; the earlier rgb(83, 127, 166) did not.
+   if(skin==='stationery'){assert.equal(add.bg,'rgb(77, 120, 158)');assert.equal(journal.bg,'rgb(234, 243, 251)')}
    await picture(skin+'-life')
    await ready('.journal-open:enabled');await click('.journal-open');await ready('.lumi-journal textarea')
    assert.equal((await styles('.lumi-journal textarea')).attach,'local')

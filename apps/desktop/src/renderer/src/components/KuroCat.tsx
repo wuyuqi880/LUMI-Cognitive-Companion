@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import type { CompanionPose } from '../../../shared/design/companion-motion'
 
 export type CompanionSkin = 'rabbit' | 'kurocat' | 'cloud'
 export type KeyboardSkin = 'lavender' | 'matcha' | 'midnight'
@@ -13,7 +14,7 @@ type PetMode = 'panel' | 'pet'
 declare global {
   interface Window {
     KUROCAT_ASSET_BASE?: string
-    LumiPetArt?: { drawPortrait:(canvas:HTMLCanvasElement,id:CompanionSkin,mood:string)=>void; drawKeyboardPreview:(canvas:HTMLCanvasElement,id:KeyboardSkin)=>void }
+    LumiPetArt?: { drawPortrait:(canvas:HTMLCanvasElement,id:CompanionSkin,mood:string)=>void; drawCompanion:(canvas:HTMLCanvasElement,id:CompanionSkin,pose:CompanionPose)=>void; drawKeyboardPreview:(canvas:HTMLCanvasElement,id:KeyboardSkin)=>void }
     KuroWebPet?: {
       setLumiAppearance:(character:CompanionSkin,keyboard:KeyboardSkin,enabled:boolean,movie:boolean,showKeyboard:boolean,showMouse:boolean)=>void
       setPose: (pose: string) => void
@@ -38,17 +39,6 @@ let enginePromise: Promise<void> | undefined
 function loadEngine():Promise<void>{
   if(!enginePromise)enginePromise=(async()=>{window.KUROCAT_ASSET_BASE='kurocat/';await loadKuroScript('spec.js');await loadKuroScript('renderer.js');await loadKuroScript('lumi-scene.js');await loadKuroScript('web-pet.js')})().catch(error=>{enginePromise=undefined;throw error});
   return enginePromise
-}
-
-/** Original character artwork preview, rendered by the same art module as desktop mode. */
-export function CompanionArt({character,mood='happy',fallback}:{character:CompanionSkin;mood?:string;fallback:React.ReactNode}):React.JSX.Element{
-  const ref=useRef<HTMLCanvasElement>(null);const [ready,setReady]=useState(false);
-  useEffect(()=>{const draw=()=>{if(ref.current&&window.LumiPetArt){window.LumiPetArt.drawPortrait(ref.current,character,mood);setReady(true)}};draw();window.addEventListener('lumi-pet-art-ready',draw);return()=>window.removeEventListener('lumi-pet-art-ready',draw)},[character,mood]);
-  return <div className="lumi-art-preview"><canvas className="lumi-art-canvas" ref={ref} width={600} height={480} aria-hidden="true" style={{visibility:ready?'visible':'hidden'}}/>{!ready&&<div className="lumi-art-fallback">{fallback}</div>}</div>
-}
-export function KeyboardArt({keyboard}:{keyboard:KeyboardSkin}):React.JSX.Element{
-  const ref=useRef<HTMLCanvasElement>(null);useEffect(()=>{const draw=()=>{if(ref.current&&window.LumiPetArt)window.LumiPetArt.drawKeyboardPreview(ref.current,keyboard)};draw();window.addEventListener('lumi-pet-art-ready',draw);return()=>window.removeEventListener('lumi-pet-art-ready',draw)},[keyboard]);
-  return <canvas className="lumi-keyboard-preview" ref={ref} width={450} height={188} aria-hidden="true"/>
 }
 
 /** Hosts KuroCat's motion engine with original LUMI companion artwork. */

@@ -1,6 +1,11 @@
 import { estimateTask } from '../../shared/task-estimates'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { KuroCat, CompanionArt, KeyboardArt, keyboardSkins, type KeyboardSkin } from './components/KuroCat'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { KuroCat, keyboardSkins, type KeyboardSkin } from './components/KuroCat'
+import { CompanionArt, KeyboardArt } from './components/CompanionArt'
+import { Icon, type IconName } from './components/Icon'
+import { ReasoningDetail } from './components/ReasoningDetail'
+import { companionName, companions, skins, type CompanionId, type SkinId } from '../../shared/design/catalog'
+import type { CompanionMood } from '../../shared/design/companion-motion'
 import { PetAvatar } from './App'
 import { startVoiceCapture, type VoiceSession } from './voice-capture'
 import type { ChatAnalysis, ChatReply, VoiceResult } from '../../shared/chat-types'
@@ -38,15 +43,14 @@ import { FocusClock, TaskCheck, TaskBoard, remainingSeconds, type FocusAction, t
 import './assets/lumi-refined.css'
 import './assets/lumi-skins.css'
 import './assets/lumi-u6.css'
+import '../../shared/design/tokens.css'
+import '../../shared/design/fonts.css'
+import './assets/lumi-unified.css'
 
 type Page = 'focus' | 'home' | 'calendar' | 'tasks' | 'reasoning' | 'chat' | 'characters' | 'style'
-type Character = 'rabbit' | 'kurocat' | 'cloud'
+type Character = CompanionId
 type Mode = 'panel' | 'pet'
-type Skin = 'refined' | 'stationery'
-const skins: {id:Skin; name:string; description:string}[] = [
-  {id:'refined',name:'Soft Minimal',description:'Refined lavender · A+D'},
-  {id:'stationery',name:'Paper & Lavender',description:'Ivory paper · soft blue · lavender'}
-]
+type Skin = SkinId
 type MonthView = 'month' | 'week' | 'agenda' | 'timeline' | 'life'
 type Priority = 'Low' | 'Medium' | 'High' | 'Very High'
 type TaskRecord = {
@@ -81,53 +85,7 @@ const pages: { id: Page; label: string; icon: IconName }[] = [
   { id: 'characters', label: 'Characters', icon: 'bunny' },
   { id: 'style', label: 'Settings', icon: 'settings' }
 ]
-const characterNames: Record<Character, string> = {
-  rabbit: 'LUMI · Bunny Bot', kurocat: 'LUMI · Star Cat', cloud: 'LUMI · Mochi Cloud'
-}
-type IconName = 'book' | 'droplet' | 'users' | 'coffee' | 'ellipsis' | 'home' | 'calendar' | 'check' | 'sparkle' | 'palette' | 'bunny' | 'chat' | 'bell' |
-  'star' | 'chevron-left' | 'chevron-right' | 'plus' | 'clock' | 'bulb' | 'trash' | 'settings' | 'play' |
-  'monitor' | 'refresh' | 'close' | 'send' | 'edit' | 'info' | 'moon' | 'list' | 'flag' | 'mic' | 'stop' | 'volume'
-
-function Icon({ name, size = 19, strokeWidth = 2.1 }: { name: IconName; size?: number; strokeWidth?: number }): React.JSX.Element {
-  const shared = { fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-  const paths: Record<IconName, ReactNode> = {
-    home: <><path d="m3 11 9-8 9 8v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-8h6v8"/></>,
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="M8 14h2v2H8zM14 14h2v2h-2z"/></>,
-    check: <><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></>,
-    sparkle: <><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></>,
-    palette: <><path d="M12 3C6 3 2 7 2 12s4 9 9 9h2a2 2 0 0 0 1.5-3.3c-.7-.9-.1-2.3 1-2.3h2.2C21 15.4 22 13.8 22 11c0-4-4-8-10-8Z"/><circle cx="7" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/><circle cx="18" cy="11" r="1"/></>,
-    bunny: <><path d="M7 10c-1-2-3-8 0-8 2 0 3 3 5 7 2-4 3-7 5-7 3 0 1 6 0 8 2 1 4 3 4 6 0 4-4 6-9 6s-9-2-9-6c0-3 2-5 4-6Z"/><path d="M9 15h.1M15 15h.1M11 18q1 1 2 0"/></>,
-    chat: <><path d="M4 5h16v12H9l-5 4v-4H4z"/><path d="M8 10h8M8 13h5"/></>,
-    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10ZM10 21h4"/></>,
-    star: <><path d="m12 2 3 6.6 7 .8-5.2 5 1.4 7L12 18l-6.2 3.4 1.4-7L2 9.4l7-.8z"/></>,
-    'chevron-left': <path d="m15 18-6-6 6-6"/>,
-    'chevron-right': <path d="m9 18 6-6-6-6"/>,
-    plus: <path d="M12 5v14M5 12h14"/>,
-    clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></>,
-    bulb: <><path d="M9 19h6M10 22h4M9 16c-3-2-4-4-4-7a7 7 0 0 1 14 0c0 3-1 5-4 7v1H9z"/></>,
-    trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></>,
-    settings: <><circle cx="12" cy="12" r="3"/><path d="m10 2-.5 2L7 5 5 4 3 7l1.6 1.5L4 11l-2 1 2 3 2-.2L8 17l-.2 3 4 2 1.2-2 2.8-.8 2.4 1.2L21 17l-1.8-2 .2-3L22 11l-2-3-2.6.5L16 6l.2-3L12 2z"/></>,
-    play: <path d="m7 4 12 8-12 8z"/>,
-    monitor: <><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></>,
-    refresh: <><path d="M20 7a8 8 0 0 0-14-2L3 8M3 4v4h4M4 17a8 8 0 0 0 14 2l3-3m0 4v-4h-4"/></>,
-    close: <path d="M5 5l14 14M19 5 5 19"/>,
-    mic: <><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></>,
-    stop: <rect x="6" y="6" width="12" height="12" rx="2"/>,
-    volume: <><path d="m3 9 5 0 5-5v16l-5-5H3zM17 8q5 4 0 8"/></>,
-    send: <><path d="m3 11 18-8-8 18-3-8zM10 13l11-10"/></>,
-    edit: <><path d="M3 17v4h4L20 8l-4-4zM14 6l4 4"/></>,
-    info: <><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></>,
-    moon: <path d="M20 15A8 8 0 0 1 9 4 8 8 0 1 0 20 15z"/>,
-    list: <><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></>,
-    flag: <><path d="M5 22V3m0 1c7-4 8 4 16 0v11c-8 4-9-4-16 0"/></>,
-    book: <><path d="M3 5.5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5.5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/></>,
-    droplet: <path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/>,
-    users: <><circle cx="9" cy="8" r="3"/><path d="M2 20v-3c0-3 3-5 7-5s7 2 7 5v3M17 5a3 3 0 0 1 0 6M18 13c3 .5 4 2 4 4v3"/></>,
-    coffee: <><path d="M4 7h14v8a6 6 0 0 1-12 0V7ZM18 9h2a3 3 0 0 1 0 6h-2M3 21h17"/></>,
-    ellipsis: <><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="2" fill="currentColor" stroke="none"/></>
-  }
-  return <svg className={'l3-icon l3-icon-'+name} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...shared}>{paths[name]}</svg>
-}
+const characterIds = companions.map(c => c.id)
 
 const dayKey = (date: Date): string => [
   date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')
@@ -179,8 +137,8 @@ function CatCharacter(): React.JSX.Element {
   </svg>
 }
 
-function Portrait({ character, mood = 'happy' }: { character: Character; mood?: 'happy'|'thinking'|'alert'|'neutral' }): React.JSX.Element {
-  return <CompanionArt character={character} mood={mood} fallback={character==='cloud'?<CloudCharacter/>:character==='rabbit'?<PetAvatar mood={mood} onPet={()=>undefined}/>:<CatCharacter/>}/>
+function Portrait({ character, mood = 'happy', live = false, signal = 0 }: { character: Character; mood?: CompanionMood; live?: boolean; signal?: number }): React.JSX.Element {
+  return <CompanionArt character={character} mood={mood} live={live} signal={signal} fallback={character==='cloud'?<CloudCharacter/>:character==='rabbit'?<PetAvatar mood="happy" onPet={()=>undefined}/>:<CatCharacter/>}/>
 }
 
 function FocusRow({ task, onCheck, onWhy, onEdit }: {
@@ -197,17 +155,12 @@ function FocusRow({ task, onCheck, onWhy, onEdit }: {
     <TaskCheck task={task} className="l3-focus-check" onCheck={() => onCheck(task)}/>
     <div className="l3-focus-copy">
       <strong>{task.title}</strong>
-      <span><Icon name={taskIcon} size={14}/>{water && task.demo ? 'Stay hydrated! · Sample' :
-        meeting ? (task.demo ? 'Project sync · Sample' : prettyDay(new Date(task.dueAt))) :
-        learning && task.demo ? 'Revision · Sample' :
-        (isToday ? 'Due today' : prettyDay(new Date(task.dueAt))) + ' · ' + prettyTime(task.dueAt) + (task.demo ? ' · Sample' : '')}</span>
+      <span><Icon name={taskIcon} size={14}/>{(isToday ? 'Today' : prettyDay(new Date(task.dueAt))) + ' · ' + prettyTime(task.dueAt)}{task.inProgress ? ' · In progress' : ''}{task.demo ? ' · Sample' : ''}</span>
     </div>
     <div className="l3-focus-actions">
       {task.status === 'pending' && dayOf(task.dueAt) < dayKey(new Date()) && <small className="task-overdue">Overdue</small>}
-      {meeting ? <span className="l3-focus-schedule"><Icon name="clock" size={14}/>{prettyTime(task.dueAt)}</span> :
-        water && task.demo ? <span className="l3-focus-water"><Icon name="droplet" size={14}/> Reminder</span> :
-        <span className={'l3-priority p-' + priority.toLowerCase().replace(' ', '-')}>{priority}</span>}
-      {onWhy && !task.demo && <button className="l3-focus-why" type="button" onClick={() => onWhy(task)} title="Show reasoning" aria-label={'Explain '+task.title}><Icon name="bulb" size={16}/></button>}
+      <span className={'l3-priority p-' + priority.toLowerCase().replace(' ', '-')}>{priority}</span>
+      {onWhy && !task.demo && <button className="l3-focus-why" type="button" onClick={() => onWhy(task)} title="Why this priority?" aria-label={'Explain '+task.title}><Icon name="bulb" size={16}/></button>}
     </div>
   </div>
 }
@@ -217,10 +170,10 @@ function MiniTask({ task, onCheck, onWhy, onEdit, compact = false }: {
 }): React.JSX.Element {
   return <div className={'l3-task-row' + (task.status === 'completed' ? ' is-done' : '') + (compact ? ' compact' : '')} onClick={e=>{if(!(e.target as Element).closest('button'))onEdit?.(task)}}>
     <TaskCheck task={task} className="l3-check" onCheck={() => onCheck(task)}/>
-    <div className="l3-task-info"><strong>{task.title}</strong><small>{prettyDay(new Date(task.dueAt))} · {prettyTime(task.dueAt)}{task.demo ? ' · Sample' : ''}{task.inProgress?' - In progress':''}</small></div>
+    <div className="l3-task-info"><strong>{task.title}</strong><small>{dayOf(task.dueAt)===dayKey(new Date())?'Today':prettyDay(new Date(task.dueAt))} · {prettyTime(task.dueAt)}{task.demo ? ' · Sample' : ''}{task.inProgress?' · In progress':''}</small></div>
     <span className={'l3-priority p-' + priorityOf(task).toLowerCase().replace(' ', '-')}>{priorityOf(task)}</span>
     {onEdit && !task.demo && <button type="button" className="l3-mini-icon" aria-label={'Edit '+task.title} title="Edit task" onClick={() => onEdit(task)}><Icon name="edit" size={16}/></button>}
-    {onWhy && !task.demo && <button type="button" className="l3-mini-icon" aria-label={'Explain ' + task.title} onClick={() => onWhy(task)}><Icon name="bulb" size={16}/></button>}
+    {onWhy && !task.demo && <button type="button" className="l3-mini-icon" aria-label={'Explain ' + task.title} title="Why this priority?" onClick={() => onWhy(task)}><Icon name="bulb" size={16}/></button>}
   </div>
 }
 
@@ -668,8 +621,10 @@ export default function LumiWorkbench(): React.JSX.Element {
   const toggleTask = async (task: TaskRecord): Promise<void> => {
     if (task.demo) { openTask(dayOf(task.dueAt), task.title); return }
     try {
-      await window.api?.cognitiveComplete(task.id, task.status !== 'completed')
+      const finishing=task.status!=='completed'
+      await window.api?.cognitiveComplete(task.id, finishing)
       await refresh()
+      if(finishing)setReactionSignal(v=>v+1)
     } catch (e) { setAlert(errorText(e)) }
   }
   const removeTask = async (task: TaskRecord): Promise<void> => {
@@ -736,14 +691,14 @@ export default function LumiWorkbench(): React.JSX.Element {
   }
   const moveWorkflow=async(task:TaskRecord,workflow:Workflow):Promise<void>=>{
     if(task.demo)return
-    try{await window.api.cognitiveWorkflow(task.id,workflow);await refresh()}catch(e){setAlert(errorText(e))}
+    try{await window.api.cognitiveWorkflow(task.id,workflow);await refresh();if(workflow==='done')setReactionSignal(v=>v+1)}catch(e){setAlert(errorText(e))}
   }
   const focusAction=async(action:FocusAction,seconds?:number):Promise<void>=>{
     try{const next=await window.api.cognitiveFocus(action,seconds) as UserPreferences;setPreferences(old=>({...old,focusUntil:next.focusUntil,focusSeconds:next.focusSeconds,focusPausedSeconds:next.focusPausedSeconds}));window.dispatchEvent(new Event('lumi-history-changed'));setAlert('')}
     catch(e){setAlert(errorText(e))}
   }
   const setFocus = async (minutes:number):Promise<void>=>{await focusAction(minutes?'start':'reset',minutes*60)}
-  const petMood = petActivity==='Listening'||petActivity==='Thinking'?'thinking':petActivity==='Reminder'?'alert':'happy'
+  const petMood: CompanionMood = ({Idle:'idle',Listening:'listening',Thinking:'thinking',Speaking:'speaking',Reminder:'alert'} as const)[petActivity]
   const shiftMonth = (step: number): void => {const next=new Date(monthDate.getFullYear(),monthDate.getMonth()+step,1);const old=new Date(selectedDay+'T12:00:00');const last=new Date(next.getFullYear(),next.getMonth()+1,0).getDate();setMonthDate(next);setSelectedDay(dayKey(new Date(next.getFullYear(),next.getMonth(),Math.min(old.getDate(),last))))}
   const selectDate = (date: Date): void => { setSelectedDay(dayKey(date)); setMonthDate(new Date(date.getFullYear(), date.getMonth(), 1)) }
 
@@ -777,28 +732,27 @@ export default function LumiWorkbench(): React.JSX.Element {
   }
   const chatConsentDialog = chatConsent&&<ChatConsent kind="chat" onCancel={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{await changeAIMode('offline');if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,false)})()}} onConfirm={()=>{const pending=pendingSmartSend.current;pendingSmartSend.current=null;setChatConsent(false);void (async()=>{const approved=await setPublicChat(true);if(pending)await sendChatText(pending.text,pending.voice?'voice':'text',pending.voice,approved)})()}}/>
 
-  const companion = compactCompanion?<aside className="l3-companion-rail"><button type="button" title="Show companion" aria-label="Show companion" onClick={()=>setCompanionChoice('open')}><Icon name="chevron-left" size={18}/><Portrait character={character}/></button></aside>:<aside className="l3-companion">
+  const companion = compactCompanion?<aside className="l3-companion-rail"><button type="button" title="Show companion" aria-label="Show companion" onClick={()=>setCompanionChoice('open')}><Icon name="chevron-left" size={18}/><Portrait character={character} mood={petMood} live signal={reactionSignal}/></button></aside>:<aside className="l3-companion">
     <div className={"l3-character-portrait activity-"+petActivity.toLowerCase()}>
       <span className="l3-star-deco deco-a">✦</span><span className="l3-star-deco deco-b">✧</span>
-      <button type="button" className="l3-portrait-action" draggable title="Drag to move LUMI onto the desktop" aria-label="Open desktop pet from companion" onDragStart={event=>{portraitDrag.current=true;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-lumi-companion','lumi');const canvas=event.currentTarget.querySelector('canvas');if(canvas)event.dataTransfer.setDragImage(canvas,canvas.clientWidth/2,canvas.clientHeight/2)}} onDragEnd={()=>{changeMode('pet',true);window.setTimeout(()=>{portraitDrag.current=false},250)}} onClick={()=>{if(!portraitDrag.current)changeMode('pet')}}><Portrait character={character} mood={petMood}/></button>
-      {charm&&<span aria-label="Companion accessory" className="daily-charm">{charm}</span>}{growthPulse>0&&growth.value.enabled&&growth.value.animate&&<span className="daily-celebrate" key={growthPulse} aria-hidden="true">\u2726</span>}<div className="l3-nameplate">✧ &nbsp; LUMI &nbsp; ✧</div>
-      <p>{petActivity==='Idle'?'Click or drag to desktop':petActivity+'…'}</p><button className="l3-hide-companion" type="button" title="Hide companion pane" aria-label="Hide companion pane" onClick={()=>setCompanionChoice('closed')}><Icon name="chevron-right" size={16}/></button>
+      <button type="button" className="l3-portrait-action" draggable title="Drag to move LUMI onto the desktop" aria-label="Open desktop pet from companion" onDragStart={event=>{portraitDrag.current=true;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-lumi-companion','lumi');const canvas=event.currentTarget.querySelector('canvas');if(canvas)event.dataTransfer.setDragImage(canvas,canvas.clientWidth/2,canvas.clientHeight/2)}} onDragEnd={()=>{changeMode('pet',true);window.setTimeout(()=>{portraitDrag.current=false},250)}} onClick={()=>{if(!portraitDrag.current)changeMode('pet')}}><Portrait character={character} mood={petMood} live signal={reactionSignal}/></button>
+      {charm&&<span aria-label="Companion accessory" className="daily-charm">{charm}</span>}{growthPulse>0&&growth.value.enabled&&growth.value.animate&&<span className="daily-celebrate" key={growthPulse} aria-hidden="true">✦</span>}<div className="l3-nameplate">{companionName(character)}</div>
+      <p>{petActivity==='Idle'?'Click or drag onto the desktop':petActivity+'…'}</p><button className="l3-hide-companion" type="button" title="Hide companion pane" aria-label="Hide companion pane" onClick={()=>setCompanionChoice('closed')}><Icon name="chevron-right" size={16}/></button>
     </div>
     <section className="l3-switch-panel">
-      <div className="l3-section-inline"><h3>Switch Companion</h3><button type="button" className="lumi-collection-link" onClick={()=>showPage('characters')} title="Customize companion and keyboard" aria-label="Customize companion and keyboard"><Icon name="palette" size={18}/></button></div>
+      <div className="l3-section-inline"><h3>Switch companion</h3><button type="button" className="lumi-collection-link" onClick={()=>showPage('characters')} title="Customize companion and keyboard" aria-label="Customize companion and keyboard"><Icon name="palette" size={18}/></button></div>
       <div className="l3-characters">
-        {(['rabbit', 'kurocat', 'cloud'] as Character[]).map(char =>
-          <button type="button" key={char} title={characterNames[char]} aria-label={'Choose ' + characterNames[char]}
+        {characterIds.map(char =>
+          <button type="button" key={char} title={companionName(char)} aria-label={'Choose ' + companionName(char)}
             aria-pressed={character === char} className={'l3-character-choice' + (character === char ? ' selected' : '')}
             onClick={() => setCharacter(char)}>
             <div className="l3-mini-portrait"><Portrait character={char}/></div>
-            {character === char && <span className="l3-choice-check">✓</span>}
-          </button>
+                      </button>
         )}
       </div>
     </section>
     <section className="l3-theme-panel l3-keyboard-panel">
-      <div className="l3-section-inline"><h3>Switch Keyboard</h3></div>
+      <div className="l3-section-inline"><h3>Switch keyboard</h3></div>
       <div className="l3-keyboard-choices">{keyboardSkins.map(k=><button type="button" key={k.id} title={k.label} aria-label={'Choose '+k.label} aria-pressed={keyboard===k.id} className={keyboard===k.id?'selected':''} onClick={()=>setKeyboard(k.id)}><KeyboardArt keyboard={k.id}/></button>)}</div>
       <small>{keyboardSkins.find(k=>k.id===keyboard)?.label}</small>
     </section>
@@ -835,16 +789,16 @@ export default function LumiWorkbench(): React.JSX.Element {
               (date.getMonth() !== monthDate.getMonth() && view !== 'week' ? ' outside' : '')}>
             <span className="l3-day-number">{date.getDate()}</span>{moodMark}{events.length>0&&<span className="l3-day-compact-count">{events.length} <span>task{events.length===1?'':'s'}</span></span>}
             {events.slice(0, view === 'week' ? 5 : 2).map(event =>
-              <span className={'l3-event-chip importance-'+event.importance} key={event.id} title={event.title} onClick={e=>{e.stopPropagation();openEditTask(event)}}>{event.title}</span>)}
+              <span className={'l3-event-chip p-'+priorityOf(event).toLowerCase().replace(' ','-')+(event.status==='completed'?' done':'')} key={event.id} title={event.title} onClick={e=>{e.stopPropagation();openEditTask(event)}}>{event.title}</span>)}
             {events.length > (view === 'week' ? 5 : 2) && <span className="l3-more">+{events.length-(view === 'week'?5:2)} more</span>}
           </button>
         })}
       </div>
     </> : view === 'timeline' ? <DailyTimeline log={activityLog} day={selectedDay} today={today} select={selectDate} tasks={sorted} onCheck={toggleTask} onOpen={openEditTask} journals={album.entries} onJournal={()=>setJournalOpen(true)}/> : <div className="l3-agenda-list">
       {sorted.length ? sorted.map(t => <MiniTask key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning} onEdit={openEditTask}/>) :
-        <div className="l3-empty">No tasks yet. Add one from your calendar!</div>}
+        <div className="l3-empty">No tasks yet. Add one from your calendar.</div>}
     </div>}
-    {view==='life'?<div className="l3-cal-foot">Select a day to add or view photos.<button onClick={()=>selectDate(new Date())}>Today</button></div>:<div className="l3-cal-foot"><Icon name="check" size={18}/> Tasks and reminders are linked to your local calendar.
+    {view==='life'?<div className="l3-cal-foot">Select a day to add or view photos.<button type="button" className="quiet" onClick={()=>selectDate(new Date())}>Back to today</button></div>:<div className="l3-cal-foot"><Icon name="check" size={18}/> Tasks and reminders are linked to your local calendar.
       <button type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={14}/> New task</button></div>}
   </div>
 
@@ -899,7 +853,7 @@ export default function LumiWorkbench(): React.JSX.Element {
           <button role="menuitem" type="button" onClick={()=>{setMovieMode(v=>!v);closePetMenu()}}><Icon name="play" size={16}/> {movieMode?'Exit movie mode':'Movie mode'}</button>
           <button role="menuitem" type="button" onClick={()=>{closePetMenu();window.api?.minimizeWindow()}}>Minimize pet</button>
         </>}
-        {petMenuTab==='companion'&&(['rabbit','kurocat','cloud'] as Character[]).map(char=><button role="menuitemradio" aria-checked={character===char} key={char} type="button" onClick={()=>setCharacter(char)}>{character===char?'✓ ':''}{characterNames[char]}</button>)}
+        {petMenuTab==='companion'&&characterIds.map(char=><button role="menuitemradio" aria-checked={character===char} key={char} type="button" onClick={()=>setCharacter(char)}>{character===char?'✓ ':''}{companionName(char)}</button>)}
         {petMenuTab==='accessories'&&<>{keyboardSkins.map(k=><button role="menuitemradio" type="button" key={k.id} aria-checked={keyboard===k.id} onClick={()=>setKeyboard(k.id)}>{keyboard===k.id?'✓ ':''}{k.label}</button>)}<button role="menuitemcheckbox" type="button" aria-checked={showKeyboard} onClick={()=>setShowKeyboard(v=>!v)}>{showKeyboard?'✓ ':''}Show keyboard</button><button role="menuitemcheckbox" type="button" aria-checked={showMouse} onClick={()=>setShowMouse(v=>!v)}>{showMouse?'✓ ':''}Show mouse</button></>}
         {petMenuTab==='resize'&&<><label className="l3-pet-size-label">Size: {petState.size??100}%<input aria-label="Desktop pet size" type="range" min={50} max={180} step={5} value={petState.size??100} onChange={e=>window.api?.petSize(Number(e.target.value))}/></label><div className="l3-pet-size-presets">{[50,75,100,125,150,180].map(n=><button key={n} type="button" aria-pressed={(petState.size??100)===n} onClick={()=>window.api?.petSize(n)}>{n}%</button>)}</div></>}
         <button role="menuitem" type="button" onClick={closePetMenu}>Close menu</button>
@@ -912,7 +866,7 @@ export default function LumiWorkbench(): React.JSX.Element {
         <div className="l3-header-actions">
           <button type="button" onClick={() => changeMode('pet')}><Icon name="monitor" size={18}/> Desktop pet</button>
           <button type="button" onClick={() => setMovieMode(v => !v)} aria-pressed={movieMode}><Icon name="play" size={17}/> {movieMode ? 'Movie mode on' : 'Movie mode'}</button>
-          <button type="button" aria-label="Minimize" onClick={() => window.api?.minimizeWindow()} className="l3-window-small">−</button>
+          <button type="button" aria-label="Minimize" onClick={() => window.api?.minimizeWindow()} className="l3-window-small"><Icon name="minus" size={20}/></button>
           <button type="button" aria-label={maximized ? 'Restore window' : 'Maximize window'} title={maximized ? 'Restore window' : 'Maximize window'} className="l3-window-small l3-maximize" onClick={() => void toggleMaximize()}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">{maximized ? <><path d="M8 5h11v11h-4"/><rect x="5" y="9" width="10" height="10" rx="1"/></> : <rect x="5" y="5" width="14" height="14" rx="1"/>}</svg></button>
           <button type="button" aria-label="Close LUMI" onClick={() => window.api?.closeWindow()} className="l3-window-small"><Icon name="close" size={20}/></button>
         </div>
@@ -931,28 +885,28 @@ export default function LumiWorkbench(): React.JSX.Element {
           {alert && <div className="l3-toast" role="status">{alert}<button type="button" onClick={() => setAlert('')} aria-label="Dismiss"><Icon name="close" size={15}/></button></div>}
           {page === 'home' && <div className="l3-home">
             {intro&&<section className="l3-intro" aria-label="Welcome to LUMI"><div><strong>Welcome to LUMI</strong><p>Choose your companion, set up reminders, and make your first task.</p></div><button onClick={()=>{setIntro(false);localStorage.setItem('lumi-intro-dismissed','1');showPage('style')}}>Get started</button><button onClick={()=>{setIntro(false);localStorage.setItem('lumi-intro-dismissed','1')}} aria-label="Dismiss welcome">Skip</button></section>}
-            <div className="u2-header"><EnvironmentOverview env={environment} onDetails={()=>{showPage('reasoning');setReasoningTab('environment')}}/><Planner today={today} water={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}} open={view=>{setTaskView(view);showPage('tasks')}}/><div className="daily-tools"><div className="daily-shortcuts">{([['plan','Smart plan'],['growth',growth.value.enabled?'Companion · Lv '+growthScore.level:'Companion growth'],['insights','My insights']] as const).map(([key,label])=><button key={key} aria-expanded={dailyTool===key} onClick={()=>setDailyTool(old=>old===key?null:key)}>{label}</button>)}</div>{dailyTool==='plan'&&<SmartPlan tasks={tasks} activities={activityLog.entries} today={today} now={now.getTime()} quietStart={preferences.quietHoursEnabled?preferences.quietHoursStart:undefined} quietEnd={preferences.quietHoursEnabled?preferences.quietHoursEnd:undefined} focusUntil={preferences.focusUntil} openTimeline={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}}/>}{dailyTool==='growth'&&<GrowthPanel growth={growth} score={growthScore} today={today} celebrate={()=>{setGrowthPulse(v=>v+1);setReactionSignal(v=>v+1)}}/>}{dailyTool==='insights'&&<Insights data={historyData} now={now.getTime()} ready={history.ready&&!activityLog.busy} error={history.error||activityLog.error}/>}</div></div>
+            <div className="u2-header"><EnvironmentOverview env={environment} onDetails={()=>{showPage('reasoning');setReasoningTab('environment')}}/><Planner today={today} water={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}} open={view=>{setTaskView(view);showPage('tasks')}}/><div className="daily-tools"><div className="daily-shortcuts">{([['plan','Smart plan','list'],['growth',growth.value.enabled?'Companion · Lv '+growthScore.level:'Companion growth','star'],['insights','My insights','chart']] as const).map(([key,label,icon])=><button key={key} aria-expanded={dailyTool===key} onClick={()=>setDailyTool(old=>old===key?null:key)}><Icon name={icon} size={16}/>{label}</button>)}</div>{dailyTool==='plan'&&<SmartPlan tasks={tasks} activities={activityLog.entries} today={today} now={now.getTime()} quietStart={preferences.quietHoursEnabled?preferences.quietHoursStart:undefined} quietEnd={preferences.quietHoursEnabled?preferences.quietHoursEnd:undefined} focusUntil={preferences.focusUntil} openTimeline={()=>{selectDate(new Date());setView('timeline');showPage('calendar')}}/>}{dailyTool==='growth'&&<GrowthPanel growth={growth} score={growthScore} today={today} celebrate={()=>{setGrowthPulse(v=>v+1);setReactionSignal(v=>v+1)}}/>}{dailyTool==='insights'&&<Insights data={historyData} now={now.getTime()} ready={history.ready&&!activityLog.busy} error={history.error||activityLog.error}/>}</div></div>
             <div className="l3-home-top">
               <section className="l3-card l3-focus">
                 <div className="l3-card-heading cloud"><Icon name="star" size={22}/><h2>Today&apos;s Focus</h2><span>{focus.length > 0 && <>{finishedCount}/{focus.length} &middot; </>}{prettyDay(now)}</span></div>
                 <div className="l3-card-content">
                   {focus.length ? focus.map(t => <FocusRow key={t.id} task={t} onCheck={toggleTask} onWhy={openReasoning} onEdit={openEditTask}/>) :
-                    <div className="l3-empty">Nothing due today. Add a task or enjoy a little breathing room. ✨</div>}
+                    <div className="l3-empty">Nothing due today. Add a task or enjoy a little breathing room.</div>}
                 </div>
-                <div className="l3-card-foot"><button type="button" className="lp-home-timer" onClick={()=>showPage('focus')}><Icon name="clock" size={14}/> {preferences.focusPausedSeconds?'Focus paused':remainingSeconds(preferences)>0?'Focus active':'Start focus'}</button><button type="button" onClick={() => showPage('tasks')}>View all tasks <Icon name="chevron-right" size={15}/></button><button type="button" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={14}/> Add task</button></div>
+                <div className="l3-card-foot"><button type="button" className="lp-home-timer" onClick={()=>showPage('focus')}><Icon name="clock" size={14}/> {preferences.focusPausedSeconds?'Focus paused':remainingSeconds(preferences)>0?'Focus active':'Start focus'}</button><button type="button" onClick={() => showPage('tasks')}>All tasks <Icon name="chevron-right" size={15}/></button><button type="button" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={14}/> Add task</button></div>
               </section>
               <section className="l3-card l3-upcoming">
                 <div className="l3-card-heading pink"><Icon name="bell" size={22}/><h2>Upcoming</h2></div>
                 <div className="l3-upcoming-items">{upcoming.length ? upcoming.slice(0,4).map(t =>
                   <button type="button" key={t.id} className="l3-upcoming-item" onClick={()=>openEditTask(t)}>
-                    <span className="l3-upcoming-dot"/><small>{prettyTime(t.dueAt)}</small><strong>{t.title}</strong>
+                    <span className="l3-upcoming-dot"/><small>{dayOf(t.dueAt)===today?'Today':prettyDay(new Date(t.dueAt))}<br/>{prettyTime(t.dueAt)}</small><strong>{t.title}</strong>
                   </button>) : <div className="l3-empty">Nothing coming up yet.</div>}</div>
                 <button type="button" className="l3-underline-action" onClick={() => showPage('calendar')}>Open calendar <Icon name="chevron-right" size={16}/></button>
               </section>
             </div>
             <div className="l3-home-bottom">
               <section className="l3-card l3-chat-preview">
-                <div className="l3-card-heading compact"><Icon name="chat"/><h2>Chat</h2><button type="button" onClick={() => showPage('chat')}>Open Chat →</button></div>
+                <div className="l3-card-heading compact"><Icon name="chat"/><h2>Chat</h2><button type="button" onClick={() => showPage('chat')}>Open chat <Icon name="chevron-right" size={14}/></button></div>
                 <div ref={homeChatThread} className="l3-chat-preview-thread l3-home-chat-feed" role="log" aria-label="Conversation with LUMI">{chatMessages}</div>
                 <div className="l3-home-chat-controls">
                   {chatActions}
@@ -963,17 +917,17 @@ export default function LumiWorkbench(): React.JSX.Element {
                 {chatConsentDialog}
               </section>
               <section className="l3-card l3-insight">
-                <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => {showPage('reasoning');setReasoningTab('task')}}>Why this? ⓘ</button></div>
+                <div className="l3-card-heading compact"><Icon name="bulb"/><h2>Insight</h2><button type="button" onClick={() => {showPage('reasoning');setReasoningTab('task')}}>Open reasoning <Icon name="chevron-right" size={14}/></button></div>
                 <div className="l3-insight-body"><span className="l3-insight-art" aria-hidden="true"><svg viewBox="0 0 110 120"><g transform="rotate(-9 55 60)"><rect x="20" y="14" width="75" height="96" rx="8" fill="#fffdfa" stroke="#7562bd" strokeWidth="4"/><path d="M38 25h36" stroke="#b39cf1" strokeWidth="9" strokeLinecap="round"/><path d="m33 46 6 6 9-13m-15 31 6 6 9-13m-15 30 6 6 9-13" stroke="#7c9ce9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none"/><path d="M57 46h24M57 70h24M57 93h24" stroke="#bcaaef" strokeWidth="6" strokeLinecap="round"/></g><path d="m8 19 4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#ffe2a0" stroke="#ad83ca" strokeWidth="2"/><path d="m95 9-4 13m11-5-6 9" stroke="#ef9bc4" strokeWidth="5" strokeLinecap="round"/></svg></span>
                   <div><strong>{tasks.length ? 'Your plan is taking shape!' : 'Plan a smarter day!'}</strong>
                   <p>{tasks.length ? 'LUMI can show the fuzzy rules behind your task priorities. View Reasoning to understand each recommendation.'
                     : 'Create a task to get a real, explainable priority recommendation from LUMI.'}</p></div></div>
-                <div className="l3-insight-tags"><span>✓ Explainable priorities</span><span>♡ Your choice</span></div>
+                <div className="l3-insight-tags"><span><Icon name="tick" size={13}/> Explainable priorities</span><span><Icon name="edit" size={13}/> You always decide</span></div>
               </section>
             </div>
           </div>}
           {page === 'calendar' && <div className="l3-calendar-page">
-            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="calendar" size={23}/><h1>My Schedule</h1></div><p>Your calendar, tasks, and reminders in one place. ♡</p></div>
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="calendar" size={23}/><h1>My Schedule</h1></div><p>Your calendar, tasks and reminders in one place.</p></div>
             <div className="l3-calendar-layout">{calendar}
               {journalOpen&&<Journal key={selectedDay} day={selectedDay} entries={album.entries} photos={album.photos.filter(p=>p.day===selectedDay)} tasks={tasks} activities={activityLog.entries} refresh={album.reload} onSaved={()=>{setJournalOpen(false);setJournalNotice(Date.now())}} close={()=>setJournalOpen(false)} go={key=>selectDate(new Date(key+'T12:00'))}/>}
               {galleryOpen&&album.photos.some(p=>p.day===galleryOpen.day)&&<DayGallery day={galleryOpen.day} photos={album.photos.filter(p=>p.day===galleryOpen.day)} origin={galleryOpen} close={()=>setGalleryOpen(undefined)}/>}
@@ -985,30 +939,30 @@ export default function LumiWorkbench(): React.JSX.Element {
                     <div className="l3-empty">No tasks for this day.</div>}</div>
                   <button className="l3-outline-action" type="button" onClick={() => openTask(selectedDay)}><Icon name="plus" size={16}/> Add to this day</button>
                 </section>
-                <section className="l3-card l3-reminders"><div className="l3-card-heading compact"><Icon name="bell" size={20}/><h2>Upcoming Reminders</h2></div>
+                <section className="l3-card l3-reminders"><div className="l3-card-heading compact"><Icon name="bell" size={20}/><h2>Upcoming reminders</h2></div>
                   {upcomingReminders.length ? upcomingReminders.slice(0,5).map(({task:t,at,n}) => <button type="button" className="l3-reminder-row" key={t.id+'-'+n}
                     onClick={()=>openEditTask(t)}>
-                    <Icon name="flag" size={17}/><div><strong>{t.title}</strong><small>{prettyDay(new Date(at))} · {prettyTime(at)}</small></div></button>) :
+                    <Icon name="flag" size={17}/><div><strong>{t.title}</strong><small>{dayOf(at)===today?'Today':prettyDay(new Date(at))} · {prettyTime(at)}{n>0?' · '+reminderLabel(n)+' before':''}</small></div></button>) :
                     <div className="l3-empty">No upcoming reminders.</div>}</section>
                 <section className="l3-card l3-why"><div className="l3-card-heading compact"><Icon name="bulb" size={20}/><h2>Why this reminder?</h2></div>
                   <p>{dayTasks.length ? 'This task is scheduled on the selected date. Open its reasoning record to see the priority calculation and triggered rules.'
                   : 'LUMI recommends reminders based on your confirmed task deadlines and priorities.'}</p>
-                  <button type="button" className="l3-underline-action" onClick={() => {showPage('reasoning');setReasoningTab('task')}}>Explore reasoning →</button>
+                  <button type="button" className="l3-underline-action" onClick={() => {showPage('reasoning');setReasoningTab('task')}}>Explore reasoning <Icon name="chevron-right" size={15}/></button>
                 </section>
                 </>}
               </div>
             </div>
           </div>}
           {page === 'tasks' && <section className="l3-page-box">
-            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="check" size={23}/><h1>My Tasks</h1></div>{(taskView==='list'||taskView==='board')&&<button type="button" className="l3-primary-btn" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={18}/> New Task</button>}</div>
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="check" size={23}/><h1>My Tasks</h1></div>{(taskView==='list'||taskView==='board')&&<button type="button" className="l3-primary-btn" onClick={() => openTask(dayKey(now))}><Icon name="plus" size={18}/> New task</button>}</div>
             <p className="l3-page-subtitle">{taskView==='Goals'?'Set a target date or leave it open. Goals stay here until you remove them.':taskView==='Habits'?'Check in each day. The last seven days are shown below.':taskView==='Memos'?'Pin important notes to Home.':'Every task is saved locally, and automatically appears on your calendar.'}</p>
             <div className="lp-view-switch">{(['list','board','Goals','Habits','Memos'] as const).map(v=><button key={v} className={taskView===v?'active':''} onClick={()=>{setTaskView(v);setFilter('all')}} aria-pressed={taskView===v}>{v==='list'?'List':v==='board'?'Board':v}</button>)}</div>
             {taskView!=='list' && taskView!=='board' ? <Planner key={taskView} view={taskView} today={today}/> : <>
             <div className="l3-task-filters">{(['all','pending','completed'] as const).map(f => <button type="button" key={f}
               onClick={() => setFilter(f)} className={filter === f ? 'active' : ''}>{f[0].toUpperCase()+f.slice(1)}</button>)}</div>
             <div className="l3-task-toolbar">
-              <label className="l3-task-search"><Icon name="chat" size={16}/><input type="search" value={taskSearch}
-                onChange={event => setTaskSearch(event.target.value)} placeholder="Search saved tasks" aria-label="Search tasks"/></label>
+              <label className="l3-task-search"><Icon name="search" size={16}/><input type="search" value={taskSearch}
+                onChange={event => setTaskSearch(event.target.value)} placeholder="Search tasks" aria-label="Search tasks"/></label>
               <label className="l3-task-sort">Sort by <select value={taskSort} onChange={event => setTaskSort(event.target.value as typeof taskSort)} aria-label="Sort tasks">
                 <option value="due">Deadline</option><option value="priority">Priority</option><option value="created">Newest added</option>
               </select></label>
@@ -1016,14 +970,14 @@ export default function LumiWorkbench(): React.JSX.Element {
             {taskView==='board'?<TaskBoard tasks={taskList} onMove={moveWorkflow} onOpen={openEditTask}/>:<div className="l3-task-list">{taskList.length ?
               taskList.map(t =>
                 <div className="l3-task-management" key={t.id}><MiniTask task={t} onCheck={toggleTask} onWhy={openReasoning} onEdit={openEditTask}/>{!t.demo && <div className="l3-task-actions">
-                  <button type="button" onClick={()=>openEditTask(t)} aria-label={'Reminder for '+t.title}><Icon name="bell" size={15}/> {(t.reminderOffsets??(t.remindMinutes===0?[]:[t.remindMinutes])).length} reminders</button>
+                  <button type="button" onClick={()=>openEditTask(t)} aria-label={'Reminder for '+t.title}><Icon name="bell" size={15}/> {(n=>n?n+(n===1?' reminder':' reminders'):'No reminder')((t.reminderOffsets??(t.remindMinutes===0?[]:[t.remindMinutes])).length)}</button>
                   <button type="button" onClick={() => void removeTask(t)} aria-label={'Delete '+t.title} title="Delete task"><Icon name="trash" size={17}/></button>
-                </div>}</div>) : <div className="l3-empty large">No tasks to show. Start by creating one! ✨</div>}</div>
+                </div>}</div>) : <div className="l3-empty large">{tasks.length?'No tasks match this view.':'No tasks yet. Add the first one and LUMI will suggest a priority.'}</div>}</div>
             }<p className="l3-page-subtitle">Local reminders are delivered while LUMI is running. Pending tasks stay in SQLite after restart.</p></>}
           </section>}
           {page === 'focus' && <section className="l3-page-box">
 
-            <FocusClock focus={preferences} onAction={focusAction} pet={<Portrait character={character} mood="happy"/>}/>
+            <FocusClock focus={preferences} onAction={focusAction} pet={<Portrait character={character} mood={remainingSeconds(preferences)>0&&!!preferences.focusUntil?'focus':'idle'} live signal={reactionSignal}/>}/>
           </section>}
           {page === 'reasoning' && <section className="l3-page-box">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="sparkle" size={23}/><h1>Reasoning</h1></div><span className="l3-soft-badge">Rule-Based + Fuzzy Logic</span></div>
@@ -1032,18 +986,13 @@ export default function LumiWorkbench(): React.JSX.Element {
             {reasoningTab==='demo'?<ReminderDemo/>:reasoningTab==='environment'?<EnvironmentPanel env={environment}/>:<>
             <div className="l3-reason-intro"><div><strong>Why does LUMI recommend a task or reminder?</strong><p>Choose a saved task to see how its deadline, importance and estimated workload affect the priority, and why a reminder may be sent or delayed.</p></div><button className="l3-env-tab" type="button" onClick={()=>setReasoningTab('demo')}>Try reminder demo <span aria-hidden="true">›</span></button></div>
             {!tasks.length?<div className="l3-reason-empty"><div className="l3-reason-empty-icon"><Icon name="bulb" size={36}/></div><h2>See a real priority decision</h2><p>There are no saved tasks yet. Create a task, enter its deadline, importance and estimated work, then confirm it. LUMI will calculate its priority and explain the rules here.</p><div className="l3-reason-inputs"><span><Icon name="calendar" size={18}/> Deadline</span><span><Icon name="star" size={18}/> Importance</span><span><Icon name="clock" size={18}/> Workload</span></div><div className="l3-reason-empty-actions"><button type="button" className="l3-primary-btn" onClick={()=>openTask(dayKey(now))}><Icon name="plus" size={16}/> Create a task</button><button type="button" className="l3-env-tab" onClick={()=>setReasoningTab('demo')}>Explore a fictional reminder</button></div></div>:<div className="l3-reason-layout"><div className="l3-reason-tasks">
-              <h3>Your saved tasks</h3>
+              <h3>Your tasks</h3>
               {tasks.length ? tasks.map(t => <button type="button" key={t.id} className={'l3-reason-pick'+(selectedReasoning===t.id?' active':'')}
-                onClick={() => void openReasoning(t)}><Icon name="flag" size={17}/><span>{t.title}</span><Icon name="chevron-right" size={15}/></button>) :
+                onClick={() => void openReasoning(t)}><span>{t.title}</span><span className={'l3-priority p-'+priorityOf(t).toLowerCase().replace(' ','-')}>{priorityOf(t)}</span></button>) :
                 <div className="l3-empty">Create a task first to generate a decision trace.</div>}
             </div><div className="l3-decision-box">
-              {reason ? <><div className="l3-decision-score"><div><span>Suggested priority</span><strong>{reason.priority}</strong></div><b>{reason.score.toFixed(1)}<small>/100</small></b></div>
-                <h3>Why this priority?</h3><p>{reason.explanation}</p><h4>Activated fuzzy rules</h4>
-                <div className="l3-rule-list">{reason.activatedRules.slice().sort((a,b)=>b.strength-a.strength).slice(0,5).map(rule =>
-                  <div key={rule.ruleId}><code>{rule.ruleId}</code><span>{Math.round(rule.strength*100)}% → {rule.consequent}</span></div>)}</div>
-                {reminderContext&&<div className="l3-context-card"><h4>Reminder context</h4><span className="l3-soft-badge">{reminderContext.current.rule} · {reminderContext.current.action}</span><p>{reminderContext.current.explanation}</p>{reminderContext.delivered.length>0&&<><h4>Recent delivery records</h4>{reminderContext.delivered.slice(0,3).map(item=><p key={item.at}><small>{new Date(item.at).toLocaleString()} · {item.context.rule}</small><span>{item.context.explanation}</span></p>)}</>}</div>}
-                <p className="l3-page-subtitle">Confirmed actions are saved with real decisions.</p></> :
-                <div className="l3-empty large"><Icon name="bulb" size={40}/> Select a saved task to inspect the genuine priority decision.</div>}
+              {reason ? <ReasoningDetail task={tasks.find(t=>t.id===selectedReasoning)} decision={reason} reminder={reminderContext}/> :
+                <div className="l3-empty large"><Icon name="bulb" size={40}/> Choose a task to see how its priority was worked out.</div>}
             </div></div>}</>}
             </ReasoningBoundary>
           </section>}
@@ -1062,21 +1011,21 @@ export default function LumiWorkbench(): React.JSX.Element {
           {page === 'characters' && <section className="l3-page-box">
             <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="bunny" size={23}/><h1>Companion Collection</h1></div></div>
             <p className="l3-page-subtitle">Choose any companion and keyboard independently.</p>
-            <div className="l3-character-gallery">{(['rabbit','kurocat','cloud'] as Character[]).map(char =>
+            <div className="l3-character-gallery">{characterIds.map(char =>
               <button key={char} type="button" onClick={() => setCharacter(char)} className={'l3-character-card'+(character===char?' selected':'')}>
-                <div className="l3-gallery-picture"><Portrait character={char}/></div><strong>{characterNames[char]}</strong><span>{char==='rabbit' ? 'Bunny Bot · pearl shell' : char==='kurocat' ? 'Star Cat · matte charcoal' : 'Mochi Cloud · soft ivory'}</span>
-                {character===char && <em>Selected ✓</em>}</button>)}</div>
+                <div className="l3-gallery-picture"><Portrait character={char} live={character===char} mood="idle" signal={character===char?reactionSignal:0}/></div><strong>{companionName(char)}</strong><span>{companions.find(c=>c.id===char)?.about}</span>
+                {character===char && <em><Icon name="tick" size={14} strokeWidth={2.6}/> With you now</em>}</button>)}</div>
             <div className="lumi-keyboard-toolbar"><h3 className="lumi-keyboard-heading">Keyboard collection</h3><label className="lumi-follow-control"><input type="checkbox" checked={followTyping} onChange={e=>setFollowTyping(e.target.checked)}/> Follow typing</label></div>
             <p className="lumi-keyboard-privacy">Keyboard reactions work locally while desktop pet is open. Turn them off at any time.</p><div className="l3-accessory-controls"><label><input type="checkbox" checked={showKeyboard} onChange={e=>setShowKeyboard(e.target.checked)}/> Show keyboard</label><label><input type="checkbox" checked={showMouse} onChange={e=>setShowMouse(e.target.checked)}/> Show mouse</label></div>
             <div className="lumi-keyboard-gallery">{keyboardSkins.map(k=><button key={k.id} type="button" className={'lumi-keyboard-card'+(keyboard===k.id?' selected':'')} aria-pressed={keyboard===k.id} onClick={()=>setKeyboard(k.id)}><KeyboardArt keyboard={k.id}/><strong>{k.label}</strong><small>{k.description}</small></button>)}</div>
             <button type="button" className="l3-primary-btn" onClick={() => changeMode('pet')}><Icon name="monitor" size={18}/> Try desktop pet</button>
           </section>}
           {page === 'style' && <section className="l3-page-box">
-            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="palette" size={23}/><h1>Settings</h1></div></div>
+            <div className="l3-page-heading"><div className="l3-cloud-title"><Icon name="settings" size={23}/><h1>Settings</h1></div></div>
             <div className="l3-settings-tabs"><button className="l3-privacy-tab" aria-pressed={settingsTab==='general'} onClick={()=>setSettingsTab('general')}>General settings</button><button className="l3-privacy-tab" aria-pressed={settingsTab==='privacy'} onClick={()=>setSettingsTab('privacy')}>Privacy &amp; Data</button></div>
             {settingsTab==='privacy'?<><PrivacyPanel key={privacyRefresh} ai={aiStatus} onAI={setAIStatus} onChanged={onDataChanged} onArchives={()=>setShowArchive(true)} blocked={chatBusy||liveActive||voiceState!=='idle'}/>{showArchive&&<ChatArchivePanel messages={messages} onClose={()=>{setShowArchive(false);setPrivacyRefresh(v=>v+1)}} onRestore={async entry=>{await restoreArchive(entry);showPage('chat')}}/>}</>:<>
             <h3 className="l3-setting-label">Appearance</h3>
-            <div className="l3-preferences"><div className="l3-skin-picker" role="group" aria-label="LUMI skin">{skins.map(item=><button key={item.id} type="button" className="l3-skin-option" aria-label={item.name} aria-pressed={skin===item.id} onClick={()=>setSkin(item.id)}><span className={'l3-skin-preview '+item.id} aria-hidden="true"><i/><b/><span><em/><em/></span></span><strong>{item.name}</strong><small>{item.description}</small></button>)}</div></div>
+            <div className="l3-preferences"><div className="l3-skin-picker" role="group" aria-label="LUMI skin">{skins.map(item=><button key={item.id} type="button" className="l3-skin-option" aria-label={item.name} aria-pressed={skin===item.id} onClick={()=>setSkin(item.id)}><span className={'l3-skin-preview '+item.id} data-skin={item.id} aria-hidden="true"><i/><b/><span><em/><em/></span></span><strong>{item.name}</strong><small>{item.about}</small></button>)}</div></div>
             <h3 className="l3-setting-label">Desktop companion</h3><div className="l3-preferences"><label className="l3-pref-toggle"><span><strong>Automatic companion pane</strong><small>Show or collapse the companion on Home in smaller windows.</small></span><button type="button" onClick={()=>setCompanionChoice('auto')}>Use automatic layout</button></label><button type="button" className="l3-outline-action" onClick={()=>showPage('characters')}>Customize character and keyboard</button></div>
             <h3 className="l3-setting-label">Knowledge Base · Reminders</h3>
             <form className="l3-preferences" onSubmit={event => { event.preventDefault(); void savePreferences() }}>
@@ -1117,7 +1066,7 @@ export default function LumiWorkbench(): React.JSX.Element {
             <GettingStarted/><AISettingsPanel status={aiStatus} onStatus={setAIStatus}/>
             <h3 className="l3-setting-label">Connections</h3>
             <div className="l3-connections"><div><Icon name="check"/> SQLite Tasks <span>Local encrypted storage</span></div>
-              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="volume"/> Local voice <span>{models.tts?'Kokoro ready':'System voice fallback'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>{environment.mode==='simulation'?'Simulation':environment.status}</span><button type="button" className="l3-env-tab" onClick={()=>{showPage('reasoning');setReasoningTab('environment')}}>Environment →</button></div>
+              <div><Icon name="chat"/> AI Conversation <span>{models.chat?'Local model installed':'Offline rules only'}</span></div><div><Icon name="mic"/> Speech recognition <span>{models.voice?'Whisper installed':'Not installed'}</span></div><div><Icon name="volume"/> Local voice <span>{models.tts?'Kokoro ready':'System voice fallback'}</span></div><div><Icon name="monitor"/> ESP32 Hardware <span>{environment.mode==='simulation'?'Simulation':environment.status}</span><button type="button" className="l3-env-tab" onClick={()=>{showPage('reasoning');setReasoningTab('environment')}}>Open environment <Icon name="chevron-right" size={14}/></button></div>
               <div><Icon name="bell"/> Notifications <span>While LUMI is running</span></div></div>
             </>}
           </section>}

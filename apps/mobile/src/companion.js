@@ -1,12 +1,9 @@
 // The LUMI companion on the web: the same artwork as Windows with the shared idle motion.
 import '../../desktop/src/renderer/public/kurocat/pet/lumi-scene.js'
 import {CompanionMotion,stillPose} from '../../desktop/src/shared/design/companion-motion.ts'
+import {companions} from '../../desktop/src/shared/design/catalog.ts'
 
-export const companions=[
-  {id:'rabbit',name:'Bunny Bot',about:'A pearl-shelled robot who likes tidy lists.'},
-  {id:'kurocat',name:'Star Cat',about:'A quiet charcoal cat who keeps you company at night.'},
-  {id:'cloud',name:'Mochi Cloud',about:'A soft little cloud with a star tucked in one side.'}
-]
+export {companions}
 let current=companions.some(c=>c.id===localStorage.getItem('lumi-character'))?localStorage.getItem('lumi-character'):'kurocat'
 export const companion=()=>current
 export function chooseCompanion(id){if(companions.some(c=>c.id===id)){current=id;localStorage.setItem('lumi-character',id);cheer()}}

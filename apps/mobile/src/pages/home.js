@@ -41,7 +41,7 @@ function habitsCard(records,day){
 function memosCard(records){
   const memos=plansOf(records).filter(i=>i.kind==='memo'&&i.pinned).reverse()
   const reminders=records.filter(r=>r.type==='reminder'&&!r.deleted&&!r.data.done).sort((a,b)=>a.data.dueAt-b.data.dueAt)
-  return '<section class="card area-memos">'+heading('flag','Remember today',more('data-planner="Memos"','Memos'))+
+  return '<section class="card area-memos">'+heading('flag','Remember',more('data-planner="Memos"','Memos'))+
     '<div class="stack">'+reminders.slice(0,4).map(r=>'<div class="note reminder" data-key="rem-'+esc(r.id)+'">'+checkButton('data-done="'+esc(r.id)+'"',false,r.data.title)+'<button type="button" class="note-text" data-tab="reminders"><span>'+esc(r.data.title)+'</span><small>'+esc(prettyDay(r.data.dueAt)+' · '+prettyTime(r.data.dueAt))+'</small></button></div>').join('')+
     memos.map(i=>'<button type="button" class="note" data-key="memo-'+esc(i.id)+'" data-planner="Memos">'+esc(i.title)+'</button>').join('')+(!memos.length&&!reminders.length?'<p class="empty">Pinned memos and shared reminders appear here.</p>':'')+'</div></section>'
 }

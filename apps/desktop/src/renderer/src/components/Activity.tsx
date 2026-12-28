@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { activityDay, dayLog, shiftDay, type Activity } from '../../../shared/activity'
 import { moodEmoji, type JournalEntry } from '../../../shared/life'
 import { TaskCheck, workflowOf, type ProductivityTask } from './Productivity'
+import { Icon } from './Icon'
 import './activity.css'
 import {CalendarExchange} from './CalendarExchange'
 import {allDayActivity} from '../../../shared/calendar-ics'
@@ -50,7 +51,7 @@ export function Water({log,today}:{log:Log;today:string}):React.JSX.Element {
   const [editing,setEditing]=useState(false)
   const percent=Math.min(100,100*water/target)
   return <section className="u3 u3-water">
-    <header><strong>Water today</strong><button onClick={()=>{setGoal(String(target));setEditing(!editing)}}>{editing?'Cancel':'Edit goal'}</button></header>
+    <header><Icon name="droplet" size={18}/><strong>Water today</strong><button onClick={()=>{setGoal(String(target));setEditing(!editing)}}>{editing?'Cancel':'Edit goal'}</button></header>
     {editing&&<form onSubmit={e=>{e.preventDefault();void log.change({kind:'target',ml:Number(goal)}).then(ok=>{if(ok)setEditing(false)})}}>
       <input aria-label="Daily target in mL" required type="number" min="1" max="20000" value={goal} onChange={e=>setGoal(e.target.value)}/> mL
       <button disabled={log.busy}>Save</button>
@@ -67,7 +68,7 @@ export function Water({log,today}:{log:Log;today:string}):React.JSX.Element {
         </g></g>
         <ellipse cx="50" cy="13" rx="38" ry="8" fill="#eef5ff" stroke="var(--u6-accent, #998bbd)" strokeWidth="2"/>
         <path d="M25 27L30 63" stroke="white" strokeWidth="5" strokeLinecap="round"/>
-        <path fill="#ebc168" d="M85 44l3 7 6 3-6 2-3 8-3-8-6-2 6-3Z"/>
+
       </svg>
       <div><b>{water} mL</b><small>of {target} mL</small><small>{water>=target?'Goal reached':(target-water)+' mL to go'}</small></div>
     </div>
@@ -108,9 +109,9 @@ export function DailyTimeline<T extends TimedTask>({tasks,log,day,today,select,o
   const begin=Date.parse(day+'T'+start),finish=end?Date.parse(day+'T'+end):begin
   return <div className="u3 lp-timeline">
     <header><strong>{new Date(day+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</strong>
-      <button onClick={()=>jump(shiftDay(day,-7))} aria-label="Previous week">&lsaquo;</button>
+      <button onClick={()=>jump(shiftDay(day,-7))} aria-label="Previous week"><Icon name="chevron-left" size={16}/></button>
       <button onClick={()=>jump(today)}>Today</button>
-      <button onClick={()=>jump(shiftDay(day,7))} aria-label="Next week">&rsaquo;</button>
+      <button onClick={()=>jump(shiftDay(day,7))} aria-label="Next week"><Icon name="chevron-right" size={16}/></button>
     </header>
     <div className="u3-week">{week.map(d=><button key={d.key} aria-label={d.key} aria-pressed={day===d.key} onClick={()=>jump(d.key)}>
       <small>{new Date(d.key+'T12:00').toLocaleDateString('en-US',{weekday:'short'})}</small>
@@ -124,7 +125,7 @@ export function DailyTimeline<T extends TimedTask>({tasks,log,day,today,select,o
       <span>{duration(stats.reduce((n,d)=>n+d.focus,0))} focus</span>
       <span>{stats.reduce((n,d)=>n+d.water,0)} mL</span>
     </div>
-    <CalendarExchange key={day} day={day} entries={log.entries}/><header><strong>Activity</strong><button onClick={()=>setAdding(!adding)}>{adding?'Cancel':'+ Add activity'}</button></header>
+    <CalendarExchange key={day} day={day} entries={log.entries}/><header><strong>Activity</strong><button onClick={()=>setAdding(!adding)}>{adding?'Cancel':<><Icon name="plus" size={14}/> Add activity</>}</button></header>
     {adding&&<form onSubmit={e=>{
       e.preventDefault()
       void log.change({kind:'activity',start:begin,end:finish,title}).then(ok=>{if(ok){setTitle('');setAdding(false)}})
@@ -140,13 +141,13 @@ export function DailyTimeline<T extends TimedTask>({tasks,log,day,today,select,o
         className={task?.status==='completed'?'done':entry?.kind??'pending'}
         onClick={e=>{if(task&&!(e.target as Element).closest('button'))onOpen(task)}}>
         <time>{entry&&allDayActivity(entry)?'All day':time(at)}{entry&&!allDayActivity(entry)&&entry.end>at&&<small>{time(entry.end)}</small>}</time>
-        {journal?<><span className="u3-symbol journal-symbol">{moodEmoji(journal)||"✉"}</span><div><button className="lp-task-name" onClick={onJournal}>{journal.title||"Journal entry"}</button><small>{journal.body.trim().slice(0,100)||journal.mood||"Daily life"}</small></div></>:task?<><TaskCheck task={task} className="lp-check" onCheck={()=>onCheck(task)}/>
+        {journal?<><span className="u3-symbol journal-symbol">{moodEmoji(journal)||<Icon name="letter" size={16}/>}</span><div><button className="lp-task-name" onClick={onJournal}>{journal.title||"Journal entry"}</button><small>{journal.body.trim().slice(0,100)||journal.mood||"Daily life"}</small></div></>:task?<><TaskCheck task={task} className="lp-check" onCheck={()=>onCheck(task)}/>
           <div><button className="lp-task-name" onClick={()=>onOpen(task)}>{task.title}</button>
           <small>{workflowOf(task)==='doing'?'In progress':task.status==='completed'?(task.completedAt&&activityDay(Date.parse(task.completedAt))!==day?'Scheduled time':'Done'):'Due'}</small></div></>:
-          entry&&<><span className="u3-symbol">{entry.kind==='water'?'\u{1F4A7}':entry.kind==='focus'?'\u23F1':'\u2726'}</span>
+          entry&&<><span className="u3-symbol"><Icon name={entry.kind==='water'?'droplet':entry.kind==='focus'?'clock':'sparkle'} size={16}/></span>
             <div><strong>{entry.kind==='water'?'Water':entry.title}</strong>
             <small>{entry.kind==='water'?entry.ml+' mL':entry.end>at?duration(entry.end-at):'Activity'}</small></div>
-            {entry.kind==='activity'&&<button aria-label={'Remove '+entry.title} disabled={log.busy} onClick={()=>void log.change(entry.id)}>&times;</button>}</>}
+            {entry.kind==='activity'&&<button aria-label={'Remove '+entry.title} disabled={log.busy} onClick={()=>void log.change(entry.id)}><Icon name="close" size={14}/></button>}</>}
       </article>)}
     </div>
     {!rows.length&&<div className="l3-empty">No activities for this day.</div>}

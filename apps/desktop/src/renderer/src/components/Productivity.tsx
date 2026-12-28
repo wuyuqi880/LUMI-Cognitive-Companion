@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Icon } from './Icon'
 import './productivity.css'
 
 export type Workflow = 'todo' | 'doing' | 'done'
@@ -21,12 +22,12 @@ export function TaskBoard<T extends ProductivityTask>({tasks,onMove,onOpen}:{tas
     const rows=tasks.filter(t=>workflowOf(t)===lane.id)
     return <section key={lane.id} className={'lp-lane '+lane.id+(target===lane.id?' drop':'')} onDragOver={e=>{if(drag&&!busy){e.preventDefault();setTarget(lane.id)}}} onDrop={e=>{e.preventDefault();const t=tasks.find(t=>t.id===drag);if(t)void move(t,lane.id);setTarget(null);setDrag(null)}}>
       <header><span className="lp-dot"/><h3>{lane.label}</h3><span>{rows.length}</span></header>
-      {rows.map(t=><article key={t.id} className="lp-board-card" onClick={e=>{if(!(e.target as HTMLElement).closest("button,select"))onOpen(t)}} draggable={!t.demo&&!busy} onDragStart={e=>{setDrag(t.id);e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move'}} onDragEnd={()=>{setDrag(null);setTarget(null)}}>
+      {rows.map(t=>{const priority=t.priority??['','Low','Low','Medium','High','Very High'][t.importance];return <article key={t.id} className="lp-board-card" onClick={e=>{if(!(e.target as HTMLElement).closest("button,select"))onOpen(t)}} draggable={!t.demo&&!busy} onDragStart={e=>{setDrag(t.id);e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move'}} onDragEnd={()=>{setDrag(null);setTarget(null)}}>
         <button className="lp-task-name" onClick={()=>onOpen(t)}>{t.title}</button>
         <small>{dateLabel(t.dueAt)} · {timeLabel(t.dueAt)}</small>
-        <div className="lp-card-footer"><span className={'lp-priority p'+t.importance}>{t.priority??['','Low','Low','Medium','High','Very High'][t.importance]}</span>
+        <div className="lp-card-footer"><span className={'l3-priority p-'+priority.toLowerCase().replace(' ','-')}>{priority}</span>
           {!t.demo&&<select aria-label={'Move '+t.title} disabled={busy} value={lane.id} onChange={e=>void move(t,e.target.value as Workflow)}>{lanes.map(l=><option key={l.id} value={l.id}>{l.label}</option>)}</select>}</div>
-      </article>)}
+      </article>})}
       {!rows.length&&<div className="lp-lane-empty">No tasks</div>}
     </section>
   })}</div>
@@ -98,8 +99,8 @@ export function FocusClock({focus,onAction,pet}:{focus:FocusState;onAction:(acti
       <div className="lp-clock-core"><div className="lp-clock" role="timer" aria-label={clock}>{clock}</div><p>{ended?'Time for a little break.':paused?'Take your time.':running?'One thing at a time.':'Ready when you are.'}</p>
       </div>
       <div className="lp-focus-controls">
-        {!running&&!paused&&<div className="lp-presets">{[15,25,50].map(m=><button key={m} aria-pressed={minutes===m} disabled={busy} onClick={()=>setMinutes(m)}>{m} min</button>)}<button className="lp-custom" aria-label="Custom minutes" aria-haspopup="dialog" disabled={busy} onClick={()=>setPicker(true)}>{minutes} min <span aria-hidden="true">⌄</span></button></div>}
-        <div className="lp-focus-actions">{running||paused?<><button className="lp-round cancel" aria-label="Cancel focus" title="Cancel focus" disabled={busy} onClick={()=>void perform('reset')}><FocusGlyph kind="cancel"/></button><button className="lp-round" aria-label={running?'Pause':'Resume'} title={running?'Pause':'Resume'} disabled={busy} onClick={()=>void perform(running?'pause':'resume')}><FocusGlyph kind={running?'pause':'play'}/></button><button className="lp-round confirm" aria-label="Complete focus" title="Complete focus" disabled={busy} onClick={()=>void perform('finish')}><FocusGlyph kind="check"/></button></>:<button className="lp-round" aria-label="Start focus" title="Start focus" disabled={busy} onClick={()=>void perform('start',minutes*60)}><FocusGlyph kind="play"/></button>}</div>
+        {!running&&!paused&&<div className="lp-presets">{[15,25,50].map(m=><button key={m} aria-pressed={minutes===m} disabled={busy} onClick={()=>setMinutes(m)}>{m} min</button>)}<button className="lp-custom" aria-label="Custom minutes" aria-haspopup="dialog" disabled={busy} aria-pressed={![15,25,50].includes(minutes)} onClick={()=>setPicker(true)}>{[15,25,50].includes(minutes)?'Custom':minutes+' min'} <Icon name="chevron-down" size={13} strokeWidth={2.4}/></button></div>}
+        <div className="lp-focus-actions">{running||paused?<><button className="lp-round cancel" aria-label="Cancel focus" title="Cancel focus" disabled={busy} onClick={()=>void perform('reset')}><FocusGlyph kind="cancel"/></button><button className="lp-round go" aria-label={running?'Pause':'Resume'} title={running?'Pause':'Resume'} disabled={busy} onClick={()=>void perform(running?'pause':'resume')}><FocusGlyph kind={running?'pause':'play'}/></button><button className="lp-round confirm" aria-label="Complete focus" title="Complete focus" disabled={busy} onClick={()=>void perform('finish')}><FocusGlyph kind="check"/></button></>:<button className="lp-round go" aria-label="Start focus" title="Start focus" disabled={busy} onClick={()=>void perform('start',minutes*60)}><FocusGlyph kind="play"/></button>}</div>
       </div>
       <div className="lp-focus-pet"><button className="lp-pet-light-button" aria-label="LUMI lighting settings" aria-haspopup="menu" aria-expanded={menu} title="Right-click LUMI to change lighting" onContextMenu={e=>{e.preventDefault();e.stopPropagation();setMenu(v=>!v)}} onClick={e=>{e.stopPropagation();setMenu(v=>!v)}}>{pet}</button><span>LUMI is here with you.</span>
         {menu&&<div className="lp-light-menu" role="menu" onClick={e=>e.stopPropagation()}><strong>Lighting</strong>{lighting.map(l=><button key={l.id} role="menuitemradio" aria-checked={light===l.id} onClick={()=>{setLight(l.id);try{localStorage.setItem('lumi.focusLighting',l.id)}catch{}setMenu(false)}}><i className={'lp-swatch '+l.id}/>{l.label}{light===l.id&&<span>✓</span>}</button>)}</div>}

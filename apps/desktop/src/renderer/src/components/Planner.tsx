@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SyncRecord } from '../../../shared/life-sync'
 import type { PlanItem } from '../../../shared/planner'
+import { Icon } from './Icon'
 import './planner.css'
 
 export type PlanView = 'Goals' | 'Habits' | 'Memos'
@@ -65,17 +66,23 @@ export function Planner({today,view,open,water}:Props): React.JSX.Element {
     </button>
   }
   const alert = error && <small role="alert">{error}</small>
+  const reminders=shared.filter(r=>!r.deleted&&r.type==='reminder'&&!r.data?.done)
   if(!view)return <div className="u2 u2-home">
-    <div className="u2-strip">
-      <button className="u2-link" onClick={()=>open?.('Habits')}>Daily habits &nbsp;{habits.length?habits.filter(done).length+'/'+habits.length:'+'}</button>
-      <div className="u2-scroll">{habits.map(i=><span className="u2-chip" key={i.id}>{check(i)}<span title={i.title} className={done(i)?'u2-done':''}>{i.title}</span></span>)}</div>
-    </div>
-    <div className="u2-strip u2-memo-home">
-      <button className="u2-link u3-shortcut" onClick={water}>Water</button>
-      <button className="u2-link" onClick={()=>open?.('Memos')}>Memos {memos.length?'('+memos.length+')':'+'}</button>
-      <div className="u2-memo-list">{memos.map(i=><button className="u2-note" title={i.title} key={i.id} onClick={()=>open?.('Memos')}>{i.title}</button>)}</div>
-      {shared.filter(r=>!r.deleted&&r.type==='reminder'&&!r.data?.done).map(r=><div key={r.id} className="u2-note u2-shared"><span>{String(r.data?.title)}</span><button aria-label="Complete shared reminder" onClick={()=>void window.api.lifeSyncDone(r.id).then(()=>window.api.lifeSyncExtras()).then(setShared)}>✓</button></div>)}
-    </div>{alert}
+    <section className="u2-strip">
+      <header><Icon name="repeat" size={18}/><h3>Daily habits</h3>{!!habits.length&&<span className="u2-count">{habits.filter(done).length}/{habits.length}</span>}
+        <button className="u2-link" onClick={()=>open?.('Habits')}>{habits.length?'Manage':'Add habit'}<Icon name="chevron-right" size={14}/></button></header>
+      <div className="u2-scroll">{habits.map(i=><span className="u2-chip" key={i.id}>{check(i)}<span title={i.title} className={done(i)?'u2-done':''}>{i.title}</span></span>)}{!habits.length&&<p>Small things you want to do each day live here.</p>}</div>
+    </section>
+    <section className="u2-strip u2-memo-home">
+      <header><Icon name="flag" size={18}/><h3>Remember</h3>
+        <button className="u2-link u3-shortcut" onClick={water}><Icon name="droplet" size={14}/>Water</button>
+        <button className="u2-link" onClick={()=>open?.('Memos')}>Memos<Icon name="chevron-right" size={14}/></button></header>
+      <div className="u2-memo-list">
+        {reminders.map(r=><div key={r.id} className="u2-note u2-shared"><button className="task-check" aria-label={'Complete '+String(r.data?.title)} onClick={()=>void window.api.lifeSyncDone(r.id).then(()=>window.api.lifeSyncExtras()).then(setShared)}/><span>{String(r.data?.title)}</span></div>)}
+        {memos.map(i=><button className="u2-note" title={i.title} key={i.id} onClick={()=>open?.('Memos')}>{i.title}</button>)}
+        {!memos.length&&!reminders.length&&<p>Pinned memos and shared reminders appear here.</p>}
+      </div>
+    </section>{alert}
   </div>
   const week=lastWeek(today)
   function group(type:PlanItem['kind'],heading:string):React.JSX.Element {

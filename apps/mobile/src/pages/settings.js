@@ -3,12 +3,9 @@
 import {encryptBackup,decryptBackup,planBackupRestore} from '../../../desktop/src/shared/life-sync.ts'
 import {applySync,localDay} from '../store.js'
 import {disconnect,push,submitSync,syncState} from '../sync.js'
+import {skins} from '../../../desktop/src/shared/design/catalog.ts'
 import {ask,errorText,esc,icon,plural,prettyDay,prettyTime,toast} from '../ui.js'
 
-export const skins=[
-  {id:'refined',name:'Soft Minimal',about:'Quiet lavender with clear, light cards'},
-  {id:'stationery',name:'Paper & Lavender',about:'Blue stationery with lace and pressed paper'}
-]
 export const skin=()=>skins.some(s=>s.id===localStorage.getItem('lumi-ui-skin'))?localStorage.getItem('lumi-ui-skin'):'stationery'
 export function applySkin(id=skin()){
   document.documentElement.dataset.skin=id

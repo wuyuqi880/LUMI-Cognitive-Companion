@@ -65,7 +65,7 @@
 .day{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;min-height:clamp(58px,9vh,96px);padding:5px;border:0;background:var(--lumi-surface);text-align:left;overflow:hidden;container-type:inline-size;transition:background-color var(--lumi-fast)}
 .day .num{flex:none;width:fit-content;min-width:23px;padding:2px 5px;border-radius:20px;font-size:13px;font-weight:720;line-height:1.35;text-align:center;font-variant-numeric:tabular-nums}
 .day.other{background:color-mix(in srgb,var(--lumi-soft) 70%,var(--lumi-surface))}.day.other>*{opacity:.5}
-.day.today .num{background:var(--lumi-accent);color:#fff}
+.day.today .num{background:var(--lumi-primary);color:var(--lumi-on-primary)}
 .day.chosen{background:var(--lumi-selected);box-shadow:inset 0 0 0 2px var(--lumi-selected-line)}
 .day .mood{position:absolute;right:4px;top:4px;font-size:clamp(12px,1.3vw,18px);line-height:1.2}
 .day.written:not(:has(.mood))::after{content:'';position:absolute;right:7px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--lumi-accent)}
@@ -188,7 +188,7 @@ progress::-webkit-progress-bar{background:var(--lumi-sunken)}progress::-webkit-p
 .focus-status{display:flex;align-items:center;gap:8px;font-size:13px;color:#c9c6cf}.focus-status b{font-weight:600}.focus-status i{width:8px;height:8px;border-radius:50%;background:#d0c4eb}
 .running .focus-status i{animation:pulse 1.8s ease-in-out infinite alternate}
 .focus-room .ghost,.presets button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 14px;border:1px solid #ffffff2b;border-radius:20px;background:#ffffff0d;color:#e4e1ea;font-size:13px;font-weight:600}
-.clock-core{text-align:center}.clock{font:500 clamp(68px,12vw,128px)/1 'Segoe UI Variable Display','SF Pro Display','Segoe UI',system-ui,sans-serif;letter-spacing:.005em;font-variant-numeric:tabular-nums}
+.clock-core{text-align:center}.clock{font:400 clamp(68px,12vw,128px)/1 'Segoe UI Variable','SF Pro Display','Segoe UI',system-ui,sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .clock-core p{margin-top:13px;color:#b1aeb7}
 .focus-controls{display:grid;justify-items:center;gap:17px}.presets,.focus-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.focus-actions{gap:15px;align-items:center}
 .presets button{border-radius:11px}.presets [aria-pressed=true]{background:#c5b5e633;border-color:#c5b5e68c;color:#fff}

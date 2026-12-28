@@ -12,25 +12,25 @@
 .life-stack.n3 img:first-child{transform:translate(-14%,-5%) rotate(-13deg)}
 .life-stack.n3 img:nth-child(2){transform:translate(14%,-4%) rotate(11deg)}
 .life-stack.n3 img:nth-child(3){transform:translateY(6%) rotate(-2deg)}
-.life-stack small{position:absolute;right:0;bottom:0;background:#72638e;color:white;padding:1px 4px;border-radius:7px;font-size:10px}
-.life-panel,.life-view{background:#fffdfb;border:1px solid #d9d0e7;color:#4e435f;border-radius:18px;padding:15px;font-size:14px}
+.life-stack small{position:absolute;right:0;bottom:0;background:var(--lumi-primary);color:white;padding:1px 4px;border-radius:7px;font-size:10px}
+.life-panel,.life-view{background:var(--lumi-surface);border:1px solid var(--lumi-border);color:var(--lumi-ink);border-radius:18px;padding:15px;font-size:14px}
 .life-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
 .life-panel header,.life-view header,.life-view footer,.life-kinds{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
 .life-panel header strong{font-size:17px}
-.life-panel small,.life-panel p{font-size:12px;color:#706582;margin:0}
-.l3-app .life-panel button,.life-view button,.life-panel input:not([hidden]){cursor:pointer;border:none;border-radius:10px;font:inherit;padding:9px;background:#f4f0f9;color:#605278}
+.life-panel small,.life-panel p{font-size:12px;color:var(--lumi-muted);margin:0}
+.l3-app .life-panel button,.life-view button,.life-panel input:not([hidden]){cursor:pointer;border:none;border-radius:10px;font:inherit;padding:9px;background:var(--lumi-soft);color:var(--lumi-ink-soft)}
 .life-kinds button{flex:1;font-size:13px!important}
-.l3-app .life-panel button[aria-pressed=true],.l3-app .life-panel .life-add{background:#8873a7;color:white}
-.life-panel input:not([hidden]){border:1px solid #d8cfe3;background:white;cursor:text;width:100%;box-sizing:border-box}
+.l3-app .life-panel button[aria-pressed=true],.l3-app .life-panel .life-add{background:var(--lumi-primary);color:white}
+.life-panel input:not([hidden]){border:1px solid var(--lumi-border);background:white;cursor:text;width:100%;box-sizing:border-box}
 .life-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:auto;max-height:345px}
 .life-gallery button{min-width:0}
 .life-gallery img{max-width:100%;max-height:105px}
 .life-gallery span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}
 .life-view{margin:auto;max-width:80vw;max-height:84vh;overflow:auto}
-.life-view::backdrop{background:#30263d75}
+.life-view::backdrop{background:var(--lumi-backdrop)}
 .life-view img{display:block;max-width:72vw;max-height:60vh;margin:15px auto}
 .life-view p{overflow-wrap:anywhere;max-width:65vw}
-.life-view button:hover,.l3-app .life-gallery button:hover{background:#e7ddf3}
+.life-view button:hover,.l3-app .life-gallery button:hover{background:var(--lumi-hover)}
 
 @media(max-height:790px){
   .l3-app .l3-calendar-page:has(.life-grid){min-height:0}

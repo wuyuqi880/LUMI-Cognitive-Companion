@@ -156,7 +156,7 @@ try{
   await run('Array.from(document.querySelectorAll(".l3-chat-preview .l3-chat-actions button")).find(b=>b.textContent==="Confirm").click()')
   await waitFor('!document.querySelector(".l3-chat-form input").disabled && !Array.from(document.querySelectorAll(".l3-chat-actions button")).some(b=>b.textContent==="Confirm")','Home task confirmed')
   assert.equal((await run('window.api.cognitiveListTasks()')).length,2)
-  await run('Array.from(document.querySelectorAll(".l3-chat-preview .l3-card-heading button")).find(b=>b.textContent.includes("Open Chat")).click()')
+  await run('Array.from(document.querySelectorAll(".l3-chat-preview .l3-card-heading button")).find(b=>b.textContent.includes("Open chat")).click()')
   await pause(200)
   assert.ok(await run('document.querySelector(".l3-chat-feed").textContent.includes("Hi!") && !!document.querySelector(".l3-chat-feed").textContent.includes("fictional home notes")'))
   await send('Remind me to review fictional chat notes tomorrow at 9 PM')
