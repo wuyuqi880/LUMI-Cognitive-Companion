@@ -19,6 +19,8 @@ declare global {
       setLumiAppearance:(character:CompanionSkin,keyboard:KeyboardSkin,enabled:boolean,movie:boolean,showKeyboard:boolean,showMouse:boolean)=>void
       setPose: (pose: string) => void
       look: (x: number, y: number) => void
+      cheer: () => void
+      sway: (amount: number) => void
       keyDown: (code: string) => void
       keyUp: (code: string) => void
     }
@@ -88,10 +90,7 @@ export function KuroCat({
   },[character,keyboard,enabled,mode,movieMode,followTyping,showKeyboard,showMouse])
 
   useEffect(() => {
-    if (reactionSignal === 0) return
-    window.KuroWebPet?.setPose('petHead')
-    const timer = window.setTimeout(() => window.KuroWebPet?.setPose('idle'), 850)
-    return () => window.clearTimeout(timer)
+    if (reactionSignal) window.KuroWebPet?.cheer()
   }, [reactionSignal])
 
   // A visibility transition may delay the first animation frame. Keep the chosen

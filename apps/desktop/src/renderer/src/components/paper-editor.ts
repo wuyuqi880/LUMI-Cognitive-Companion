@@ -88,6 +88,7 @@ export class PaperEditor {
     window.addEventListener('pointercancel', this.onCancel)
     this.frame.addEventListener('dblclick', this.onDouble)
     this.frame.addEventListener('wheel', this.onWheel, { passive: false })
+    this.frame.addEventListener('scroll', this.onScroll)
     this.sized = new ResizeObserver(() => this.measure())
     this.sized.observe(this.frame)
     this.measure()
@@ -374,6 +375,14 @@ export class PaperEditor {
     event.preventDefault()
     const across = event.shiftKey && !event.deltaX
     this.place(settleView({ k: this.view.k, x: this.view.x - (across ? event.deltaY : event.deltaX), y: this.view.y - (across ? 0 : event.deltaY) }, this.space, this.size))
+  }
+
+  /** The browser scrolls a clipped frame to show the caret or a focused item. Take that over as a pan. */
+  private readonly onScroll = (): void => {
+    const { scrollLeft: x, scrollTop: y } = this.frame
+    if (!x && !y) return
+    this.frame.scrollTo(0, 0)
+    this.place(settleView({ k: this.view.k, x: this.view.x - x, y: this.view.y - y }, this.space, this.size))
   }
 
   // ---- Zoom -----------------------------------------------------------------------------------

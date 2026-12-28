@@ -100,7 +100,7 @@ function Viewer({photo,close,remove}:{photo:LifePhoto;close:()=>void;remove:()=>
   </dialog>
 }
 
-export function LifePanel({album,day,open,go}:{album:Album;day:string;open:()=>void;go:(day:string)=>void}):React.JSX.Element {
+export function LifePanel({album,day,open,go,setupSync}:{album:Album;day:string;open:()=>void;go:(day:string)=>void;setupSync:()=>void}):React.JSX.Element {
   const [progress,setProgress]=useState('')
   const [message,setMessage]=useState('')
   const [selected,setSelected]=useState<LifePhoto>()
@@ -138,7 +138,7 @@ export function LifePanel({album,day,open,go}:{album:Album;day:string;open:()=>v
       {photo.caption&&<span>{photo.caption}</span>}
     </button>)}</div>
     <LetterTools day={day} go={go}/>
-    <small>Photos are kept on this device unless you enable encrypted sync.</small><LifeSync refresh={album.reload}/>
+    <small>Photos are kept on this device unless you enable encrypted sync.</small><LifeSync refresh={album.reload} setup={setupSync}/>
     {selected&&<Viewer photo={selected} close={()=>setSelected(undefined)} remove={()=>{setSelected(undefined);album.reload()}}/>}
   </section>
 }

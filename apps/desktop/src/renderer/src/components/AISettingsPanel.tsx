@@ -1,5 +1,6 @@
 import {useState, useEffect,useRef} from 'react'
 import { AI_VOICES, LOCAL_VOICES, type AIStatus, type AISettings } from '../../../shared/ai-types'
+import {Icon} from './Icon'
 import '../assets/lumi-ai.css'
 type Props={status:AIStatus|null;onStatus:(status:AIStatus)=>void}
 export function AISettingsPanel({status,onStatus}:Props):React.JSX.Element {
@@ -21,7 +22,7 @@ export function AISettingsPanel({status,onStatus}:Props):React.JSX.Element {
   }
   if(!status||!settings)return <p className="l3-page-subtitle">AI settings are loading…</p>
   return <section className="l3-ai-settings">
-    <h3 className="l3-setting-label">AI &amp; Privacy</h3>
+    <h3 className="l3-setting-label"><Icon name="sparkle" size={18}/>AI &amp; Privacy</h3>
     <div className="l3-preferences">
       <div className="l3-ai-modes" role="group" aria-label="AI mode">
         {(['hybrid','offline'] as const).map(mode=><button type="button" aria-pressed={mode==='offline'?settings.mode==='offline':settings.mode!=='offline'} className={(mode==='offline'?settings.mode==='offline':settings.mode!=='offline')?'active':''} key={mode} onClick={()=>setSettings(s=>s?{...s,mode}:s)} disabled={busy}>{mode==='offline'?'Private Mode':'Smart Mode'}</button>)}
@@ -41,7 +42,7 @@ export function AISettingsPanel({status,onStatus}:Props):React.JSX.Element {
       <div className="l3-chat-actions"><button type="button" disabled={busy} onClick={()=>void preview(false)}>Preview local voice</button><button type="button" disabled={busy||!status.hasKey||settings.mode==='offline'||status.settings.mode==='offline'} onClick={()=>void preview(true)}>Preview Gemini voice</button><button type="button" onClick={stopPreview}>Stop preview</button></div><p className="l3-pref-note">Preview uses a fixed sample, never your private chat. Local voice and Gemini style are separate. Save to apply your settings.</p>
       <button type="button" className="l3-primary-btn" disabled={busy} onClick={()=>{if(settings.memoryRetentionDays!==0&&settings.memoryRetentionDays!==status.settings.memoryRetentionDays&&!window.confirm('Apply memory retention? Expired saved memories will be permanently removed on this device.'))return;void perform(()=>window.api.aiSaveSettings(settings),'AI settings saved.','settings')}}>Save AI settings</button>{message&&feedbackSection==="settings"&&<p role="status" className="l3-ai-feedback">{message}</p>}
     </div>
-    <h3 id="lumi-gemini-connection" className="l3-setting-label">Gemini connection</h3>
+    <h3 id="lumi-gemini-connection" className="l3-setting-label"><Icon name="lock" size={18}/>Gemini connection</h3>
     <div className="l3-preferences">
       <div className="l3-ai-key"><label htmlFor="lumi-api-key">API key · {status.hasKey?'Stored securely':'Not configured'}</label><input id="lumi-api-key" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={status.hasKey?'••••••••••••••••':'Paste key from AI Studio'} onChange={e=>setKey(e.target.value)} disabled={!status.encryptionAvailable||busy}/></div>
       <div className="l3-chat-actions"><button type="button" disabled={!key.trim()||busy||!status.encryptionAvailable} onClick={()=>{const value=key;setKey('');void perform(()=>window.api.aiSetKey(value),'API key saved using OS encryption.')}}>Save key</button><button type="button" disabled={!status.hasKey||busy||status.settings.mode==='offline'} onClick={()=>void perform(()=>window.api.aiTest(),'Text API connected successfully.')}>Test connection</button><button type="button" disabled={!status.hasKey||busy} onClick={()=>{if(window.confirm('Remove the locally saved API key?'))void perform(()=>window.api.aiClearKey(),'Key removed.')}}>Remove key</button></div>
@@ -49,7 +50,7 @@ export function AISettingsPanel({status,onStatus}:Props):React.JSX.Element {
       <div className="l3-ai-usage"><strong>{status.requestsToday} / {status.settings.dailyLimit}</strong><span>Cloud requests today · UTC reset</span></div>
       {status.activity.length>0&&<details><summary>Cloud activity (metadata only)</summary><ul className="l3-ai-log">{status.activity.map((a,i)=><li key={a.at+i}><span>{new Date(a.at).toLocaleString()} · {a.type}</span><strong>{a.status}{a.inputTokens!==undefined?' · '+a.inputTokens+' in / '+(a.outputTokens??0)+' out':''}</strong></li>)}</ul></details>}
     </div>
-    <h3 className="l3-setting-label">Private memory</h3>
+    <h3 className="l3-setting-label"><Icon name="book" size={18}/>Private memory</h3>
     <div className="l3-preferences">
       <p className="l3-pref-note">Explicitly saved facts and preferences are encrypted on this device. In Chat, say Remember that... to save or Forget that... to remove an exact memory. Only the local model can use matching memories. Raw audio is not retained; current chat context stays in memory until reset or exit.</p>
       <textarea className="l3-ai-memory-input" value={memory} onChange={e=>setMemory(e.target.value)} maxLength={400} rows={2} placeholder="Example: I prefer short study sessions."/>

@@ -156,10 +156,10 @@
   function character(c,state,id,typing){
     const s=state||{};const fn=id==='cloud'?cloud:id==='rabbit'?rabbit:cat;
     // Breathing and hops move the body around its ground line; the shadow stays put.
-    const hop=s.hop||0,breath=s.breath||0;
+    const hop=s.hop||0,breath=s.breath||0,lean=s.lean||0;
     shadow(c,184,235,(id==='cloud'?84:73)*(1-Math.min(.22,hop*.013)),11);
     c.save();
-    if(hop||breath){c.translate(184,240-hop);c.scale(1-breath*.004,1+breath*.011);c.translate(-184,-240)}
+    if(hop||breath||lean){c.translate(184,240-hop);c.rotate(lean*.13);c.scale(1-breath*.004,1+breath*.011);c.translate(-184,-240)}
     const style=fn(c,s);
     for(let i=0;i<2;i++){const hit=i===0?s.leftPawActive:s.rightPawActive,raw=i===0?s.leftPaw:s.rightPaw;
       const end=typing&&hit&&raw?{x:raw.x,y:Math.min(286,Math.max(230,raw.y))}:style.rest[i];

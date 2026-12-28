@@ -276,6 +276,8 @@ progress::-webkit-progress-bar{background:var(--lumi-sunken)}progress::-webkit-p
 .more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.more-grid .card{align-items:flex-start;gap:12px;min-height:104px;padding:16px;text-align:left;justify-content:space-between}.more-grid .card>:first-child{margin:0;color:var(--lumi-icon-active)}
 .two-columns,.settings-grid,.two-columns>div,.settings-grid>div{display:grid;gap:12px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.two-columns,.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* In one column, connecting and reminders come before the cards about this browser. */
+@media(max-width:899.98px){.settings-grid>div{display:contents}.settings-grid [data-key=set-device]{order:1}.settings-grid [data-key=set-platform]{order:2}}
 .status-line{display:flex;align-items:flex-start;gap:10px;font-size:13.5px}.status-line>i{flex:none;width:10px;height:10px;margin-top:5px;border:2px solid var(--lumi-faint);border-radius:50%}.status-line.ok>i{border-color:var(--lumi-ok);background:var(--lumi-ok)}.status-line div{display:grid}
 .status-list{display:grid;gap:11px}
 .skin-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

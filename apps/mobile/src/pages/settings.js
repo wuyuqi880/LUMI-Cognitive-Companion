@@ -4,6 +4,7 @@ import {encryptBackup,decryptBackup,planBackupRestore} from '../../../desktop/sr
 import {applySync,localDay} from '../store.js'
 import {disconnect,push,submitSync,syncState} from '../sync.js'
 import {skins} from '../../../desktop/src/shared/design/catalog.ts'
+import {passphraseHint,syncAdvice,syncIntro,syncSteps} from '../../../desktop/src/shared/sync-text.ts'
 import {ask,errorText,esc,icon,plural,prettyDay,prettyTime,toast} from '../ui.js'
 
 export const skin=()=>skins.some(s=>s.id===localStorage.getItem('lumi-ui-skin'))?localStorage.getItem('lumi-ui-skin'):'stationery'
@@ -16,7 +17,7 @@ let storage={text:'Checking browser storage…',safe:false},aiState='',installPr
 export const offerInstall=event=>{installPrompt=event}
 
 export const whenSynced=time=>(localDay(new Date(time))===localDay()?'today':prettyDay(time))+' at '+prettyTime(time)
-const step=(n,title,text)=>'<div class="step"><b>'+n+'</b><div><h3>'+title+'</h3><p class="muted">'+text+'</p></div></div>'
+const step=n=>'<div class="step"><b>'+n+'</b><div><h3>'+esc(syncSteps[n-1].title)+'</h3><p class="muted">'+esc(syncSteps[n-1].text)+'</p></div></div>'
 const preview=id=>'<span class="skin-preview" data-skin="'+id+'" aria-hidden="true"><i></i><b></b><span><em></em><em></em></span></span>'
 const line=(ok,title,text)=>'<li class="status-line '+(ok?'ok':'')+'"><i></i><div><strong>'+title+'</strong><small>'+esc(text)+'</small></div></li>'
 
@@ -28,18 +29,18 @@ function dataCard(ctx){
     line(!!push.device,push.device?'Background reminders are on':'Background reminders are off',push.device?'Your phone can be reminded while LUMI is closed.':'Reminders arrive only while LUMI is open.')+'</ul></section>'
 }
 function syncCard(){
-  const s=syncState(),busy=s.running||s.enabled,p=s.profile
+  const s=syncState(),busy=s.running||s.enabled,p=s.profile,advice=s.running?null:syncAdvice(s.message)
   const field=(label,name,attrs,hint='')=>'<label class="field">'+label+'<input name="'+name+'" '+attrs+'>'+(hint?'<small>'+hint+'</small>':'')+'</label>'
   return '<section class="card" id="section-sync" data-key="set-sync"><header class="card-head">'+icon('cloud',22,1.8)+'<h2>Private sync</h2><span class="tag'+(s.enabled?' on':'')+'">'+(s.running?'Syncing…':s.enabled?'On':'Off')+'</span></header>'+
-    '<p class="muted">Connects this device and LUMI for Windows through your own Supabase project. Records are locked with your passphrase on this device before anything is uploaded.</p>'+
-    (s.message&&s.message!=='Sync off'&&!s.running?'<p class="notice'+(/success/i.test(s.message)?' ok':' warn')+'" role="status">'+esc(s.message)+(s.conflict?' Choose which version to keep below, then connect again.':'')+'</p>':'')+
+    '<p class="muted">'+esc(syncIntro)+'</p>'+
+    (advice?'<p class="notice '+advice.tone+'" role="status" data-sync-advice><strong>'+esc(advice.title)+'</strong>'+(advice.next?' '+esc(advice.next):'')+'</p>':'')+
     '<form id="sync-form" autocomplete="on">'+
-    step(1,'Your project','From Supabase, under Project Settings. The public key is meant to be shared with apps and is not a password.')+
+    step(1)+
     '<div class="two">'+field('Project URL','url','type="url" required placeholder="https://project.supabase.co" autocomplete="url" inputmode="url" value="'+esc(p.url)+'"')+field('Public (anon) key','anon','type="password" required autocomplete="off" value="'+esc(p.anon)+'"')+'</div>'+
-    step(2,'Sign in','The account you created in that project. It proves who you are to the server.')+
+    step(2)+
     '<div class="two">'+field('Email','email','type="email" required autocomplete="username" value="'+esc(p.email)+'"')+field('Account password','password','type="password" required autocomplete="current-password"')+'</div>'+
-    step(3,'Unlock your records','A separate secret that never leaves your devices. Use the same one on every device. If it is lost, uploaded records cannot be opened again, so keep it somewhere safe.')+
-    field('Encryption passphrase','passphrase','type="password" required minlength="12" autocomplete="off"','At least 12 characters, different from the account password.')+
+    step(3)+
+    field('Encryption passphrase','passphrase','type="password" required minlength="12" autocomplete="off"',passphraseHint)+
     (s.conflict?'<label class="field">Both devices changed the same record<select name="conflict"><option value="">Stop and let me check first</option><option value="local">Keep this device’s version</option><option value="remote">Keep the other device’s version</option></select></label>':'')+
     '<label class="tick"><input name="auto" type="checkbox">Keep syncing every minute while LUMI is open</label>'+
     '<label class="tick"><input name="remember" type="checkbox"'+(s.remembered?' checked':'')+'>Remember the project and email on this device (never passwords)</label>'+
@@ -122,7 +123,14 @@ export async function settingsSubmit(form,submitter,ctx){
   }
   if(form.id!=='sync-form')return false
   if(ctx.photoWork())return true
-  const fields=Object.fromEntries(new FormData(form)),done=await submitSync(fields,submitter?.value??'')
+  const fields=Object.fromEntries(new FormData(form)),action=submitter?.value??''
+  let done
+  try{done=await submitSync(fields,action)}
+  catch(err){
+    // Sync problems are explained on the card, with the next step; the short message only points there.
+    const advice=action?null:syncAdvice(errorText(err));if(!advice)throw err
+    ctx.render();toast(advice.title);document.querySelector('[data-sync-advice]')?.scrollIntoView({block:'center',behavior:'smooth'});return true
+  }
   // Secrets are cleared from the page as soon as they have been used.
   if(done)for(const name of ['password','passphrase'])form.elements[name].value=''
   if(done)toast(done)

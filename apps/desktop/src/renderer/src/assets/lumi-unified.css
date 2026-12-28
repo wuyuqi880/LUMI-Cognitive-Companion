@@ -53,7 +53,11 @@
   :is(h3,h4,.l3-setting-label,.l3-section-inline h3){font-family:var(--lumi-font);color:var(--lumi-heading)}
   .l3-section-inline{color:var(--lumi-icon-active)}
   .l3-section-inline h3{font-size:14px;font-weight:750;letter-spacing:0}
-  .l3-setting-label{font-size:15px;font-weight:750;margin:16px 0 8px}
+  .l3-setting-label{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:750;margin:0 0 8px}
+  .l3-setting-label>.l3-icon{color:var(--lumi-icon-active)}
+  .l3-setting-label:not(:first-child){margin-top:16px}
+  .l3-state{margin-left:auto;padding:4px 9px;border-radius:var(--lumi-radius-s);background:var(--lumi-soft);color:var(--lumi-ink-soft);font-size:11.5px;font-weight:680}
+  .l3-state.on{background:var(--lumi-ok-bg);color:var(--lumi-ok-ink)}
   :is(.l3-page-subtitle,.l3-page-heading>p,.l3-character-portrait p,.l3-theme-panel small,.l3-pref-note){color:var(--lumi-muted);font-size:12.5px}
   .l3-page-heading{gap:10px 16px;margin:2px 0 12px}
   .l3-page-heading+.l3-page-subtitle{margin:-6px 0 10px}
@@ -72,7 +76,9 @@
   .l3-card-foot button.lp-home-timer{padding:8px 13px;border-radius:var(--lumi-radius);background:var(--lumi-soft);color:var(--lumi-ink-soft)}
   .l3-card-foot button.lp-home-timer:hover{background:var(--lumi-hover);text-decoration:none}
   .l3-empty{color:var(--lumi-muted);font-size:13px}
-  .l3-toast{border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-soft);color:var(--lumi-ink)}
+  .l3-toast{border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-soft);color:var(--lumi-ink);font-size:12.5px;animation:l3-rise var(--lumi-base) var(--lumi-ease)}
+  .l3-toast.ok{border-color:var(--lumi-ok);background:var(--lumi-ok-bg);color:var(--lumi-ok-ink)}
+  .l3-toast.warn{border-color:var(--lumi-warn-line);background:var(--lumi-warn-bg);color:var(--lumi-warn-ink)}
 
   /* ---- Buttons: one filled, one outlined, one quiet ---- */
   :is(.l3-primary-btn,.l3-cal-foot button,.daily-tool .daily-primary,.u2 button.u2-add,.life-panel .life-add,.lumi-journal .journal-save,.l3-consent-primary),.u3 button.u3-add:not(.task-check):not(.lp-task-name){display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--lumi-primary);border-radius:var(--lumi-radius);background:var(--lumi-primary);color:var(--lumi-on-primary);font-weight:700;box-shadow:none}
@@ -87,7 +93,7 @@
   :is(.l3-segments,.lp-view-switch){gap:3px;padding:3px;border:0;border-radius:var(--lumi-radius);background:var(--lumi-sunken)}
   :is(.l3-segments,.lp-view-switch) button{border:0;border-radius:var(--lumi-radius-s);color:var(--lumi-ink-soft);font-weight:650}
   :is(.l3-segments,.lp-view-switch) button.active{background:#fff;color:var(--lumi-selected-ink);font-weight:770;box-shadow:0 1px 4px #36304a1f}
-  .l3-page-reasoning .l3-env-tabs .l3-env-tab.active{background:var(--lumi-selected);border-color:var(--lumi-selected-line);color:var(--lumi-selected-ink)}
+  .l3-page-reasoning :is(.l3-env-tabs,.l3-demo-contexts) .l3-env-tab.active{background:var(--lumi-selected);border-color:var(--lumi-selected-line);color:var(--lumi-selected-ink)}
   .l3-soft-badge{border:0;border-radius:var(--lumi-radius-s);background:var(--lumi-soft);color:var(--lumi-ink-soft);font-weight:650}
   :is(button,input,textarea,select,summary,[tabindex]):focus-visible{outline:2px solid var(--lumi-accent);outline-offset:2px}
 
@@ -191,6 +197,7 @@
   .lumi-collection-link:hover{background:var(--lumi-hover)}
   .l3-companion-rail{border:1px solid var(--lumi-border);border-radius:var(--lumi-radius-card);background:var(--lumi-surface)}
   .l3-companion-rail button{color:var(--lumi-ink-soft)}
+  .l3-companion-rail .lumi-art-preview{width:32px;min-height:30px}
   .l3-character-card,.lumi-keyboard-card{padding:12px;transition:background-color var(--lumi-fast),border-color var(--lumi-fast)}
   :is(.l3-character-card,.lumi-keyboard-card):not(.selected):hover{background:var(--lumi-soft);transform:none}
   :is(.l3-character-card,.lumi-keyboard-card).selected{border-color:var(--lumi-selected-line);background:var(--lumi-selected);box-shadow:none}
@@ -226,6 +233,7 @@
   .l3-cal-foot button.quiet.quiet:hover{background:var(--lumi-hover);color:var(--lumi-ink)}
   /* Task rows in the narrow side column keep whole words by moving their controls down a line. */
   .l3-calendar-details{container:cal-side/inline-size}
+  .l3-calendar-details .l3-task-row.compact{gap:4px 8px;padding:8px 9px}
   .l3-reminder-row{border:0;border-radius:var(--lumi-radius);background:var(--lumi-soft);color:var(--lumi-ink)}
   .l3-reminder-row:hover{background:var(--lumi-hover)}
   .l3-reminder-row small{color:var(--lumi-muted);font-size:12px}
@@ -310,11 +318,49 @@
   .l3-chat-actions button:first-child:not(:last-child):hover:not(:disabled){background:var(--lumi-primary-hover)}
   :is(.l3-chat-utility button,.l3-chat-options button,.l3-chat-actions button):hover:not(:disabled){background:var(--lumi-hover)}
   :is(.l3-chat-utility>span,.l3-chat-options){color:var(--lumi-muted);font-size:12px}
+  .l3-chat-place{display:inline-flex;align-items:center;gap:6px}
   .l3-chat-routing select{padding:7px 13px;border:1px solid var(--lumi-border);border-radius:20px;background-color:var(--lumi-surface);color:var(--lumi-ink-soft);font-size:13px;font-weight:680}
   .l3-live-quick .l3-live-quick-button{border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius) + 4px);background:var(--lumi-surface);color:var(--lumi-ink-soft)}
   .l3-live-quick .l3-live-quick-button:hover:not(:disabled){background:var(--lumi-hover)}
 
+  /* ---- Reasoning: the reminder demo keeps its answer beside the controls ---- */
+  .l3-demo-panel .l3-env-header p{max-width:none}
+  .l3-demo-grid,.l3-demo-grid>div:first-child{display:grid;gap:12px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+  @media(min-width:840px){.l3-demo-grid{grid-template-columns:minmax(0,1.4fr) minmax(270px,1fr)}}
+  .l3-demo-result{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:212px;margin:0}
+  .l3-demo-result .l3-demo-clock-heading{align-self:stretch}.l3-demo-result .l3-demo-action{font-size:20px}
+  .l3-demo-result .l3-demo-reset{margin-top:auto}
+  .l3-demo-time-labels{display:flex;justify-content:space-between;padding:0 9px;font-size:11.5px}
+  .l3-demo-time-labels span{display:flex;justify-content:center;width:0;white-space:nowrap}
+  :is(.l3-demo-panel,.l3-env-reading) input[type=range]{background:var(--lumi-line)}
+
   /* ---- Settings ---- */
+  .l3-settings-grid,.l3-settings-grid>div{display:grid;gap:16px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+  @media(min-width:1180px){.l3-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .l3-settings-grid section{min-width:0;scroll-margin-top:10px}
+  .l3-settings-grid .l3-preferences,.l3-settings-grid .l3-connections{max-width:none;margin:0}
+  .l3-settings-grid .l3-preferences+.l3-preferences{margin-top:10px}
+  .l3-settings-grid .l3-outline-action{align-self:start;justify-self:start;min-height:36px;margin:0;padding:7px 13px;white-space:nowrap}
+  .l3-sync .l3-pref-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+  .l3-steps>div{display:flex;align-items:center;gap:11px}
+  .l3-steps>div>span{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--lumi-soft);color:var(--lumi-icon-active)}
+  .l3-steps>.done>span{background:var(--lumi-ok);color:#fff}
+  :is(.l3-steps,.l3-places) div>div,.l3-places li>div{display:grid;flex:1;min-width:0}
+  :is(.l3-steps,.l3-places) strong{color:var(--lumi-ink);font-weight:700}:is(.l3-steps,.l3-places,.l3-sync) small{color:var(--lumi-muted);font-size:12px}
+  .l3-steps button{flex:none}
+  .l3-places{list-style:none}.l3-places li{display:flex;gap:10px}
+  .l3-places i{flex:none;width:10px;height:10px;margin-top:5px;border:2px solid var(--lumi-faint);border-radius:50%}.l3-places .ok i{border-color:var(--lumi-ok);background:var(--lumi-ok)}
+  .l3-step{display:flex;gap:11px;margin-top:4px}.l3-step>b{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:var(--lumi-selected);color:var(--lumi-selected-ink);font-size:13px}
+  .l3-step strong{color:var(--lumi-heading);font-weight:730}.l3-step p{margin:1px 0 0;color:var(--lumi-muted);font-size:12.5px;line-height:1.5}
+  .l3-tick{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.4;cursor:pointer}.l3-tick input{flex:none;width:17px;height:17px;margin:0}
+  .l3-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}.l3-row small{flex:1;min-width:150px}
+  .l3-notice{display:grid;gap:2px;margin:0;padding:9px 12px;border:1px solid var(--lumi-warn-line);border-radius:var(--lumi-radius);background:var(--lumi-warn-bg);color:var(--lumi-warn-ink);font-size:13px}
+  .l3-notice strong{font-weight:760}
+  .l3-notice.ok{border-color:transparent;background:var(--lumi-ok-bg);color:var(--lumi-ok-ink)}
+  .l3-conflict-choice{display:grid;gap:5px;font-size:12.5px;font-weight:680;color:var(--lumi-ink-soft)}
+  .life-sync-state,.life-sync-reminder{display:flex;align-items:center;gap:9px;font-size:13px}.life-sync-state span,.life-sync-reminder span{flex:1;min-width:0;overflow-wrap:anywhere}.life-sync-state .l3-icon{color:var(--lumi-icon)}
+  .life-sync form input{border:1px solid var(--lumi-border);background:var(--lumi-surface)}
+  .life-panel .life-sync>button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
   .l3-preferences{padding:14px;gap:12px}
   .l3-pref-toggle{border:1px solid var(--lumi-line);border-radius:var(--lumi-radius);background:var(--lumi-soft)}
   .l3-pref-toggle strong{color:var(--lumi-ink);font-weight:700}
@@ -340,7 +386,8 @@
   .l3-focus-setting{border-color:var(--lumi-line)}.l3-focus-setting small{color:var(--lumi-muted);font-size:12px}
 
   /* ---- Dialogs ---- */
-  .l3-modal-backdrop{background:var(--lumi-backdrop);backdrop-filter:none;animation:l3-fade var(--lumi-slow)}
+  .l3-modal-backdrop{background:none;backdrop-filter:none;animation:l3-fade var(--lumi-slow)}
+  .l3-modal-backdrop::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--lumi-backdrop);mask:var(--outline);clip-path:var(--corners)}
   .l3-modal{border:1px solid var(--lumi-border);border-radius:calc(var(--lumi-radius-card) + 2px);box-shadow:var(--lumi-shadow-pop);animation:l3-dialog var(--lumi-slow) var(--lumi-ease)}
   .l3-modal-heading>button{border:0;background:none;color:var(--lumi-ink-soft)}
   .l3-modal-heading>button:hover{background:var(--lumi-hover)}
@@ -350,15 +397,25 @@
   .l3-preview-result{border:0;border-radius:var(--lumi-radius);background:var(--lumi-soft)}
   .life-panel :is(.life-add,.journal-open){display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:680}
   .life-panel header strong{color:var(--lumi-heading);font-weight:750}
-  :is(.lumi-journal,.life-fan,.life-view,.l3-archive-dialog,.l3-chat-consent-dialog)::backdrop{background:var(--lumi-backdrop);backdrop-filter:none}
+  :is(.lumi-journal,.life-fan,.life-view,.l3-archive-dialog,.l3-chat-consent-dialog)::backdrop{background:var(--lumi-backdrop);backdrop-filter:none;mask:var(--outline);clip-path:var(--corners)}
 
   .l3-intro{border:1px solid var(--lumi-border);border-radius:var(--lumi-radius-card);background:var(--lumi-surface)}
+  .l3-intro strong{color:var(--lumi-heading);font-size:16px;font-weight:760}
+  .l3-page-home>.l3-home:has(>.l3-intro){grid-template-rows:max-content max-content minmax(325px,auto) minmax(240px,auto)}
   .l3-intro button{border:1px solid var(--lumi-border);border-radius:var(--lumi-radius);background:var(--lumi-surface);color:var(--lumi-ink-soft);font-weight:680}
   .l3-intro button:first-of-type{border-color:var(--lumi-primary);background:var(--lumi-primary);color:var(--lumi-on-primary)}
 
   /* A page settles in once when it opens; later updates never replay this. */
   .l3-main>:is(.l3-home,.l3-calendar-page,.l3-page-box:not(:has(.lp-focus-wrap))){animation:l3-rise var(--lumi-slow) var(--lumi-ease)}
 }
+
+/* The window is not a rectangle. Dimming follows its outline, so nothing dark is drawn on the desktop around it. */
+.l3-app:not(.is-pet):not(.is-maximized){
+  --head:clamp(96px,13vh,118px);--corners:inset(0 7px 8px round 0 0 26px 26px);
+  --outline:url('./lumi-header-wave-refined.svg') 7px 6px/calc(100vw - 14px) var(--head) no-repeat,linear-gradient(#000 0 0) 0 calc(5px + var(--head))/100% 100% no-repeat;
+}
+@media(max-height:730px){.l3-app:not(.is-pet):not(.is-maximized){--head:98px}}
+.l3-app.is-maximized{--outline:none;--corners:none}
 
 @container cal-side (max-width:300px){
   .l3-app.l3-app:not(.is-pet) .l3-task-row.compact{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:3px 7px}
@@ -417,10 +474,15 @@
   .l3-pet-tools,.l3-pet-menu,.l3-pet-reminder{border:1px solid var(--lumi-border);background-color:var(--lumi-surface);color:var(--lumi-ink-soft)}
   :is(.l3-pet-tools,.l3-pet-menu) button{color:var(--lumi-ink-soft)}
   :is(.l3-pet-tools,.l3-pet-menu) button:hover{background:var(--lumi-hover)}
+  .l3-pet-menu button{gap:6px;font-size:12px;border-radius:8px}
   .l3-pet-menu button[aria-checked=true]{color:var(--lumi-selected-ink);font-weight:720}
+  .l3-menu-tick{display:inline-grid;place-items:center;flex:none;width:14px}
+  .l3-pet-tools{border-radius:20px}.l3-pet-tools button{display:inline-flex;align-items:center;border-radius:16px}
   .l3-pet-size-label input{accent-color:var(--lumi-primary)}
   .l3-pet-size-presets button[aria-pressed=true]{background:var(--lumi-selected)}
   :is(.l3-dock-handle,.l3-dock-preview-handle){border-color:var(--lumi-border);background:var(--lumi-soft);color:var(--lumi-icon-active)}
+  /* Arriving on the desktop; separate from the docking transform, so the two never fight. */
+  &:not(.pet-docked):not(.pet-quick) .kurocat-stage.stage-pet:not(.character-hidden){animation:l3-arrive var(--lumi-enter) var(--lumi-ease)}
   .l3-pet-menu{animation:l3-rise var(--lumi-base) var(--lumi-ease)}
   .l3-pet-reminder{animation:l3-rise var(--lumi-slow) var(--lumi-ease)}
   .l3-icon :is(rect,circle:not([stroke=none]),path){fill:none}
@@ -431,6 +493,7 @@
 }
 
 @keyframes l3-rise{from{opacity:0;transform:translateY(7px)}}
+@keyframes l3-arrive{from{opacity:0;scale:.88;translate:0 12px}}
 @keyframes l3-fade{from{opacity:0}}
 @keyframes l3-dialog{from{opacity:0;transform:translateY(14px) scale(.975)}}
 @keyframes l3-tick{from{opacity:0;scale:.4}}

@@ -67,6 +67,8 @@
     prevMoveTime: 0,
     shakeSpeed: 0,
     shakeEnergy: 0,
+    cheer: 0,
+    lean: 0,
     draggingCat: null,
     dragOffsetX: 0,
     dragOffsetY: 0,
@@ -407,8 +409,14 @@
     pressedCaps.clear();
   });
 
-  // Main 60fps animation loop (mirrors Workshop plaza.js physics)
+  // Main animation loop (mirrors Workshop plaza.js physics). Typing, reactions and dragging use every
+  // frame; a quiet pet draws about 30 times a second and a sleeping one about 15, to save power.
   var lastFrameMs = performance.now();
+  var CHEER_SECONDS = 0.9;
+  function frameGap(nowMs) {
+    if (pressedCaps.size || live.cheer > 0 || Math.abs(live.lean) > 0.02 || Math.abs(state.lean || 0) > 0.02 || nowMs - live.lastKeyTime < 900 || live.draggingCat || forcedPose !== 'idle') return 0;
+    return nowMs - live.lastActivity > 27000 ? 62 : 30;
+  }
   // Skip all work while the canvas is scrolled out of view (saves battery on phones).
   var canvasOnScreen = true;
   if ('IntersectionObserver' in window) {
@@ -418,7 +426,8 @@
   }
 
   function tick(nowMs) {
-    var dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+    if (lumiDesktopHost && nowMs - lastFrameMs < frameGap(nowMs)) { window.requestAnimationFrame(tick); return; }
+    var dt = Math.min(0.07, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
     if (activeSkin && (canvasOnScreen || isUndocked || (canvas.closest(".stage-pet:not(.character-hidden)") && canvas.getClientRects().length))) {
@@ -608,6 +617,17 @@
       var gazeActive = live.pointerActive && !isAsleep;
       spring('eyeGazeX', (gazeActive ? live.gazeX : tYaw) * 0.88, dt, 210 + hunt * 80, 21);
       spring('eyeGazeY', (gazeActive ? live.gazeY : tPitch) * 0.85, dt, 210 + hunt * 80, 21);
+      if (lumiDesktopHost) {
+        // The same idle life as the portraits inside LUMI: breathing, a pleased hop, and leaning into a drag.
+        state.breath = Math.sin(state.time * (isAsleep ? 1.15 : 1.85));
+        live.cheer = Math.max(0, live.cheer - dt);
+        var cheered = 1 - live.cheer / CHEER_SECONDS;
+        state.hop = live.cheer > 0 ? Math.abs(Math.sin(cheered * Math.PI * 2)) * 13 * (1 - cheered) : 0;
+        if (live.cheer > 0) tPetH = Math.max(tPetH, 0.95 * (1 - cheered * cheered));
+        live.lean *= Math.max(0, 1 - dt * 7);
+        if (state.lean === undefined) state.lean = 0;
+        spring('lean', live.lean, dt, 120, 13);
+      }
       state.petHead = lerp(state.petHead, tPetH);
       state.petBody = lerp(state.petBody, tPetB);
       state.sleepiness = lerp(state.sleepiness, tSleep);
@@ -731,6 +751,18 @@
       Array.from(pressedCaps.keys()).forEach(function (k) {
         if (k.indexOf('demo-') === 0) pressedCaps.delete(k);
       });
+    },
+    // A short happy hop, for a finished task or a reminder. Skipped when the system asks for less motion.
+    cheer: function () {
+      live.lastActivity = performance.now();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { live.petHead = 1; return; }
+      live.cheer = CHEER_SECONDS;
+    },
+    // Leans away from the direction the pet is carried in, -1..1.
+    sway: function (amount) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      live.lean = clamp(amount, -1, 1);
+      live.lastActivity = performance.now();
     },
     setUndocked: setUndocked,
     isUndocked: function () { return isUndocked; },
