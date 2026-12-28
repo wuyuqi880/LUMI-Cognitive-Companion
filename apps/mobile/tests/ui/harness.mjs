@@ -72,6 +72,13 @@ export async function openLumi(name){
       await fingers('touchStart',[await centre(selector)]);await pause(30);await fingers('touchEnd',[]);await pause(130)
     },
     async swipe(from,to,steps=8){await fingers('touchStart',[from]);for(let i=1;i<=steps;i++){await fingers('touchMove',[[from[0]+(to[0]-from[0])*i/steps,from[1]+(to[1]-from[1])*i/steps]]);await pause(16)}await fingers('touchEnd',[]);await pause(130)},
+    mouse:(type,[x,y],held=type!=='mouseReleased')=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type==='mouseMoved'&&!held?'none':'left',buttons:held?1:0,clickCount:type==='mouseMoved'?0:1}),
+    /** Presses at from and carries to every following point; the button stays down until drop(). */
+    async carry(from,...points){
+      await lumi.mouse('mouseMoved',from,false);await lumi.mouse('mousePressed',from);let last=from
+      for(const to of points){for(let i=1;i<=8;i++){await lumi.mouse('mouseMoved',[last[0]+(to[0]-last[0])*i/8,last[1]+(to[1]-last[1])*i/8]);await pause(16)}last=to}
+      return {drop:async()=>{await lumi.mouse('mouseReleased',last);await pause(130)}}
+    },
     async pinch([x,y],wide){await fingers('touchStart',[[x-25,y,1],[x+25,y,2]]);for(let i=1;i<=8;i++){await fingers('touchMove',[[x-25-wide*i/8,y,1],[x+25+wide*i/8,y,2]]);await pause(16)}await fingers('touchEnd',[]);await pause(300)},
     async press(key,{shift=false,ctrl=false}={}){
       const code=key.length===1?'Key'+key.toUpperCase():key,modifiers=(ctrl?2:0)|(shift?8:0),virtual={Tab:9,Enter:13,Escape:27,' ':32,ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40}[key]??key.toUpperCase().charCodeAt(0),text=key==='Enter'?'\r':key===' '?' ':undefined

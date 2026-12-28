@@ -10,6 +10,8 @@ app.whenReady().then(()=>{
   })
   const window=new BrowserWindow({width:1440,height:900,show:false,skipTaskbar:true,focusable:false,webPreferences:{contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
   // A window that is not shown at all would draw only once a second.
-  window.setOpacity(0);window.setIgnoreMouseEvents(true);window.showInactive()
+  // Linux draws a transparent window just as rarely, and there it only opens on a virtual screen.
+  if(process.platform!=='linux')window.setOpacity(0)
+  window.setIgnoreMouseEvents(true);window.showInactive()
   void window.loadURL(process.env.LUMI_WEB_URL)
 })

@@ -115,6 +115,51 @@ const steps={
     await l.until('document.querySelector("[data-sync-advice]")?.textContent.includes("could not be reached")');assert.equal(await l.run('document.querySelector("#sync-form").elements.passphrase.value.length'),20)
     assert.ok(!/synthetic-password|synthetic passphrase/.test(await l.run('JSON.stringify({...localStorage})')),'secrets are never stored')
   },
+  async pet(l){
+    const pet='document.querySelector(".float-pet")',out='!!'+pet,atHome='!!document.querySelector("[data-pet-home]")&&!'+pet,handle='.float-pet .float-body'
+    const box=()=>l.run('(()=>{const r='+pet+'.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()'),kept=()=>l.run('JSON.parse(localStorage.getItem("lumi-float-pet-v1"))')
+    const near=(a,b,what,by=2)=>assert.ok(Math.abs(a-b)<=by,what+': '+a+' instead of '+b),inside=async(w,h,what)=>{const b=await box();assert.ok(b.x>=0&&b.y>=0&&b.x+b.w<=w&&b.y+b.h<=h,what+': '+JSON.stringify(b))}
+    await fill(l);await computer(l);await l.go('today');await l.reload();assert.ok(await l.run(atHome))
+    // Dragged out of its panel it hangs on the pointer, and stays where it is let go.
+    const spot=await l.centre('[data-pet-home]');let held=await l.carry(spot,[620,470])
+    assert.ok(await l.run(pet+'.classList.contains("carried")'));await l.rest();let b=await box()
+    near(b.x+b.w/2,620,'under the pointer');near(b.y+b.h*.55,470,'under the pointer')
+    await held.drop();assert.ok(!await l.run(pet+'.matches(".carried,.leaving,.open")'));assert.ok(await l.run('!!document.querySelector("[data-pet-back]")'),'its panel offers to call it back');assert.equal((await kept()).out,true)
+    // The second drag keeps the grip: the pet moves exactly as far as the pointer.
+    await l.rest();b=await box();let grip=await l.centre(handle);held=await l.carry(grip,[grip[0]-180,grip[1]+90]);await held.drop();let after=await box();near(after.x-b.x,-180,'moved');near(after.y-b.y,90,'moved')
+    // A hand that hardly moves is a click: the pet stays and shows its buttons.
+    grip=await l.centre(handle);held=await l.carry(grip,[grip[0]+3,grip[1]+2]);await held.drop();b=await box();near(b.x,after.x,'a click');assert.ok(await l.run(pet+'.classList.contains("open")'))
+    // It follows to every page and is still there after a reload.
+    for(const tab of tabs){await l.go(tab);const here=await box();near(here.x,b.x,tab);near(here.y,b.y,tab)}
+    await l.go('today');await l.reload();await l.rest();after=await box();near(after.x,b.x,'after a reload');near(after.y,b.y,'after a reload');await l.picture('pet-on-the-page')
+    // Pushed into a corner it stays whole, also when the window becomes smaller.
+    for(const corner of [[1438,898],[2,2],[1438,2]]){held=await l.carry(await l.centre(handle),corner);await held.drop();await inside(1440,900,'corner '+corner)}
+    await l.screen(1024,700,false);await l.until(pet+'.getBoundingClientRect().right<=innerWidth','the pet inside a smaller window');await inside(1024,700,'a smaller window');await computer(l);await l.until('innerWidth===1440');await l.rest()
+    // Arrow keys move it, its buttons resize it and hide the keyboard, Escape puts it back.
+    held=await l.carry(await l.centre(handle),[600,450]);await held.drop();await l.run('document.querySelector('+JSON.stringify(handle)+').focus()');b=await box()
+    await l.press('ArrowLeft');near((await box()).x,b.x-24,'an arrow key');await l.press('ArrowDown',{shift:true});near((await box()).y,b.y+90,'Shift and an arrow key')
+    await l.click('[data-float=smaller]');assert.ok((await box()).w<b.w);await l.click('[data-float=bigger]');assert.equal((await box()).w,b.w)
+    await l.click('[data-float=keys]');assert.equal(await l.run('document.querySelector("[data-float=keys]").getAttribute("aria-pressed")'),'false');await l.click('[data-float=keys]')
+    await l.press('Escape');await l.until(atHome);assert.equal((await kept()).out,false)
+    // Let go over its own place it goes home; a click there takes it along without a drag.
+    await l.click('[data-pet-home]');await l.until(out);await l.rest();held=await l.carry(await l.centre(handle),await l.centre('[data-pet-spot]'));await held.drop();await l.until(atHome)
+    // It types along, but not in a password field, and keeps nothing of it. Without idle movement every other picture is the same.
+    await l.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await l.go('settings');await l.reload();await l.run('localStorage.setItem("lumi-float-pet-v1",JSON.stringify({out:true,x:.5,y:.5,size:210}))');await l.reload();await pause(500)
+    const picture='(()=>{const c=document.querySelector(".float-pet canvas"),a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let h=0;for(let i=0;i<a.length;i+=3)h=(h*31+a[i])|0;return h})()'
+    const key=type=>l.cdp('Input.dispatchKeyEvent',{type,key:'g',code:'KeyG',windowsVirtualKeyCode:71}),into=name=>l.run('document.querySelector("#sync-form").elements.'+name+'.focus()'),quiet=await l.run(picture),stored=await l.run('JSON.stringify({...localStorage})')
+    await into('email');await key('rawKeyDown');await l.until(picture+'!=='+quiet,'the key lights up');await key('keyUp');await l.until(picture+'==='+quiet,'the paws rest again')
+    await into('password');await key('rawKeyDown');await pause(250);assert.equal(await l.run(picture),quiet,'a password is not shown');await key('keyUp');assert.equal(await l.run('JSON.stringify({...localStorage})'),stored)
+    await l.cdp('Emulation.setEmulatedMedia',{features:[]});await l.run('localStorage.removeItem("lumi-float-pet-v1")')
+    // A finger that moves at once scrolls the page; one that rests first picks the pet up, and then the page stays.
+    await phone(l);await l.go('today');await l.reload();await l.run('document.querySelector("[data-pet-home]").scrollIntoView({block:"center"})');await l.rest()
+    let f=await l.centre('[data-pet-home]');await l.swipe([f[0],f[1]],[f[0],f[1]-120]);await pause(350);assert.ok(await l.run(atHome),'a swipe is not a drag')
+    await l.run('document.querySelector("[data-pet-home]").scrollIntoView({block:"center"})');await pause(200);f=await l.centre('[data-pet-home]');const scrolled=await l.run('scrollY')
+    await l.fingers('touchStart',[[f[0],f[1]]]);await pause(400);for(let i=1;i<=8;i++){await l.fingers('touchMove',[[f[0]+(200-f[0])*i/8,f[1]+(300-f[1])*i/8]]);await pause(16)}
+    await l.rest();b=await box();assert.ok(await l.run(out),'a finger that rests picks the pet up')
+    near(b.x+b.w/2,200,'under the finger');near(b.y+b.h*.55,300,'under the finger')
+    await l.fingers('touchEnd',[]);await pause(150);assert.equal(await l.run('scrollY'),scrolled);await l.picture('pet-on-a-phone')
+    await l.rest();grip=await l.centre(handle);await l.swipe([grip[0],grip[1]],[388,842]);await l.rest();await inside(390,await l.run('document.querySelector("nav.tabs").getBoundingClientRect().top'),'above the phone tabs')
+  },
   async calm(l){
     await l.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await fill(l);await computer(l);await l.go('today');await l.reload();await pause(500)
     const picture='(()=>{const c=document.querySelector("canvas[data-companion]"),a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let h=0;for(let i=0;i<a.length;i+=7)h=(h*31+a[i])|0;return h})()',one=await l.run(picture)
