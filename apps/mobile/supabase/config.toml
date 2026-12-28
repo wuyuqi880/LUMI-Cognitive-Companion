@@ -1,0 +1,3 @@
+project_id = "lumi-mobile"
+[functions.lumi-push]
+verify_jwt = false

@@ -1,7 +1,7 @@
 const parseList=value=>{try{const v=typeof value==='string'?JSON.parse(value):value;return Array.isArray(v)?v:[]}catch{return []}}
-export function dueMobileReminders(records,now){
+export function mobileReminderCandidates(records){
  const result=[]
- const add=(key,title,due)=>{if(Number.isFinite(due)&&due<=now&&now-due<43200000&&typeof title==='string'&&title.trim())result.push({key,title,due})}
+ const add=(key,title,due)=>{if(Number.isFinite(due)&&typeof title==='string'&&title.trim())result.push({key,title,due})}
  for(const r of records){
   if(r.deleted||!r.data)continue
   if(r.type==='reminder'&&!r.data.done)add(r.id+':'+r.data.dueAt,r.data.title,r.data.dueAt)
@@ -16,3 +16,5 @@ export function dueMobileReminders(records,now){
  }
  return result.sort((a,b)=>a.due-b.due)
 }
+
+export function dueMobileReminders(records,now){return mobileReminderCandidates(records).filter(r=>r.due<=now&&now-r.due<43200000)}
