@@ -95,7 +95,7 @@ try {
  await click('.journal-day button[aria-label="Previous day"]')
  await ready('.journal-notice')
  await click('.journal-notice button')
- await click('.l3-nav-btn[title=Tasks]');await ready('.l3-page-tasks');await click('.l3-nav-btn[title=Journal]');assert.equal(await run('document.querySelector(".journal-title").value'),'A good day')
+ await click('.l3-nav-btn[title=Tasks]');await ready('.l3-page-tasks');assert.equal(await run('document.querySelector(".journal-title").checkVisibility()'),false,'An unsaved letter waits out of sight');await click('.l3-nav-btn[title=Journal]');assert.ok(await run('document.querySelector(".journal-title").checkVisibility()'));assert.equal(await run('document.querySelector(".journal-title").value'),'A good day')
  await click('.paper-option.lace')
  await run('Array.from(document.querySelectorAll(".journal-format button")).find(b=>b.textContent==="Landscape").click()')
  await run('Array.from(document.querySelectorAll(".journal-format button")).find(b=>b.textContent==="Blank").click()')
