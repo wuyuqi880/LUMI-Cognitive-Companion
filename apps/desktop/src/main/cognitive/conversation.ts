@@ -1,14 +1,15 @@
 import { estimateTask } from '../../shared/task-estimates.ts'
 import * as chrono from 'chrono-node'
 import { publicTextEligible } from './ai-policy.ts'
+import { ruleText } from '../../shared/reasoning-text.ts'
 import { normalizeChineseCommandVocabulary } from '../../shared/chat-routing.ts'
-import { scheduleConflicts,type TaskDraft } from './engine.ts'
-import { CognitiveService, type PreparedPreview, type TaskRecord } from './store.ts'
+import { scheduleConflicts,type PriorityDecision,type TaskDraft } from './engine.ts'
+import type { CognitiveService, PreparedPreview, TaskRecord } from './store.ts'
 import { decideReminder, suggestReminder, validReminderMinutes } from './preferences.ts'
 import { parseTaskAction, durationValue, taskReference, actionNumber } from './task-actions.ts'
 
 export type ChatSource = 'text' | 'voice'
-import type { ChatAnalysis, ChatReply } from '../../shared/chat-types.ts'
+import type { ChatAnalysis, ChatReply, ChatTask } from '../../shared/chat-types.ts'
 type Candidate = { title: string; day?: string; clock?: string; importance: number; workloadHours: number; explicitImportance: boolean; explicitWorkload: boolean; remindMinutes?: number; reminderOnly: boolean; ambiguous: boolean }
 type Ready = { prepared: Extract<PreparedPreview, {ok: true}>; minutes: number; analysis: ChatAnalysis }
 const EN_CREATE = /^(?:please\s+)?(?:remind me(?: to| about)?|(?:create|add|make|set)(?: me)?(?: a| an| my)?(?: task| reminder| appointment)(?: to| for| called)?|schedule(?: a| an| my)?(?: task| reminder| appointment)?(?: to| for| called)?|i (?:need|have|want) to|i have|i must|i've got|remember to)\b/i
@@ -123,6 +124,16 @@ export class ConversationService {
   private selectedTask: TaskRecord|null=null
   constructor(cognitive: CognitiveService, model?: ChatModel, cloud?:CloudModel,memory?:MemoryCommands,extractTitle?:(text:string)=>Promise<string|null>) {this.cognitive=cognitive;this.model=model;this.cloud=cloud;this.memory=memory;this.extractTitle=extractTitle}
   reset():void{this.clearPending();this.history=[];this.lastQuery=[];this.selectedTask=null;this.lastCreated=[]}
+  private decisionOf(task: TaskRecord): PriorityDecision|undefined {return this.cognitive.store.listDecisionTraces(task.id).at(-1)?.decision}
+  /** Why these tasks have their priority: the strongest rule of each in plain words, the first one also as a sentence. */
+  private reasons(tasks: TaskRecord[]): Pick<ChatReply,'summary'|'tasks'> {
+    const rows=tasks.map<ChatTask>(task=>{
+      const rules=this.decisionOf(task)?.activatedRules
+      return {id:task.id,title:task.title,dueAt:task.dueAt,priority:task.priority,why:rules?.length?ruleText(rules.reduce((best,rule)=>rule.strength>best.strength?rule:best)):undefined}
+    })
+    const [top]=rows;if(!top?.why)return {tasks:rows}
+    return {tasks:rows,summary:top.title[0].toUpperCase()+top.title.slice(1)+(rows.length>1?' comes first. ':': '+(top.priority??'unrated').toLowerCase()+' priority. ')+top.why+'.'}
+  }
   private clearPending(): void {
     this.ready.forEach(x=>this.cognitive.cancel(x.prepared.previewId))
     if(this.editReady)this.cognitive.cancel(this.editReady.previewId)
@@ -136,7 +147,7 @@ export class ConversationService {
       catch(e) { failures.push(e instanceof Error ? e.message : 'Task was not saved.') }
     }
     this.lastCreated = created.map(task=>({task,time:now.getTime()}));if(created.length){this.lastQuery=created;this.selectedTask=created.length===1?created[0]:null}
-    return {text: (created.length ? (auto?'Created automatically from your voice command. ':'Saved. ')+created.map(t=>t.title+' — '+dateLabel(t.dueAt)+' ('+leadLabel(t.remindMinutes)+')').join('; ')+'. You can undo this in Chat.' : 'No task was saved.')+(failures.length?' '+failures.join(' '):''),analysis:ready.map(x=>x.analysis),created,changed:created.length>0,undoAvailable:created.length>0,model:'local-rules'}
+    return {text: (created.length ? (auto?'Created automatically from your voice command. ':'Saved. ')+created.map(t=>t.title+' — '+dateLabel(t.dueAt)+' ('+leadLabel(t.remindMinutes)+')').join('; ')+'. You can undo this in Chat.' : 'No task was saved.')+(failures.length?' '+failures.join(' '):''),summary:auto||failures.length||!created.length?undefined:created.length>1?'Saved '+created.length+' tasks.':'Saved “'+created[0].title[0].toUpperCase()+created[0].title.slice(1)+'”.',analysis:ready.map(x=>x.analysis),created,changed:created.length>0,undoAvailable:created.length>0,model:'local-rules'}
   }
   private prepare(now: Date, source: ChatSource): ChatReply {
     const missing = this.candidates.map(c=>partialAnalysis(c,now))
@@ -239,7 +250,7 @@ export class ConversationService {
       if(due&&due>now){const task=this.cognitive.store.getTask(this.selectedTask.id);this.clearPending();const draft={title:task.title,dueAt:due.toISOString(),importance:task.importance,workloadHours:task.workloadHours};const ready=this.cognitive.previewEdit(task.id,draft,now);if(ready.ok){this.editReady=ready;return {text:'Here is the new deadline. Shall I save it?',analysis:[{intent:'edit',title:task.title,dueAt:draft.dueAt,priority:ready.preview.decision.priority,conflicts:ready.preview.conflicts,reason:ready.preview.decision.explanation}],pending:true,confirmable:true,model:'local-rules'}}}
       return {text:'Please provide a clear future deadline for the selected task.',model:'local-rules'}
     }
-    if(this.selectedTask&&/(?:important|priority|why|重要|优先级|为什么)/i.test(text)&&/(?:task|it|that|second|first|third|任务|它|第)/i.test(text)){const task=this.cognitive.store.getTask(this.selectedTask.id);return {text:task.title+': '+(this.cognitive.store.listDecisionTraces(task.id).at(-1)?.decision.explanation??'No decision trace yet.'),analysis:[{intent:'query'}],model:'local-rules'}}
+    if(this.selectedTask&&/(?:important|priority|why|重要|优先级|为什么)/i.test(text)&&/(?:task|it|that|second|first|third|任务|它|第)/i.test(text)){const task=this.cognitive.store.getTask(this.selectedTask.id);return {...this.reasons([task]),text:task.title+': '+(this.decisionOf(task)?.explanation??'No decision trace yet.'),analysis:[{intent:'query'}],model:'local-rules'}}
     const edit=text.match(/^(?:reschedule|move|change(?: the deadline of)?)\s+(?:task\s+)?(.+?)\s+to\s+(.+)$/i)
     if(edit){
       const matches=this.cognitive.store.listTasks().filter(t=>t.status==='pending'&&t.title.toLowerCase()===edit[1].trim().replace(/^["']|["']$/g,'').toLowerCase())
@@ -276,9 +287,13 @@ export class ConversationService {
       const tomorrow=/\btomorrow\b|明天/.test(text);const next=new Date(now);next.setDate(next.getDate()+1)
       const filtered=today||tomorrow?tasks.filter(t=>dateKey(new Date(t.dueAt))===dateKey(today?now:next)):tasks
       const prefs=this.cognitive.store.getPreferences()
-      const results=filtered.slice(0,8);this.lastQuery=results;this.selectedTask=results.length===1?results[0]:null
-      if(/\b(?:why|priority|prioritise|prioritize)\b/i.test(text)&&results.length){return {text:results.map(t=>t.title+': '+(this.cognitive.store.listDecisionTraces(t.id).at(-1)?.decision.explanation??'No decision trace yet.')).join('\n'),analysis:[{intent:'query'}],model:'local-rules'}}
-      return {text:results.length?results.map(t=>t.title+' — '+dateLabel(t.dueAt)+' · '+(t.priority??'Unrated')+' · '+decideReminder(t,prefs,now).explanation).join('\n'):'You have no matching pending tasks.', analysis:[{intent:'query'}],model:'local-rules'}
+      // A question about priority puts the most urgent task first, also for “the first one” afterwards.
+      const why=/\b(?:why|priority|prioritise|prioritize)\b/i.test(text),scoreOf=(t:TaskRecord):number=>this.decisionOf(t)?.score??0
+      const results=(why?[...filtered].sort((a,b)=>scoreOf(b)-scoreOf(a)):filtered).slice(0,8);this.lastQuery=results;this.selectedTask=results.length===1?results[0]:null
+      if(why&&results.length){return {...this.reasons(results),text:results.map(t=>t.title+': '+(this.decisionOf(t)?.explanation??'No decision trace yet.')).join('\n'),analysis:[{intent:'query'}],model:'local-rules'}}
+      const day=today?' due today':tomorrow?' due tomorrow':' open',more=filtered.length>results.length?' These are the next '+results.length+'.':''
+      const summary=results.length?(filtered.length===1?'One task is':filtered.length+' tasks are')+day+'.'+more:today||tomorrow?'Nothing is'+day+'.':'You have no open tasks.'
+      return {summary,tasks:results.map(({id,title,dueAt,priority})=>({id,title,dueAt,priority})),text:results.length?results.map(t=>t.title+' — '+dateLabel(t.dueAt)+' · '+(t.priority??'Unrated')+' · '+decideReminder(t,prefs,now).explanation).join('\n'):'You have no matching pending tasks.', analysis:[{intent:'query'}],model:'local-rules'}
     }
     // A request ending in a reminder instruction still has an explicit task intent.
     const trailing=text.match(/^(.+?)[,;]\s*(?:please |could you |can you )?remind me(?: about (?:it|that))?[.!? ]*$/i)

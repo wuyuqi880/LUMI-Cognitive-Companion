@@ -8,7 +8,7 @@ import { companionName, companions, skins, type CompanionId, type SkinId } from 
 import type { CompanionMood } from '../../shared/design/companion-motion'
 import { PetAvatar } from './App'
 import { startVoiceCapture, type VoiceSession } from './voice-capture'
-import type { ChatAnalysis, ChatReply, VoiceResult } from '../../shared/chat-types'
+import type { ChatAnalysis, ChatReply, ChatTask, VoiceResult } from '../../shared/chat-types'
 import './assets/lumi-layout.css'
 import './assets/lumi-reference.css'
 import './assets/lumi-workbench.css'
@@ -34,6 +34,7 @@ import { HomeSky } from './components/HomeSky'
 import type { AIMode, AIStatus } from '../../shared/ai-types'
 import {publicTextEligible} from '../../shared/chat-routing'
 import {ChatConsent} from './components/ChatConsent'
+import { ChatTasks } from './components/ChatTasks'
 import {ChatArchivePanel} from './components/ChatArchivePanel'
 import {ReminderDemo} from './components/ReminderDemo'
 import {ReasoningBoundary} from './components/ReasoningBoundary'
@@ -80,7 +81,7 @@ type Preview = { ok: true; previewId: string; preview: { decision: Decision; dra
 type TaskDraft = { title: string; dueAt: string; importance: number; workloadHours: number }
 type UserPreferences = { notificationsEnabled: boolean; quietHoursEnabled: boolean; quietHoursStart: string; quietHoursEnd: string; defaultReminderMinutes: number; contextualReminders: boolean; focusUntil: string|null; focusSeconds?:number; focusPausedSeconds?:number|null; autoCreateVoice: boolean; speakReplies: boolean }
 const defaultPreferences: UserPreferences = { notificationsEnabled: true, quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00', defaultReminderMinutes: 60, contextualReminders: true, focusUntil: null, autoCreateVoice: false, speakReplies: false }
-type Message = { id: number; who: 'user' | 'lumi'; text: string; analysis?: ChatAnalysis[]; voice?: VoiceResult; model?: string; liveInterrupted?: boolean }
+type Message = { id: number; who: 'user' | 'lumi'; text: string; summary?: string; tasks?: ChatTask[]; analysis?: ChatAnalysis[]; voice?: VoiceResult; model?: string; liveInterrupted?: boolean }
 type PetActivity = 'Idle'|'Listening'|'Thinking'|'Speaking'|'Reminder'
 const reminderOptions = [-1,0,10,30,60,120,180,1440]
 const reminderLabel = (minutes:number):string => minutes===-1?'At scheduled time':minutes===0?'Off':minutes===60?'1 hour':minutes===120?'2 hours':minutes===180?'3 hours':minutes===1440?'1 day':minutes+' min'
@@ -737,7 +738,7 @@ export default function LumiWorkbench(): React.JSX.Element {
     try {
       const answer: ChatReply=await window.api.chatTurn(text.trim(),source,approved)
       const replyId=messageCounter.current++
-      setMessages(current=>[...current,{id:replyId,who:'lumi',text:answer.text,analysis:answer.analysis,model:answer.model}])
+      setMessages(current=>[...current,{id:replyId,who:'lumi',text:answer.text,summary:answer.summary,tasks:answer.tasks,analysis:answer.analysis,model:answer.model}])
       if(answer.cloudNotice)setVoiceError('Cloud unavailable. Continued locally.');setChatPending(!!answer.pending);setChatConfirmable(!!answer.confirmable);setUndoAvailable(old=>answer.undoAvailable||(!/^undo[.! ]*$/i.test(text)&&old))
       if(answer.changed) {
         setShowExamples(false);await refresh()
@@ -786,12 +787,14 @@ export default function LumiWorkbench(): React.JSX.Element {
   const shiftMonth = (step: number): void => {const next=new Date(monthDate.getFullYear(),monthDate.getMonth()+step,1);const old=new Date(selectedDay+'T12:00:00');const last=new Date(next.getFullYear(),next.getMonth()+1,0).getDate();setMonthDate(next);setSelectedDay(dayKey(new Date(next.getFullYear(),next.getMonth(),Math.min(old.getDate(),last))))}
   const selectDate = (date: Date): void => { setSelectedDay(dayKey(date)); setMonthDate(new Date(date.getFullYear(), date.getMonth(), 1)) }
 
+  const openFromChat = (named: ChatTask): void => {const task=tasks.find(t=>t.id===named.id);if(task&&named.why)void openReasoning(task);else if(task)openEditTask(task)}
+
   // Both chat surfaces share the same conversation, draft, transport and privacy controls.
   const settled=liveActive||modeBusy||chatBusy||voiceState!=='idle'
   // Save, Not now and Undo stay with the message they belong to, also when a Live talk came after it.
   const lastWritten=messages.findLast(m=>m.model!=='gemini-live')
   const draftIntent=lastWritten?.analysis?.find(x=>x.intent!=='conversation')?.intent
-  const yes=({create:'Save task',edit:'Save change',delete:'Delete',complete:'Mark done'} as Record<string,string>)[draftIntent??'']??'Yes',no=draftIntent==='create'?'Not now':'Cancel'
+  const yes=draftIntent==='create'&&lastWritten!.analysis!.length>1?'Save tasks':({create:'Save task',edit:'Save change',delete:'Delete',complete:'Mark done'} as Record<string,string>)[draftIntent??'']??'Yes',no=draftIntent==='create'?'Not now':'Cancel'
   // the words on the button are also what your bubble says
   const press=(command:string,label=command):void=>void sendChatText(command,'text',undefined,false,label)
   const chatActions = (chatPending||undoAvailable)&&<div className="l3-chat-actions">{chatPending&&<>{chatConfirmable&&<button type="button" className="yes" disabled={settled} onClick={()=>press('Confirm',yes)}><Icon name="tick" size={15} strokeWidth={2.6}/>{yes}</button>}<button type="button" className="no" disabled={settled} onClick={()=>press('Cancel',no)}>{no}</button></>}{undoAvailable&&!chatPending&&<button type="button" className="no" disabled={settled} onClick={()=>press('Undo')}><Icon name="undo" size={15}/>Undo</button>}</div>
@@ -799,7 +802,8 @@ export default function LumiWorkbench(): React.JSX.Element {
   const seenAbove=(m:Message):boolean=>{const above=messages.slice(0,messages.indexOf(m)).findLast(x=>x.analysis?.length)?.analysis;return !!above&&!!m.analysis&&above.length===m.analysis.length&&m.analysis.every((a,i)=>a.title===above[i].title&&a.dueAt===above[i].dueAt&&a.priority===above[i].priority&&a.remindMinutes===above[i].remindMinutes&&a.workloadHours===above[i].workloadHours)}
   const chatMessages = <>{messages.map(m => <div className={'l3-message '+m.who+(m===messages[0]&&!m.analysis&&!m.model?' greeting':'')} key={m.id}>
               {m.who === 'lumi' && <span className="l3-chat-star">✦</span>}
-              <div className="l3-message-content"><p>{m.text}</p>
+              <div className="l3-message-content"><p>{(mode!=='pet'&&m.summary)||m.text}</p>
+                {mode!=='pet'&&!!m.tasks?.length&&<ChatTasks tasks={m.tasks} most={page==='home'?3:undefined} known={id=>tasks.some(t=>t.id===id)} onOpen={openFromChat} onMore={()=>showPage('chat')}/>}
                 {m.liveInterrupted&&<small className="l3-model-label">Interrupted</small>}
                 {m.voice&&<div className="l3-voice-meta"><Icon name="mic" size={13}/> Voice · {m.voice.language.toUpperCase()} · {m.voice.seconds.toFixed(1)}s · {m.voice.signalDb} dBFS</div>}
                 {!seenAbove(m)&&m.analysis?.filter(a=>a.intent!=='conversation'&&(a.title||a.reason||a.assumptions?.length||a.missing?.length||a.conflicts?.length)).map((a,i)=><div className="l3-chat-analysis" key={i}>

@@ -126,6 +126,15 @@
   .l3-chat-actions.l3-chat-actions button.yes:not(#a){padding-left:11px;border-color:var(--lumi-accent);background:var(--lumi-surface);color:var(--lumi-accent-ink)}
   .l3-chat-actions.l3-chat-actions button:is(.yes,.no):not(#a):hover:not(:disabled){background:var(--lumi-hover)}
 
+  /* ---- An answer about tasks: one short list ---- */
+  .lh-tasks{box-sizing:border-box;width:min(100%,420px);margin-top:7px;padding:2px 14px;border:1px solid var(--lumi-border);border-radius:16px;border-top-left-radius:4px;background:var(--lumi-surface)}
+  .lh-tasks button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--lumi-ink);text-align:left}
+  .lh-tasks button+button{border-top:1px solid var(--lumi-line)}.lh-tasks button:disabled{opacity:.6}
+  .lh-tasks span{display:grid;gap:1px;min-width:0}.lh-tasks strong{font-size:14px;font-weight:730;line-height:1.35;overflow-wrap:anywhere}.lh-tasks strong::first-letter{text-transform:uppercase}
+  .lh-tasks small{color:var(--lumi-muted);font-size:12.5px;line-height:1.4}.lh-tasks i{flex:none;font-style:normal}
+  .lh-tasks button:hover:not(:disabled) strong,.lh-tasks .more:hover{text-decoration:underline;text-underline-offset:3px}
+  .lh-tasks .more{min-height:32px;color:var(--lumi-accent-ink);font-size:12.5px;font-weight:700}
+
   /* ---- The Chat page: one middle column, the same bar ---- */
   .l3-chat-page .l3-chat-feed{box-sizing:border-box;padding-inline:max(4px,calc((100% - 760px)/2))}
   .l3-chat-page :is(.lv-row,.l3-cloud-consent,.l3-chat-options,.l3-voice-status,.l3-voice-error){box-sizing:border-box;width:min(100%,760px);margin-inline:auto}
