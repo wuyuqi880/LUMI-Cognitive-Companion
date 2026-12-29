@@ -2,6 +2,7 @@ import type { AISettings,LiveEvent } from '../../shared/ai-types.ts'
 import { fromBase64,toBase64 } from '../../shared/sound.ts'
 import { personalityPrompt } from './ai-policy.ts'
 export const LIVE_MODEL='gemini-live-1'
+export function liveSetup(config:AISettings){return {model:'models/'+LIVE_MODEL,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:config.voice}}}},systemInstruction:{parts:[{text:personalityPrompt(config)+' This is an explicitly opted-in fictional/general conversation session. Do not request personal information; direct task actions to private chat. No tools are available.'}]},inputAudioTranscription:{},outputAudioTranscription:{},realtimeInputConfig:{activityHandling:'START_OF_ACTIVITY_INTERRUPTS'}}}
 type ServerMessage={setupComplete?:object;serverContent?:{modelTurn?:{parts?:{inlineData?:{data?:string;mimeType?:string};text?:string}[]};inputTranscription?:{text?:string};outputTranscription?:{text?:string};interrupted?:boolean;turnComplete?:boolean};goAway?:object}
 export class LiveSession{
   private socket:WebSocket|undefined
@@ -11,15 +12,16 @@ export class LiveSession{
   private lastAudio=0
   private received=0
   private key:string
+  private managed:boolean
   private config:AISettings
   private emit:(event:LiveEvent)=>void
-  constructor(key:string,config:AISettings,emit:(event:LiveEvent)=>void){this.key=key;this.config=config;this.emit=emit}
+  constructor(key:string,config:AISettings,emit:(event:LiveEvent)=>void){this.managed=key.startsWith('auth_tokens/');this.key=key;this.config=config;this.emit=emit}
   connect():Promise<void>{
     return new Promise((resolve,reject)=>{
-      const socket=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(this.key))
+      const socket=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.'+(this.managed?'BidiGenerateContentConstrained?access_token=':'BidiGenerateContent?key=')+encodeURIComponent(this.key))
       this.key='';this.socket=socket;socket.binaryType='arraybuffer'
       const handshake=setTimeout(()=>{reject(new Error('Live connection timed out.'));this.close()},15000)
-      socket.addEventListener('open',()=>{if(this.ended)return;socket.send(JSON.stringify({setup:{model:'models/'+LIVE_MODEL,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:this.config.voice}}}},systemInstruction:{parts:[{text:personalityPrompt(this.config)+' This is an explicitly opted-in fictional/general conversation session. Do not request personal information; direct task actions to private chat. No tools are available.'}]},inputAudioTranscription:{},outputAudioTranscription:{},realtimeInputConfig:{activityHandling:'START_OF_ACTIVITY_INTERRUPTS'}}}))})
+      socket.addEventListener('open',()=>{if(this.ended)return;socket.send(JSON.stringify({setup:liveSetup(this.config)}))})
       socket.addEventListener('message',event=>{
         if(this.ended)return
         try{
@@ -35,8 +37,8 @@ export class LiveSession{
           if(c.turnComplete)this.emit({type:'turn-complete'})
         }catch{this.emit({type:'error',message:'Invalid Live server response.'});this.close()}
       })
-      socket.addEventListener('error',()=>{clearTimeout(handshake);reject(new Error('Live connection failed. Check key, model and network.'));this.emit({type:'error',message:'Live connection failed. No automatic reconnect.'});this.close()})
-      socket.addEventListener('close',()=>{clearTimeout(handshake);if(!this.ready&&!this.ended){this.emit({type:'error',message:'Live model unavailable or access denied. Check your project access and billing tier.'});reject(new Error('Live model unavailable or access denied.'))}this.close()})
+      socket.addEventListener('error',()=>{clearTimeout(handshake);reject(new Error('Live connection failed. Please try again later.'));this.emit({type:'error',message:'Live connection failed. No automatic reconnect.'});this.close()})
+      socket.addEventListener('close',()=>{clearTimeout(handshake);if(!this.ready&&!this.ended){this.emit({type:'error',message:'Live is unavailable. Try again later.'});reject(new Error('Live model unavailable or access denied.'))}this.close()})
     })
   }
   audio(data:unknown):void{

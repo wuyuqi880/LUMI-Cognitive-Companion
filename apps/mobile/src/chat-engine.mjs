@@ -8,7 +8,7 @@ const draftLife=15*60000
 const asTask=view=>({...view,remindMinutes:view.reminderOffsets[0]??0})
 const printOf=t=>JSON.stringify([t.title,t.dueAt,t.importance,t.workloadHours,t.status,t.reminderOffsets])
 
-export function openChat({makeId=()=>crypto.randomUUID()}={}){
+export function openChat({makeId=()=>crypto.randomUUID(),cloud}={}){
   let records=[],changed=[],removed=[],focus=null
   const drafts=new Map()
   function recordOf(id){
@@ -50,13 +50,13 @@ export function openChat({makeId=()=>crypto.randomUUID()}={}){
       setReminder:(id,minutes)=>write(remindTask(recordOf(id),minutes)),
       removeTask(id){const record=recordOf(id);records=records.filter(r=>r!==record);removed.push(record)}
     }
-  })
+  },undefined,cloud)
   return {
     reset(){service.reset();drafts.clear()},
     /** Answers one message. `changed` and `removed` are the records to store, `focus` is a session in seconds, 0 to end it. */
-    async turn(text,list,now=new Date()){
+    async turn(text,list,now=new Date(),cloudApproved=false){
       records=list;changed=[];removed=[];focus=null
-      const reply=await service.turn(text,'text',now)
+      const reply=await service.turn(text,'text',now,cloudApproved)
       // On this device a focus session holds no reminder back, so LUMI does not say that it would.
       if(focus!==null)reply.text=focus?'Focus started for '+focus/60+' minutes.':'Focus ended.'
       return {reply,changed,removed,focus}

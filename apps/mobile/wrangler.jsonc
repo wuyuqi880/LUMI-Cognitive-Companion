@@ -1,0 +1,31 @@
+{
+  "name": "muddy-pine-fbde",
+  "main": "worker/index.mts",
+  "compatibility_date": "2026-12-29",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "QUOTAS",
+        "class_name": "QuotaGate"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "managed-ai-v1",
+      "new_sqlite_classes": [
+        "QuotaGate"
+      ]
+    }
+  ],
+  "vars": {
+    "AI_ENABLED": "false"
+  }
+}

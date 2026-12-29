@@ -60,13 +60,13 @@ function syncCard(){
     '<label class="tick"><input name="remember" type="checkbox"'+(s.remembered?' checked':'')+'>Remember the project and email on this device (never passwords)</label>'+
     '<div class="inline"><button type="submit" class="btn primary"'+(busy?' disabled':'')+'>'+(s.running?'Syncing…':'Connect & sync')+'</button><button type="button" class="btn" id="disconnect"'+(!s.enabled&&!s.running?' disabled':'')+'>Disconnect</button></div><small id="sync-session">'+(s.enabled?'Automatic sync on (this session only)':'Automatic sync off')+'</small></form></section>'
 }
-/** Live needs the person's own key. It is kept here and nowhere else, and never shown again. */
+/** Managed Live by default; personal keys are optional. */
 function liveCard(){
   const on=hasKey(),pick=(name,label,list,now)=>'<label class="field">'+label+'<select data-live-choice="'+name+'">'+list.map(([id,text])=>'<option value="'+id+'"'+(id===now?' selected':'')+'>'+text+'</option>').join('')+'</select></label>'
-  return '<section class="card" id="section-live" data-key="set-live"><header class="card-head">'+icon('live',22,2)+'<h2>Live talk</h2><span class="tag'+(on?' on':'')+'">'+(on?'Ready':'Needs a key')+'</span></header>'+
-    '<p class="muted">Talk with LUMI out loud, in real time. During a talk your voice goes to Google with your own key. LUMI asks before every talk and ends it after 3 minutes. What you write in Chat stays on this device.</p>'+
+  return '<section class="card" id="section-live" data-key="set-live"><header class="card-head">'+icon('live',22,2)+'<h2>Live talk</h2><span class="tag'+(on?' on':'')+'">'+(on?'Personal key':'Online AI')+'</span></header>'+
+    '<p class="muted">Talk with LUMI out loud, in real time. No API key is required for the managed service. Voice is sent to Google only after you agree; calls end after 3 minutes. Public text questions use online AI with consent. Private tasks stay on this device. Online usage is limited.</p>'+
     (on?'<div class="setting" data-key="key-kept"><div><h3>Your key is saved in this browser</h3><p class="muted">'+talksToday()+' of '+dailyTalks+' talks used today. The limits and prices of your own Google account apply too.</p></div><button type="button" class="btn" data-live-key="remove">Remove</button></div>'
-      :'<form id="live-key-form" data-key="key-form"><label class="field">Gemini API key<input type="password" name="key" required minlength="20" maxlength="250" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"><small>It stays in this browser: not synced, not in backups, not shown again.</small></label><div class="inline"><button type="submit" class="btn primary">Save key</button><a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a key from Google</a></div></form>')+
+      :'<details><summary>Advanced: use your own key (optional)</summary><form id="live-key-form" data-key="key-form"><label class="field">Gemini API key<input type="password" name="key" required minlength="20" maxlength="250" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"><small>It stays in this browser: not synced, not in backups, not shown again.</small></label><div class="inline"><button type="submit" class="btn primary">Save key</button><a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a key from Google</a></div></form></details>')+
     '<div class="two">'+pick('voice','LUMI’s voice in Live',voices.map(v=>[v,v]),voice())+(canDictate()?pick('language','Voice typing language',languages,language()):'')+'</div></section>'
 }
 function pushCard(){
@@ -90,7 +90,7 @@ function deviceCard(){
 function platformCard(){
   const row=(name,web,windows)=>'<tr><th scope="row">'+name+'</th><td>'+web+'</td><td>'+windows+'</td></tr>',yes='<span class="yes">'+icon('tick',15,2.6)+'<b class="sr">Yes</b></span>',no='<span class="no">–<b class="sr">No</b></span>'
   return '<section class="card" data-key="set-platform"><header class="card-head">'+icon('monitor',21,1.8)+'<h2>What works where</h2></header><table class="platforms"><thead><tr><th scope="col">Feature</th><th scope="col">Web &amp; phone</th><th scope="col">Windows</th></tr></thead><tbody>'+
-    row('Tasks, calendar, focus, habits',yes,yes)+row('Life photos and letters',yes,yes)+row('Priority reasoning',yes,yes)+row('Phone camera and closed-app reminders',yes,no)+row('Chat with LUMI',yes,yes)+row('Live talk','<small>your own key</small>','<small>your own key</small>')+row('Voice typing','<small>Chrome, Safari</small>',yes)+row('Pet beside you, with keyboards',yes,yes)+row('Pet above other programs','<small>Chrome, Edge</small>',yes)+row('Pet follows typing in other programs',no,yes)+row('ESP32 sensors',no,yes)+'</tbody></table></section>'
+    row('Tasks, calendar, focus, habits',yes,yes)+row('Life photos and letters',yes,yes)+row('Priority reasoning',yes,yes)+row('Phone camera and closed-app reminders',yes,no)+row('Chat with LUMI',yes,yes)+row('Live talk','<small>Online AI (limited)</small>','<small>Online AI (limited)</small>')+row('Voice typing','<small>Chrome, Safari</small>',yes)+row('Pet beside you, with keyboards',yes,yes)+row('Pet above other programs','<small>Chrome, Edge</small>',yes)+row('Pet follows typing in other programs',no,yes)+row('ESP32 sensors',no,yes)+'</tbody></table></section>'
 }
 export function settingsPage(ctx){
   return '<div class="settings-grid"><div>'+startCard(ctx)+'<section class="card" data-key="set-look"><header class="card-head">'+icon('palette',21,1.8)+'<h2>Appearance</h2></header><div class="skin-picker" role="group" aria-label="LUMI skin">'+skins.map(s=>'<button type="button" data-skin-choice="'+s.id+'" aria-pressed="'+(skin()===s.id)+'">'+preview(s.id)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.about)+'</small></button>').join('')+'</div></section>'+dataCard(ctx)+deviceCard()+platformCard()+'</div><div>'+liveCard()+syncCard()+pushCard()+keepCard()+'</div></div>'
@@ -113,7 +113,7 @@ export async function settingsClick(b,ctx){
     return true
   }
   if(b.dataset.liveKey==='remove'){
-    if(await ask({title:'Remove your key?',text:'Live stops working on this device until you save a key again. Nothing else changes.',confirm:'Remove key',danger:true})){await removeKey();ctx.render();toast('Key removed from this browser.')}
+    if(await ask({title:'Remove your key?',text:'Live will use the managed service instead. Nothing else changes.',confirm:'Remove key',danger:true})){await removeKey();ctx.render();toast('Key removed from this browser.')}
     return true
   }
   if(b.id==='disconnect'){disconnect();toast('Disconnected. Everything on this device is kept.');return true}

@@ -4,14 +4,15 @@ import {homeSky,SKY_BOX} from '../../../desktop/src/shared/design/home-sky.ts'
 import {startOrb} from '../../../desktop/src/shared/design/live-orb.ts'
 import {LIVE_LIMIT} from '../../../desktop/src/shared/live-talk.ts'
 import {routeLiveTranscript} from '../../../desktop/src/renderer/src/live-transcript.ts'
-import {hasKey} from '../cloud-key.js'
+import {managedChat} from '../../../desktop/src/shared/managed-cloud.ts'
+import {publicTextEligible} from '../../../desktop/src/shared/chat-routing.ts'
 import {cheer,livingPortrait,setMood} from '../companion.js'
 import {canDictate,dictate,dictating,dropDictation,stopDictation} from '../dictation.js'
 import {petPlace} from '../float-pet.js'
 import {talk} from '../live.js'
 import {tombstone} from '../store.js'
 import {tasksOf} from '../task-records.mjs'
-import {dialogHead,errorText,esc,icon,minutesText,nearDay,openDialog,prettyTime,priorityClass} from '../ui.js'
+import {ask,dialogHead,errorText,esc,icon,minutesText,nearDay,openDialog,prettyTime,priorityClass} from '../ui.js'
 import {leadLabel} from '../task-dialog.js'
 
 /** What the button says on a phone and on a wide screen; the wide one is also what it asks. */
@@ -30,8 +31,8 @@ export const doily=lace(14,25.4,1.15,22.6)
 
 // ---- The conversation ---------------------------------------------------------------------
 // Messages live as long as this page. The engine is loaded with the first one, or when the page is idle.
-let engine,ctx,turns=[],count=0,busy=false,draft='',notice='',needsKey=false
-const chat=()=>engine??=import('../chat-engine.mjs').then(m=>m.openChat()).catch(err=>{engine=undefined;throw err})
+let engine,ctx,turns=[],count=0,busy=false,draft='',notice='',cloudApproved=false
+const chat=()=>engine??=import('../chat-engine.mjs').then(m=>m.openChat({cloud:(text)=>managedChat(text)})).catch(err=>{engine=undefined;throw err})
 export const warmUp=()=>void chat().catch(()=>{})
 const add=message=>{turns=[...turns,{id:++count,...message}]}
 const written=()=>turns.findLast(m=>m.model!=='gemini-live')
@@ -39,10 +40,12 @@ const written=()=>turns.findLast(m=>m.model!=='gemini-live')
 /** Says something to LUMI. `shown` is what your bubble says when a button spoke for you. */
 async function say(text,shown=text){
   if(busy||!text||talk.state!=='idle')return
-  dropDictation();busy=true;draft=notice='';needsKey=false;add({who:'user',text:shown})
+  dropDictation();busy=true;draft=notice='';add({who:'user',text:shown})
   ctx.go('chat');setMood('thinking')
   try{
-    const {reply,changed,removed,focus}=await (await chat()).turn(text,ctx.records())
+    if(publicTextEligible(text)&&!cloudApproved)cloudApproved=await ask({title:'Use online AI?',text:'General questions can be sent to Google for an AI answer. Tasks, schedules and private records stay on your device. Do not share personal information.',confirm:'Use online AI'})
+    const {reply,changed,removed,focus}=await (await chat()).turn(text,ctx.records(),new Date(),cloudApproved)
+    if(reply.cloudNotice)notice=reply.cloudNotice
     let problem=''
     try{await ctx.save([...changed,...removed.map(tombstone)])}catch(err){problem=('That could not be stored on this device, so nothing was changed. '+(err?.message??'')).trim()}
     if(focus!==null&&!problem)await ctx.controlFocus(focus?'start':'reset',focus)
@@ -52,7 +55,7 @@ async function say(text,shown=text){
   finally{busy=false;setMood('idle');ctx.render()}
 }
 async function newChat(){
-  turns=[];notice='';ctx.render()
+  if(busy)return;turns=[];notice='';cloudApproved=false;ctx.render()
   if(engine)(await engine).reset()
 }
 
@@ -102,7 +105,7 @@ export function chatField(){
     '<input name="text" maxlength="2000" autocomplete="off" enterkeyhint="send" aria-label="Message LUMI" placeholder="'+(listening?'Listening…':'Message LUMI…')+'" value="'+esc(draft)+'"><button type="button" class="lv-live" data-call aria-label="Live" title="Live: talk with LUMI in real time">'+icon('live',21,2.2)+'</button><button class="lv-send" aria-label="Send">'+icon('send',18,1.9)+'</button></form>'
 }
 /** One line under the bar, only when there is something to say. */
-export const chatNote=()=>needsKey?'<p class="lh-note" data-key="note" role="status">Live needs your cloud key first.<button type="button" class="link" data-tab="settings" data-section="live">Set it up</button></p>':notice?'<p class="lh-note" data-key="note" role="alert">'+esc(notice)+'</p>':''
+export const chatNote=()=>notice?'<p class="lh-note" data-key="note" role="alert">'+esc(notice)+'</p>':''
 export function chatPage(){
   // While LUMI walks beside you, there is no second one on the page.
   const live=talk.state!=='idle',rest=!live&&!turns.length&&!busy,portrait=petPlace()==='home'?livingPortrait():''
@@ -127,7 +130,7 @@ function stage(){
 }
 /** Asks before every talk. The talk starts inside the click, because a phone lets no page open sound on its own. */
 function askForLive(){
-  dropDictation();notice='';needsKey=!hasKey()&&!needsKey;if(!hasKey()){ctx.render();return}
+  if(busy)return;dropDictation();notice=''
   const d=openDialog({
     className:'ask',label:'Start live conversation?',
     draw:()=>dialogHead('Start live conversation?','live')+'<div class="dialog-body"><p>Your microphone audio will be sent to Google in real time. Only discuss non-private topics.</p><p class="muted">Use the chat for reminders or personal information. The talk ends after 3 minutes or when you end it.</p></div><footer class="dialog-foot"><button type="button" class="btn" data-close autofocus>Cancel</button><button type="button" class="btn primary" data-start>Start Live</button></footer>',
@@ -140,7 +143,7 @@ async function stayAwake(){
 const sleep=()=>{void awake?.release().catch(()=>{});awake=undefined}
 
 /** The microphone never outlives the page it was opened on. */
-export function leaveChat(){dropDictation();talk.stop();notice='';needsKey=false}
+export function leaveChat(){dropDictation();talk.stop();notice='';cloudApproved=false}
 export function connectChat(context){
   ctx=context
   talk.listen({
@@ -214,7 +217,7 @@ export function chatClick(b){
 }
 export function chatInput(target){
   if(target.form?.id!=='chat-form')return false
-  draft=target.value;if(notice||needsKey){notice='';needsKey=false;ctx.render()}
+  draft=target.value;if(notice){notice='';ctx.render()}
   return true
 }
 export function chatSubmit(form){

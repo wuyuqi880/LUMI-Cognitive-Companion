@@ -302,7 +302,7 @@ export default function LumiWorkbench(): React.JSX.Element {
   const homeChatThread=useRef<HTMLDivElement|null>(null)
   const homePet=useRef<HTMLDivElement|null>(null),petSpot=useRef<{x:number;y:number;w:number}|null>(null)
   const onLiveTranscript=(event:Parameters<typeof routeLiveTranscript>[1]):void=>{const change=routeLiveTranscript(liveCursor.current,event,()=>messageCounter.current++);liveCursor.current=change.cursor;setMessages(current=>change.update(current))}
-  const live=useLive({allowed:smartMode&&!!aiStatus?.hasKey,onWords:onLiveTranscript,onActivity:setPetActivity,onChange:active=>{
+  const live=useLive({allowed:smartMode&&!!(aiStatus?.hasKey||aiStatus?.managedAvailable),onWords:onLiveTranscript,onActivity:setPetActivity,onChange:active=>{
     if(active){setLiveFrom(messageCounter.current);setVoiceError('');stopSpeaking()}
     setPetActivity(active?'Listening':'Idle')
     if(!active)void window.api.aiStatus().then(setAIStatus).catch(()=>undefined)
@@ -752,7 +752,7 @@ export default function LumiWorkbench(): React.JSX.Element {
   }
   const sendChat = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();if(!chatInput.trim()||modeBusy||chatBusy||liveActive)return;
-    if(smartMode&&aiStatus?.hasKey&&!cloudApproved&&aiStatus.requestsToday<aiStatus.settings.dailyLimit&&!chatPending&&publicTextEligible(chatInput)){pendingSmartSend.current={text:chatInput,voice:voiceDraft};setChatConsent(true);return}
+    if(smartMode&&aiStatus&&(aiStatus.hasKey||aiStatus.managedAvailable)&&!cloudApproved&&aiStatus.requestsToday<aiStatus.settings.dailyLimit&&!chatPending&&publicTextEligible(chatInput)){pendingSmartSend.current={text:chatInput,voice:voiceDraft};setChatConsent(true);return}
     void sendChatText(chatInput,voiceDraft?'voice':'text',voiceDraft,cloudApproved)
   }
   const toggleVoice = async ():Promise<void>=>{
@@ -767,7 +767,7 @@ export default function LumiWorkbench(): React.JSX.Element {
         voiceSession.current=null;setVoiceState('transcribing');setPetActivity('Thinking')
         void window.api.transcribeVoice(wav,voiceLanguage).then(result=>{
           if(generation!==voiceGeneration.current)return
-          setVoiceState('idle');if(voiceLanguage==='zh'||result.language==='zh'||/[\u3400-\u9fff]/.test(result.text)||(smartMode&&aiStatus?.hasKey&&!chatPending&&publicTextEligible(result.text))){setChatInput(result.text);setVoiceDraft(result);setPetActivity('Idle');setVoiceError('Review the transcription before sending. You can edit the text or record again.')}else void sendChatText(result.text,'voice',result,false)
+          setVoiceState('idle');if(voiceLanguage==='zh'||result.language==='zh'||/[\u3400-\u9fff]/.test(result.text)||(smartMode&&aiStatus&&(aiStatus.hasKey||aiStatus.managedAvailable)&&!chatPending&&publicTextEligible(result.text))){setChatInput(result.text);setVoiceDraft(result);setPetActivity('Idle');setVoiceError('Review the transcription before sending. You can edit the text or record again.')}else void sendChatText(result.text,'voice',result,false)
         }).catch(error=>{if(generation===voiceGeneration.current){setVoiceError(errorText(error));setVoiceState('idle');setPetActivity('Idle')}})
       },message=>{if(generation===voiceGeneration.current){voiceSession.current=null;setVoiceError(message);setVoiceState('idle');setPetActivity('Idle')}})
       if(generation!==voiceGeneration.current){session.cancel();return}
@@ -821,7 +821,7 @@ export default function LumiWorkbench(): React.JSX.Element {
   const typed=!!chatInput.trim()
   const chatForm = <form className="l3-chat-form" onSubmit={sendChat}><button type="button" className={'l3-mic-button'+(voiceState==='listening'?' recording':'')} title={voiceState==='listening'?'Finish recording':'Start voice input'} aria-label={voiceState==='listening'?'Finish recording':'Start voice input'} disabled={modeBusy||liveActive||chatBusy||voiceState==='starting'||voiceState==='transcribing'} onClick={()=>void toggleVoice()}><Icon name={voiceState==='listening'?'stop':'mic'}/></button>
               <input value={chatInput} maxLength={2000} disabled={modeBusy||liveActive||chatBusy||voiceState!=='idle'} onChange={e=>setChatInput(e.target.value)} placeholder={page==='home'?'Message LUMI…':'Remind me to study tomorrow at 5 PM…'} aria-label="Message LUMI"/>{typed&&<button type="submit" disabled={modeBusy||liveActive||chatBusy||voiceState!=='idle'} aria-label="Send message"><Icon name="send"/></button>}</form>
-  const liveButton = voiceState==='idle'&&!typed&&<LiveButton live={live} allowed={smartMode&&!!aiStatus?.hasKey} hint={smartMode?'Live needs your cloud key first.':'Live is off in Private Mode.'} busy={modeBusy||chatBusy} onSetup={()=>{if(mode==='pet')changeMode('panel');showSetting('lumi-gemini-connection')}}/>
+  const liveButton = voiceState==='idle'&&!typed&&<LiveButton live={live} allowed={smartMode&&!!(aiStatus?.hasKey||aiStatus?.managedAvailable)} hint={smartMode?'Online Live is currently unavailable.':'Live is off in Private Mode.'} busy={modeBusy||chatBusy} onSetup={()=>{if(mode==='pet')changeMode('panel');showSetting('lumi-gemini-connection')}}/>
   const composer = <div className={'lv-row'+(liveActive?' calling':'')+(typed?' typed':'')}>{liveActive?<LiveBar live={live} activity={petActivity}/>:<>{chatForm}{liveButton}</>}</div>
   // While you talk: the ball, your last words, and LUMI's answer to them.
   const lived=messages.filter(m=>m.id>=liveFrom),asked=lived.findLastIndex(m=>m.who==='user')

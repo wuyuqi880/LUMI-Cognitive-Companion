@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { DEFAULT_AI_SETTINGS,VOICE_SAMPLE,type AISettings,type AIStatus,type AIActivity,type MemoryEntry } from '../../shared/ai-types.ts'
 import { cloudAllowed,privateContent,publicTextEligible,validateAISettings } from './ai-policy.ts'
 import { GeminiProvider,type ModelMessage,type Usage } from './gemini.ts'
+import { managedChat,managedLiveToken } from '../../shared/managed-cloud.ts'
 import { LiveSession } from './gemini-live.ts'
 import type { LiveEvent } from '../../shared/ai-types.ts'
 
@@ -32,6 +33,8 @@ export class AIService {
   private speechController:AbortController|undefined
   private readonly provider=new GeminiProvider()
   private live:LiveSession|undefined
+  private liveGeneration=0
+  private liveOpening=false
   private readonly path:string
   constructor(root:string){
     mkdirSync(root,{recursive:true});this.path=join(root,'lumi-ai-v1.json')
@@ -60,7 +63,7 @@ export class AIService {
   }
   private today():number{const day=new Date().toISOString().slice(0,10);if(this.quotaDay!==day){this.quotaDay=day;this.quotaCount=0}return this.quotaCount}
   private countRequest():void{this.today();this.quotaCount++}
-  status():AIStatus{if(this.available()&&this.pruneMemory())this.persist();return {settings:{...this.settings},hasKey:!!this.key,encryptionAvailable:this.available(),requestsToday:this.today(),activity:this.activity.slice(-20).reverse(),memories:this.memories.map(m=>({...m})),publicSession:this.publicSession}}
+  status():AIStatus{if(this.available()&&this.pruneMemory())this.persist();return {settings:{...this.settings},hasKey:!!this.key,managedAvailable:true,encryptionAvailable:this.available(),requestsToday:this.today(),activity:this.activity.slice(-20).reverse(),memories:this.memories.map(m=>({...m})),publicSession:this.publicSession}}
   saveSettings(raw:unknown):AIStatus{
     const settings=validateAISettings(raw)
     this.stopLive();this.cancel();this.stopSpeech();this.approvedHistory=[];this.speakable='';this.publicSession=false;this.settings=settings;this.pruneMemory();this.persist();return this.status()
@@ -86,9 +89,9 @@ export class AIService {
     if(value!==true&&value!==false)throw new Error('Invalid chat authorization.');if(value===true)this.check();
     this.publicSession=value;if(!value){this.cancel();this.stopSpeech();this.approvedHistory=[];this.speakable=''}return this.status()
   }
-  sessionApproved(value:unknown):boolean{return value===true&&this.publicSession&&this.settings.mode!=='offline'&&!!this.key}
+  sessionApproved(value:unknown):boolean{return value===true&&this.publicSession&&this.settings.mode!=='offline'}
   async previewVoice(raw:unknown):Promise<Uint8Array>{
-    const config=validateAISettings(raw);if(config.mode==='offline')throw new Error('Offline mode blocks cloud voice previews.');this.stopSpeech();this.speechController=new AbortController();
+    if(!this.key)throw new Error('Optional personal key is required for cloud voice preview. Use local voice instead.');const config=validateAISettings(raw);if(config.mode==='offline')throw new Error('Offline mode blocks cloud voice previews.');this.stopSpeech();this.speechController=new AbortController();
     const out=await this.track('speech',()=>this.provider.speech(this.key,config,VOICE_SAMPLE,this.speechController?.signal));return out.wav
   }
   clearActivity():AIStatus{const old=this.activity;this.today();this.activity=[];try{this.persist()}catch(e){this.activity=old;throw e}return this.status()}
@@ -100,19 +103,19 @@ export class AIService {
     const lower=text.toLowerCase();const words:string[]=lower.match(/[\p{L}\p{N}]{2,}/gu)??[];const grams=lower.match(/[\u3400-\u9fff]{2,}/g)?.flatMap(w=>Array.from({length:w.length-1},(_,i)=>w.slice(i,i+2)))??[];words.push(...grams)
     return this.memories.filter(m=>words.some(w=>m.text.toLowerCase().includes(w))).slice(0,4).map(m=>m.text).join('\n')
   }
-  private check():void{if(this.settings.mode==='offline')throw new Error('Offline mode blocks cloud requests.');if(!this.key)throw new Error('Add a Gemini API key in Settings.');if(this.today()>=this.settings.dailyLimit)throw new Error('LUMI daily cloud request limit reached.')}
+  private check():void{if(this.settings.mode==='offline')throw new Error('Offline mode blocks cloud requests.');if(this.today()>=this.settings.dailyLimit)throw new Error('LUMI daily cloud request limit reached.')}
   private async track<T extends {usage:Usage}>(type:AIActivity['type'],fn:()=>Promise<T>):Promise<T>{
     this.check()
     const record:AIActivity={at:new Date().toISOString(),type,status:'failed'}
     this.countRequest();this.activity.push(record);this.persist()
     try{const out=await fn();record.status='ok';Object.assign(record,out.usage);return out}finally{this.persist()}
   }
-  async test():Promise<string>{const out=await this.track('test',()=>this.provider.chat(this.key,this.settings,[{role:'user',content:'Reply with a short greeting for a fictional demo.'}]));return out.text}
+  async test():Promise<string>{const out=await this.track('test',()=>this.key?this.provider.chat(this.key,this.settings,[{role:'user',content:'Reply with a short greeting for a fictional demo.'}]):managedChat('Hello'));return out.text}
   async cloudChat(text:string,approved:unknown,onDelta?:(text:string)=>void):Promise<{text:string;proposal?:unknown}>{
     if(!this.sessionApproved(approved)||!cloudAllowed(this.settings,approved,text)||!publicTextEligible(text))throw new Error('This message is private, not approved, or cloud is disabled.')
     this.cancel();this.speakable='';this.controller=new AbortController();const controller=this.controller
     const messages=[...this.approvedHistory,{role:'user' as const,content:text}].slice(-6)
-    const out=await this.track('chat',()=>this.provider.chat(this.key,this.settings,messages,controller.signal,onDelta))
+    const out=await this.track('chat',()=>this.key?this.provider.chat(this.key,this.settings,messages,controller.signal,onDelta):managedChat(text,controller.signal))
     if(controller.signal.aborted)throw new Error('Cloud response cancelled.')
     // Only explicitly session-authorized, non-private turns and associated public replies are retained in session memory.
     if(!privateContent(out.text)&&!out.proposal)this.approvedHistory=[...messages,{role:'assistant' as const,content:out.text}].slice(-6)
@@ -121,20 +124,26 @@ export class AIService {
     return {text:out.text,proposal:out.proposal}
   }
   async speech(text:unknown):Promise<Uint8Array|null>{
-    if(typeof text!=='string'||!this.settings.cloudSpeech||!cloudAllowed(this.settings,true,text)||text!==this.speakable)return null
+    if(!this.key||typeof text!=='string'||!this.settings.cloudSpeech||!cloudAllowed(this.settings,true,text)||text!==this.speakable)return null
     this.speakable='';this.stopSpeech();this.speechController=new AbortController()
     const out=await this.track('speech',()=>this.provider.speech(this.key,this.settings,text,this.speechController?.signal))
     return out.wav
   }
   async startLive(approved:unknown,emit:(event:LiveEvent)=>void):Promise<void>{
     if(approved!==true||this.settings.mode==='offline')throw new Error('Live requires Smart Mode and explicit cloud microphone consent.')
-    this.check();if(this.live)throw new Error('A Live session is already active.')
+    this.check();if(this.live||this.liveOpening)throw new Error('A Live session is already active.')
+    const generation=++this.liveGeneration;this.liveOpening=true
+    try{
     const record:AIActivity={at:new Date().toISOString(),type:'live',status:'failed'};this.countRequest();this.activity.push(record);this.persist()
-    const session=new LiveSession(this.key,this.settings,event=>{if(event.type==='closed'){if(this.live===session)this.live=undefined}if(event.type==='ready'){record.status='ok';this.persist()}emit(event)})
+    const config=this.key?this.settings:{...DEFAULT_AI_SETTINGS,voice:this.settings.voice}
+    const key=this.key||await managedLiveToken(config.voice)
+    if(generation!==this.liveGeneration)throw new Error('Live ended.')
+    const session=new LiveSession(key,config,event=>{if(event.type==='closed'){if(this.live===session)this.live=undefined}if(event.type==='ready'){record.status='ok';this.persist()}emit(event)})
     this.live=session;try{await session.connect()}catch(e){session.close();throw e}
+    }finally{if(generation===this.liveGeneration)this.liveOpening=false}
   }
   liveAudio(data:unknown):void{if(this.settings.mode==='offline')return;this.live?.audio(data)}
-  stopLive():void{this.live?.close();this.live=undefined}
+  stopLive():void{this.liveGeneration++;this.liveOpening=false;this.live?.close();this.live=undefined}
   cancel():void{this.controller?.abort();this.controller=undefined}
   stopSpeech():void{this.speechController?.abort();this.speechController=undefined}
   close():void{this.resetHistory();this.key=''}
