@@ -56,7 +56,7 @@
   --lumi-rail:#eaf2fd;--lumi-rail-image:none;--lumi-rail-line:#cbd8eb;
   --lumi-surface:#fcfdff;--lumi-surface-image:url('../../renderer/src/assets/lumi-paper-relief.png');--lumi-surface-size:250px 250px;
   --lumi-soft:#eaf3fb;--lumi-sunken:#e6f0f9;--lumi-hover:#d8e8f5;
-  --lumi-selected:#e3eff8;--lumi-selected-line:#9fbdd6;--lumi-selected-ink:#2f4f69;
+  --lumi-selected:#dcebfd;--lumi-selected-line:#a6c6ec;--lumi-selected-ink:#2f4f69;
   --lumi-ink:#343b50;--lumi-heading:#2f3a4c;--lumi-ink-soft:#3f5a73;--lumi-muted:#586f83;--lumi-faint:#8192ab;
   --lumi-border:#bccfe0;--lumi-line:#d8e3ed;
   --lumi-primary:#4d789e;--lumi-primary-hover:#416a8e;--lumi-on-primary:#fff;

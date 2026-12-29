@@ -1,0 +1,326 @@
+/* Home. The talk with the companion leads, one row of quick entries follows, then the day. */
+.l3-app.l3-app:is(.skin-refined,.skin-stationery):not(.is-pet){
+  .l3-main.l3-page-home{padding:12px 14px 16px}
+  .l3-home{--gap:12px}
+
+  /* ---- Side bar: every icon is a line, the page you are on lights up ---- */
+  .l3-nav-btn:not(.active) .l3-icon :is(path,rect,circle):not(#a){fill:none}
+  .l3-nav-btn.active :is(.l3-icon-home path:first-child,.l3-icon-chat path:first-child,.l3-icon-calendar rect,.l3-icon-check rect,.l3-icon-clock circle,.l3-icon-image rect,.l3-icon-letter rect,.l3-icon-bell path,.l3-icon-sparkle path,.l3-icon-bunny path:first-child,.l3-icon-settings circle):not(#a){fill:#ffe5ad}
+
+  /* ---- Three levels of heading: full lace, small lace, plain paper ---- */
+  .l3-home .l3-card{--lumi-band:transparent;--lumi-band-image:none;--lumi-band-line:transparent;--lumi-band-space:4px}
+  .l3-home .l3-card .l3-card-heading.l3-card-heading{min-height:44px;padding-top:11px}
+  .l3-home .l3-card .l3-card-heading h2{font-size:17px}
+  .l3-home .l3-card-heading>span{background:none;padding-inline:0;color:var(--lumi-muted);font-size:12.5px}
+
+  /* ---- Chat with the companion: no box around it, everything on one middle line ---- */
+  .lh-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px) minmax(0,1fr);justify-items:center;padding:4px 0 2px}
+  .lh-hero>*{grid-column:2}
+  .lh-sky{position:absolute;grid-column:1/-1;inset:0;display:flex;justify-content:space-between;overflow:hidden;pointer-events:none;mix-blend-mode:multiply;transition:opacity var(--lumi-base)}
+  .lh-sky svg{flex:none;margin:-4px -12px 0 -34px}.lh-sky svg:last-child{margin:-4px -14px 0 0}
+  .sky-cloud{fill:var(--lh-cloud)}.sky-star{fill:#f0cf8c}.sky-star.quiet{fill:var(--lh-star)}
+  .lh-open{position:absolute;grid-column:1/-1;z-index:4;top:12px;right:0;display:inline-flex;align-items:center;gap:4px;padding:4px 2px;border:0;background:none;color:var(--lumi-accent-ink);font:700 13px/1.3 var(--lumi-font);box-shadow:none}
+  .lh-pet{--h:166px;position:relative;z-index:1;grid-row:1;width:250px;height:var(--h)}
+  .lh-pet .l3-portrait-action{display:grid;place-items:end center;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:grab}
+  .lh-pet .l3-portrait-action.l3-portrait-action:is(:hover,:active){background:none!important;box-shadow:none}
+  .lh-pet .l3-portrait-action.l3-portrait-action:hover{transform:translateY(-3px)}
+  .lh-pet .l3-portrait-action canvas{display:block;width:auto;height:var(--h);max-width:100%;max-height:var(--h);aspect-ratio:5/4;object-fit:contain}
+  .lh-pet .l3-star-deco{position:absolute;z-index:1}.lh-pet .deco-a{left:9%;top:auto;bottom:62%}.lh-pet .deco-b{right:9%;top:auto;bottom:71%}
+  .lh-who{position:relative;z-index:3;grid-row:2;display:flex;align-items:center;justify-content:center;gap:4px 12px;padding-top:4px}
+  .lh-who strong{color:var(--lumi-heading);font-size:14px;font-weight:780;line-height:1.4;white-space:nowrap}
+  .lh-who>button{display:inline-flex;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:var(--lumi-accent-ink);font-size:12px;font-weight:700;box-shadow:none}
+  .lh-who>button:hover,.lh-open:hover{text-decoration:underline;text-underline-offset:3px}
+  .lh-picker{position:absolute;z-index:6;left:50%;top:calc(100% + 6px);width:252px;padding:10px 12px 12px;translate:-50%;border:1px solid var(--lumi-border);border-radius:var(--lumi-radius-card);background:var(--lumi-surface);box-shadow:var(--lumi-shadow-pop)}
+  .lh-picker h3{margin:0 0 6px;font-size:13px;font-weight:750}.lh-picker .l3-characters{margin-bottom:10px}
+  .lh-picker .lh-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:2px 0;border:0;background:none;color:var(--lumi-accent-ink);font-size:12.5px;font-weight:700;box-shadow:none}
+  .lh-picker .lh-more:hover{text-decoration:underline;text-underline-offset:3px}
+  .lh-ask{position:relative;margin:3px 0 13px;color:var(--lumi-heading);font:var(--lumi-heading-weight) 28px/1.3 var(--lumi-font-heading);letter-spacing:var(--lumi-heading-spacing);text-align:center;text-wrap:balance}
+  .lh-talk{position:relative;display:grid;align-content:start;gap:11px;width:100%;max-width:540px;min-width:0}
+  .lh-talk .l3-home-chat-utility{position:absolute;z-index:2;right:0;bottom:calc(100% + 6px);margin:0}
+  .lh-talk>.lv-row{order:-2}.lh-talk>:is(.l3-voice-status,.l3-voice-error){order:-1;margin:0}.lh-talk>.l3-voice-error{text-align:center}
+  .lh-talk>.l3-voice-status.l3-voice-status{justify-content:center;gap:14px;min-height:30px;padding:0;border:0;background:none;font-size:12.5px}.lh-talk>.l3-voice-status .l3-voice-wave{flex:none}
+  .lh-talk>.l3-voice-status.l3-voice-status button{padding:4px 2px;border:0;background:none;color:var(--lumi-accent-ink);font-size:12.5px}
+  .lh-suggest{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .lh-suggest button{flex:none;min-height:30px;padding:4px 12px;border:1px solid var(--lumi-border);border-radius:16px;background:var(--lumi-surface);color:var(--lumi-ink-soft);font-size:12.5px;font-weight:680;box-shadow:none;white-space:nowrap}
+  .lh-suggest button:hover{background:var(--lumi-hover)}
+  .lh-note{display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px;margin:0;color:var(--lumi-muted);font-size:12.5px}
+
+  /* Without the companion the block keeps its height, and the words stand in the middle of it. */
+  .lh-hero.no-pet{align-content:center;box-sizing:border-box;min-height:337px}
+  /* A line under the bar takes the place of the suggestions. */
+  .lh-talk .lv-note{min-height:33px}.lh-talk>.l3-voice-error{display:grid;align-content:center;min-height:30px}
+  .lh-talk:has(.lv-note,.l3-voice-error)>.lh-suggest,.lh-talk:has(>.l3-voice-error) .lv-note{display:none}
+
+  /* Once you talk, the companion sits down beside the words and the headline makes room for them. */
+  /* The block keeps the height it has at rest, so the quick entries and the cards below never jump. */
+  .lh-hero:is(.talking,.live){grid-template-rows:271px auto;padding-top:14px}
+  .lh-hero.live{grid-template-rows:236px auto}
+  .lh-hero.talking:has(.l3-voice-status,.l3-voice-error,.lv-note){grid-template-rows:236px auto}
+  .lh-hero:is(.talking,.live) .lh-pet{grid-area:1/1;place-self:end;--h:147px;width:184px;margin-bottom:2px}
+  .lh-hero:is(.talking,.live) .lh-who{grid-area:2/1;place-self:start end;flex-wrap:wrap;width:150px;margin-right:17px;padding-top:3px}
+  .lh-hero:is(.talking,.live) .lh-who strong{flex:0 0 100%;text-align:center}
+  .lh-hero:is(.talking,.live) .lh-picker{left:0;top:auto;bottom:calc(100% + 6px);translate:none}
+  .lh-hero:is(.talking,.live) .lh-talk{grid-row:2}
+  @media(max-width:1090px){
+    .lh-hero:is(.talking,.live){grid-template-columns:148px minmax(0,560px) minmax(0,1fr)}
+    .lh-hero:is(.talking,.live) .lh-pet{--h:118px;width:148px}.lh-hero:is(.talking,.live) .lh-who{width:148px;margin-right:0}
+    .lh-hero:is(.talking,.live) .lh-sky{opacity:0}
+  }
+  .lh-hero:is(.talking,.live) .lh-sky svg:first-child{opacity:0}.lh-hero.talking .lh-sky svg:last-child{translate:26px}
+  .lh-hero .l3-home-chat-feed{position:relative;display:flex;flex-direction:column;gap:9px;box-sizing:border-box;width:calc(100% + 16px);height:100%;min-height:0;max-height:none;margin:0;padding:14px 18px 14px;overflow:auto;border:0;background:none;mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 10px),transparent);scrollbar-width:thin}
+  .lh-hero .l3-home-chat-feed::before{content:'';margin-top:auto}
+  .lh-hero .l3-message{max-width:88%;gap:0}
+  .lh-hero :is(.l3-chat-star,.l3-message.greeting){display:none}
+  .lh-hero .l3-message-content{position:relative;min-width:0}
+  .lh-hero .l3-message-content>p{margin:0;padding:9px 15px;border-radius:16px;font-size:14.5px;line-height:1.5}
+  .lh-hero .l3-message.lumi .l3-message-content>p{border-bottom-left-radius:4px}
+  .lh-hero .l3-message.lumi:last-child .l3-message-content>p{position:relative}
+  .lh-hero .l3-message.lumi:last-child .l3-message-content>p::before{content:'';position:absolute;left:-8px;bottom:-1px;width:10px;height:13px;border:solid var(--lumi-bubble-line);border-width:0 0 1px;border-bottom-right-radius:2px;background:var(--lumi-bubble);clip-path:path('M10 0C9 6 5 11 0 13H10Z')}
+  .lh-hero .l3-message.user .l3-message-content>p{border-bottom-right-radius:4px}
+  /* On Home the task analysis is one short slip; the Chat page keeps the full table. */
+  .lh-hero .l3-chat-analysis.l3-chat-analysis{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin-top:7px;padding:9px 15px;border-color:var(--lumi-border);border-radius:16px;border-bottom-left-radius:4px;background:var(--lumi-surface);font-size:14px}
+  .lh-hero .l3-analysis-heading{order:2;margin:0}.lh-hero .l3-analysis-heading>:is(.l3-icon,strong){display:none}
+  .lh-hero .l3-chat-analysis dl{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+  .lh-hero .l3-chat-analysis :is(dt,dd:nth-of-type(n+3),dl~small,details){display:none}
+  .lh-hero .l3-chat-analysis dd{color:var(--lumi-ink-soft);font-weight:600}.lh-hero .l3-chat-analysis dd:first-of-type{color:var(--lumi-ink);font-weight:760}.lh-hero .l3-chat-analysis dd:first-of-type::first-letter{text-transform:uppercase}
+  .lh-hero .l3-conflict-warning.l3-conflict-warning.l3-conflict-warning{order:3;display:flex;flex-basis:100%;margin:3px 0 0;padding:0;border:0;background:none;font-size:12.5px;color:var(--lumi-ink-soft)}
+  .lh-hero .l3-conflict-warning strong{display:none}.lh-hero .l3-conflict-warning small{margin:0;color:inherit;font-size:12.5px}
+  .lh-hero .l3-chat-actions{margin-top:8px}
+
+  /* ---- The message bar. Its round button is Live while the bar is empty and Send once there are words. ---- */
+  .lv-row{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-width:0}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form{flex:1 1 0;display:flex;align-items:center;gap:10px;box-sizing:border-box;min-width:0;height:44px;min-height:0;margin:0;padding:4px 48px 4px 4px;border:1px solid var(--lumi-accent);border-radius:22px;background:#fff;box-shadow:0 1px 3px #46618b14}
+  .lv-row.typed>.l3-chat-form.l3-chat-form.l3-chat-form{padding-right:4px}
+  .lv-row>.l3-chat-form:focus-within{border-color:var(--lumi-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--lumi-accent) 18%,transparent)}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form input{flex:1;min-width:0;height:34px;min-height:0;padding:0;border:0;outline:0;background:none;box-shadow:none;font-size:15px}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form button,.lv-row :is(.lv-live,.lv-mute,.lv-end){display:grid;place-items:center;flex:none;box-sizing:border-box;width:34px;min-width:0;height:34px;min-height:0;padding:0;border:0;border-radius:50%;box-shadow:none;cursor:pointer;transition:background-color var(--lumi-fast)}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form .l3-mic-button:not(.recording),.lv-mute{background:var(--lumi-soft);color:var(--lumi-icon-active)}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form .l3-mic-button:not(.recording):hover,.lv-mute:hover{background:var(--lumi-hover)}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form button[type=submit],.lv-row :is(.lv-live,.lv-end){background:var(--lh-live);color:#fff}
+  .lv-row>.l3-chat-form.l3-chat-form.l3-chat-form button[type=submit]:hover,.lv-row :is(.lv-live,.lv-end):hover{background:color-mix(in srgb,var(--lh-live) 88%,#1d2b45)}
+  .lv-row .lv-live{position:absolute;right:5px;top:5px}
+  .lv-row :is(.lv-live,button[type=submit]):disabled{opacity:.55}
+  .lv-row :is(.lv-live,.lv-end,.lv-mute):focus-visible{outline:3px solid color-mix(in srgb,var(--lh-live) 40%,transparent);outline-offset:2px}
+  .lv-row.calling{flex-wrap:nowrap;gap:10px;box-sizing:border-box;height:44px;padding:4px;border:1px solid var(--lumi-accent);border-radius:22px;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--lumi-accent) 14%,transparent)}
+  .lv-state{flex:1;min-width:0;overflow:hidden;color:var(--lumi-ink-soft);font-size:15px;text-overflow:ellipsis;white-space:nowrap}
+  .lv-time{color:var(--lumi-muted);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .lv-mute[aria-pressed=true]{background:var(--lumi-urgent-bg);color:var(--lumi-urgent-ink)}
+  .lv-note{display:flex;flex:1 0 100%;align-items:center;justify-content:center;gap:8px;color:var(--lumi-ink-soft);font-size:12.5px}
+  .lv-note button{padding:0;border:0;background:none;color:var(--lumi-accent-ink);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+  /* ---- Live: the ball in the middle, the words under it ---- */
+  .lo-stage{display:grid;justify-items:center;align-content:end;gap:6px;width:100%;min-width:0}
+  .lo-ball{display:block;width:148px;height:148px;margin:-14px 0 -10px}
+  /* The words have a fixed place: a long answer shows its latest lines and the bar stays where it is. */
+  .lo-words{display:grid;justify-items:center;align-content:start;gap:3px;height:106px;text-align:center}
+  .lo-words p{display:flex;align-items:flex-end;max-width:500px;margin:0;overflow:hidden;text-wrap:balance}.lo-words span{color:inherit;font:inherit}
+  .lo-you{max-height:1.45em;color:var(--lumi-muted);font-size:14px;font-weight:600;line-height:1.45}
+  .lo-lumi{max-height:4.44em;color:var(--lumi-heading);font-size:17px;font-weight:650;line-height:1.48}
+  .lo-ball{animation:lo-in .56s cubic-bezier(.3,1.2,.4,1)}
+  .lo-words p:not(:empty),.lh-ask,.lh-suggest,.lh-note{animation:lo-say .34s ease-out}
+  @keyframes lo-in{from{opacity:0;scale:.5;translate:0 60px}}
+  @keyframes lo-say{from{opacity:0;translate:0 7px}}
+  /* ---- The answer to a draft: light and flat ---- */
+  .l3-chat-actions.l3-chat-actions{display:flex;gap:6px;margin:0;padding:0;border:0}
+  .l3-chat-actions.l3-chat-actions button:is(.yes,.no):not(#a){display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:5px 14px;border:1px solid transparent;border-radius:17px;background:none;color:var(--lumi-ink-soft);font-size:13px;font-weight:700}
+  .l3-chat-actions.l3-chat-actions button.yes:not(#a){padding-left:11px;border-color:var(--lumi-accent);background:var(--lumi-surface);color:var(--lumi-accent-ink)}
+  .l3-chat-actions.l3-chat-actions button:is(.yes,.no):not(#a):hover:not(:disabled){background:var(--lumi-hover)}
+
+  /* ---- An answer about tasks: one short list ---- */
+  .lh-tasks{box-sizing:border-box;width:min(100%,420px);margin-top:7px;padding:2px 14px;border:1px solid var(--lumi-border);border-radius:16px;border-top-left-radius:4px;background:var(--lumi-surface)}
+  .lh-tasks button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--lumi-ink);text-align:left}
+  .lh-tasks button+button{border-top:1px solid var(--lumi-line)}.lh-tasks button:disabled{opacity:.6}
+  .lh-tasks span{display:grid;gap:1px;min-width:0}.lh-tasks strong{font-size:14px;font-weight:730;line-height:1.35;overflow-wrap:anywhere}.lh-tasks strong::first-letter{text-transform:uppercase}
+  .lh-tasks small{color:var(--lumi-muted);font-size:12.5px;line-height:1.4}.lh-tasks i{flex:none;font-style:normal}
+  .lh-tasks button:hover:not(:disabled) strong,.lh-tasks .more:hover{text-decoration:underline;text-underline-offset:3px}
+  .lh-tasks .more{min-height:32px;color:var(--lumi-accent-ink);font-size:12.5px;font-weight:700}
+
+  /* ---- The Chat page: one middle column, the same bar ---- */
+  .l3-chat-page .l3-chat-feed{box-sizing:border-box;padding-inline:max(4px,calc((100% - 760px)/2))}
+  .l3-chat-page :is(.lv-row,.l3-cloud-consent,.l3-chat-options,.l3-voice-status,.l3-voice-error){box-sizing:border-box;width:min(100%,760px);margin-inline:auto}
+  .l3-chat-page .lv-row{flex-shrink:0}
+  .l3-chat-rest{position:relative;display:grid;flex:1;align-content:center;justify-items:center;min-height:0;overflow:hidden auto}
+  .l3-chat-rest .lh-pet{--h:clamp(120px,100vh - 452px,196px);width:auto}
+  .l3-chat-rest .lh-pet canvas{display:block;width:auto;height:var(--h);max-width:100%;aspect-ratio:5/4;object-fit:contain}
+  .l3-chat-rest .lh-ask{margin:14px 0 18px}
+  .l3-chat-page .lo-stage{flex:1;align-content:center;gap:12px;min-height:0;overflow:hidden}
+  .l3-chat-page .lo-ball{--d:clamp(148px,100vh - 512px,248px);width:var(--d);height:var(--d)}
+  .l3-chat-page .lo-words{gap:6px;height:150px}
+  .l3-chat-page .lo-you{font-size:15px}.l3-chat-page .lo-lumi{max-height:5.92em;font-size:20px}
+  @media(max-height:670px){
+    .l3-chat-page .lo-stage{gap:6px}.l3-chat-page .lo-words{gap:3px;height:106px}
+    .l3-chat-page .lo-you{font-size:14px}.l3-chat-page .lo-lumi{max-height:4.44em;font-size:17px}
+  }
+  .l3-chat-page .l3-chat-actions{margin-top:2px}
+  .l3-chat-page .l3-chat-actions.l3-chat-actions button:is(.yes,.no):not(#a){border-radius:var(--lumi-radius)}
+  .l3-chat-analysis.l3-chat-analysis,.l3-chat-analysis dd{color:var(--lumi-ink)}
+  .l3-chat-analysis :is(dt,small){color:var(--lumi-muted)}
+  .l3-chat-analysis .l3-analysis-heading strong{color:var(--lumi-heading);font-weight:750}
+  .l3-conflict-warning.l3-conflict-warning{border-color:#f0dfb2;background:#fff8e6;color:var(--lumi-ink)}
+  .l3-conflict-warning.l3-conflict-warning small{color:var(--lumi-ink-soft)}
+
+  .l3-message.lumi .l3-message-content>p{align-self:flex-start}
+  /* Remember: thin lines between the rows, no filled boxes. */
+  .u2-memo-list.u2-memo-list{gap:0}
+  .u2-memo-list .lc-note.lc-note{min-height:42px;padding:8px 2px;border-radius:0;background:none}
+  .u2-memo-list .lc-note+.lc-note{border-top:1px solid var(--lumi-line)}
+
+  /* ---- Quick entries ---- */
+  .lh-quick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin-block:-2px}
+  .lh-quick button{position:relative;display:grid;justify-items:center;gap:5px;padding:9px 4px 8px;border:0;background:none;color:var(--lumi-ink);font-size:12.5px;font-weight:700;box-shadow:none;transition:background-color var(--lumi-fast)}
+  .lh-quick button:hover,.lh-quick button[aria-expanded=true]{border-radius:var(--lumi-radius-card);background:var(--lumi-soft)}
+  .lh-quick button+button::before{content:'';position:absolute;left:0;top:18%;height:64%;border-left:1px dashed var(--lumi-border)}
+  .lh-quick i{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--lumi-selected);color:var(--lumi-icon-active);transition:scale var(--lumi-base) var(--lumi-spring)}
+  .lh-quick button:hover i{scale:1.07}
+  .lh-quick i .l3-icon{width:19px;height:19px}
+  .lh-quick :is(.q-focus,.q-chart) i{background:var(--lumi-ok-bg);color:var(--lumi-ok-ink)}
+  .lh-quick .q-water i{background:var(--lumi-water-bg);color:var(--lumi-water-ink)}
+  .lh-quick .q-water i::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(var(--lumi-water-fill) var(--done),transparent 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
+  .lh-quick :is(.q-journal,.q-photo) i{background:var(--lumi-high-bg);color:var(--lumi-high-ink)}
+  .lh-quick .q-bell i{background:var(--lumi-gold-bg);color:var(--lumi-icon-active)}
+
+  /* ---- The day ---- */
+  .lh-grid{display:flex;flex-wrap:wrap;gap:12px}
+  .lh-grid>*,.lh-grid .u2-home>*{flex:1 1 calc(33.33% - 8px);min-width:236px}
+  .lh-grid>.u2-home.u2-home{display:contents}
+  .lh-grid .l3-focus{flex:1.5 1 calc(42% - 8px);min-width:300px}
+  .lh-grid :is(.l3-upcoming,.u2-home>.u2-strip:first-child){flex:1 1 calc(29% - 8px)}
+  .lh-grid .lc-timeline-card{flex:1.5 1 0;min-width:300px}
+  .lh-grid .lh-side{display:grid;gap:12px;align-content:start;flex:1 1 0;min-width:300px}
+  .lh-grid .lc-water-card{min-width:272px}.lh-grid .lc-water{gap:12px}.lh-grid .lc-glass{width:70px}.lh-grid .lc-amounts{gap:5px}.lh-grid .lc-amounts button{font-size:12px}
+  .lh-grid .u2-chip>span:last-child{overflow:hidden;text-overflow:ellipsis}
+  .lh-grid .l3-card-heading h2{white-space:nowrap}
+  /* A wide window: what is next in one row, what has been and the rest of the day in the row below. */
+  @media(min-width:1520px){
+    .l3-home{max-width:1560px;margin-inline:auto}
+    .lh-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);align-items:start}
+    .lh-grid :is(.l3-focus,.l3-upcoming,.u2-home>.u2-strip){align-self:stretch}
+    .lh-grid .lc-timeline-card{order:1}.lh-grid .lc-water-card{order:2;min-width:0}.lh-grid .lc-water-card+.l3-card{order:3}.lh-grid .lh-side{order:4;min-width:0}
+  }
+  /* The three readings take the full width; the hint sits under them. */
+  .lh-side .l3-home-environment.l3-home-environment{grid-template-columns:minmax(0,1fr);gap:9px;padding:12px 14px}
+  .lh-side .l3-home-env-link.l3-home-env-link{min-height:0;padding:2px 0;border:0;background:none;color:var(--lumi-accent-ink);font-size:12.5px;font-weight:700;box-shadow:none}
+  .lh-side .l3-home-env-readings :is(span,strong){font-size:13px}.lh-side .l3-home-env-note{font-size:12.5px}
+  .l3-home .l3-focus .l3-card-content{gap:0;padding:0 14px 12px}
+  .l3-home .l3-focus-row.l3-focus-row{min-height:52px;padding:7px 4px;border:0;border-radius:0;border-bottom:1px solid var(--lumi-line);background:none}
+  .l3-home .l3-focus-row.l3-focus-row:hover{background:var(--lumi-soft)}
+  .l3-home .l3-focus-row.l3-focus-row:last-child{border-bottom:0}
+  .lh-earlier{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:8px 10px;border:1px dashed var(--lumi-border);border-radius:var(--lumi-radius);background:none;color:var(--lumi-ink-soft);font-size:13px;font-weight:650;text-align:left;box-shadow:none}
+  .lh-earlier span{flex:1}.lh-earlier b{color:var(--lumi-accent-ink);font-weight:700}.lh-earlier:hover{background:var(--lumi-soft)}
+  .lh-earlier .l3-icon:last-child{transition:rotate var(--lumi-base)}.lh-earlier[aria-expanded=true] .l3-icon:last-child{rotate:90deg}
+  /* Upcoming: a dot in the middle of each entry, one line from the first dot to the last, nothing crosses it. */
+  .l3-home .l3-upcoming .l3-upcoming-items{padding:0 14px 12px}
+  .l3-home .l3-upcoming .l3-upcoming-items::before{display:none}
+  .l3-home .l3-upcoming .l3-upcoming-item.l3-upcoming-item{position:relative;grid-template-columns:12px minmax(0,1fr);gap:1px 14px;align-items:center;min-height:58px;padding:0;border:0}
+  .l3-home .l3-upcoming .l3-upcoming-item strong{align-self:end}
+  .l3-home .l3-upcoming .l3-upcoming-item small{align-self:start}
+  .l3-home .l3-upcoming .l3-upcoming-dot{z-index:1;grid-row:1/span 2;grid-column:1;place-self:center;width:11px;height:11px;margin:0;border:1.6px solid var(--lumi-accent);background:var(--lumi-surface)}
+  .l3-home .l3-upcoming .l3-upcoming-item::before{content:'';position:absolute;left:5.5px;top:0;bottom:0;border-left:1px solid var(--lumi-border)}
+  .l3-home .l3-upcoming .l3-upcoming-item:first-child::before{top:50%}
+  .l3-home .l3-upcoming .l3-upcoming-item:last-child::before{bottom:50%}
+  .l3-home .l3-upcoming .l3-upcoming-item:only-child::before{display:none}
+  .l3-home .l3-upcoming .l3-upcoming-item+.l3-upcoming-item::after{content:'';position:absolute;left:26px;right:0;top:0;border-top:1px solid var(--lumi-line)}
+}
+
+/* Reminders: write one on top; below, everything that will ring, day by day. The settings stay quietly on the right. */
+.l3-app.l3-app:is(.skin-refined,.skin-stationery):not(.is-pet){
+  .lr{display:grid;gap:14px}
+  .lr-new .l3-card-heading h2{font-size:23px}
+  .lr-new .l3-card-heading.l3-card-heading>.l3-icon{width:25px;height:25px}
+  .lr-new.lr-new{overflow:hidden}
+  .lr-new .lc-body{padding:16px 18px 18px;background:var(--lh-sheet)}
+  .lr-form{display:grid;grid-template-columns:minmax(0,1fr) 236px auto;gap:10px}
+  .lr-form.lr-form input{min-height:46px;font-size:15px;background:#fff}.lr-form .l3-primary-btn.l3-primary-btn{min-height:46px;padding-inline:22px}
+  .lr-form input:first-child{border-color:var(--lumi-accent)}
+  .lr-columns{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:14px 22px;align-items:start}
+  .lr-days.lr-days{display:block;padding:4px 18px 10px}
+  .lr h2{margin:0;color:var(--lumi-heading);font:var(--lumi-heading-weight) 18px/1.25 var(--lumi-font-heading);letter-spacing:var(--lumi-heading-spacing)}
+  .lr-day{padding:13px 0 4px}
+  .lr-day h2 span{margin-left:9px;color:var(--lumi-muted);font:600 13px var(--lumi-font);letter-spacing:0}
+  .lr-row{display:flex;align-items:center;gap:7px;min-height:58px;padding:8px 0}
+  .lr-row+.lr-row{border-top:1px solid var(--lumi-line)}
+  .lr-row time{flex:none;width:88px;color:var(--lumi-muted);font-size:12px;font-weight:700}
+  .lr-row time b{margin-right:4px;color:var(--lumi-accent-ink);font-size:18px;font-weight:760;font-variant-numeric:tabular-nums}
+  .lr-row>div{display:grid;flex:1;gap:1px;min-width:0}
+  .lr-row strong{overflow:hidden;color:var(--lumi-ink);font-size:14.5px;font-weight:730;text-overflow:ellipsis;white-space:nowrap}
+  .lr-row small{color:var(--lumi-muted);font-size:12.5px}
+  .lr-row .lc-soft{display:inline-flex;align-items:center;gap:5px;min-height:32px;font-size:12.5px;font-weight:680}
+  .lr-row.is-done{opacity:.72}.lr-row.is-done strong{text-decoration:line-through}
+  .lr-days details{padding:6px 0 4px}.lr-days summary{width:fit-content;padding:4px 0;color:var(--lumi-accent-ink);font-size:13px;font-weight:700;cursor:pointer}
+  .lr-side{display:grid;gap:12px;padding:8px 0 0 20px;border-left:1px dashed var(--lumi-border)}
+  .lr-side h2{margin-top:4px;font-size:17px}
+  .lr-post{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:4px;margin-top:6px}
+  .lr-post canvas{width:150px;height:120px}
+  .lr-post p{position:relative;margin:0;padding:10px 13px;border:1px solid var(--lumi-bubble-line);border-radius:13px;border-bottom-left-radius:4px;background:var(--lumi-bubble);color:var(--lumi-ink);font-size:13px;line-height:1.45}
+}
+
+/* The colours behind the talk: Live, the clouds, the small stars, and the sheet under a new reminder. */
+.l3-app.skin-stationery{--lh-live:#4a82c3}.l3-app.skin-refined{--lh-live:#806b96}
+.l3-app.skin-stationery:not(.is-pet){--lh-sheet:var(--pl-relief) center/270px 270px,#e3effb;--lh-cloud:#eaf3fc;--lh-star:#9dbde0}
+.l3-app.skin-refined:not(.is-pet){--lh-sheet:none;--lh-cloud:#efe9f8;--lh-star:#b9a5d6}
+
+/* Blue skin only: lace where it counts, quiet paper under text. */
+.l3-app.l3-app.skin-stationery:not(.is-pet){
+  .l3-home :is(.l3-card,.l3-home-environment){background-image:linear-gradient(#fcfdff8c,#fcfdff8c),var(--pl-relief);background-size:auto,250px 250px}
+  .l3-page-reminders .l3-card{background-image:linear-gradient(#fcfdff8c,#fcfdff8c),var(--pl-relief);background-size:auto,250px 250px}
+  .l3-home .l3-focus .l3-card-content{background:none}
+  .l3-home .l3-card:not(.l3-focus) .l3-card-heading.l3-card-heading{background:none}
+  .l3-window .l3-main:not(.l3-page-focus){background-image:linear-gradient(#f7fafc80,#f7fafc80),var(--pl-relief);background-size:auto,270px 270px}
+  .l3-home .l3-focus.l3-focus{--lumi-band:#dcebf8;--lumi-band-image:url('./lumi-lace-trim.png');--lumi-band-size:34px 13.85px;--lumi-band-repeat:repeat-x;--lumi-band-position:left bottom -4px;--lumi-band-line:transparent;--lumi-band-space:13px}
+  .l3-home .l3-focus.l3-focus .l3-card-heading.l3-card-heading{border:0;padding-bottom:13px;background:url('./lumi-lace-trim.png') left bottom -4px/34px 13.85px repeat-x,#dcebf8}
+  .l3-layout{position:relative}
+  .l3-layout::before{content:'';position:absolute;z-index:3;top:0;left:0;right:0;height:12px;background:url('./lumi-lace-trim.png') left bottom -3px/34px 13.85px repeat-x,#cfe1f3;pointer-events:none}
+}
+
+/* The little checklist on Insight was drawn in purple; the blue skin gets it in its own blues. */
+.l3-app.skin-stationery .l3-insight-art svg{
+  [stroke="#7562bd"]{stroke:#5b87b4}
+  [stroke="#b39cf1"]{stroke:#a4c6ea}
+  [stroke="#7c9ce9"]{stroke:#6d9ccf}
+  [stroke="#bcaaef"]{stroke:#c0d8f1}
+  [stroke="#ad83ca"]{stroke:#7b9cc4}
+}
+
+/* The line that shows while you dictate follows the skin (it was always purple). */
+.l3-app.l3-app:is(.skin-refined,.skin-stationery) .l3-voice-status{border-color:var(--lumi-border);background:var(--lumi-soft);color:var(--lumi-ink-soft)}
+.l3-app.l3-app:is(.skin-refined,.skin-stationery) .l3-voice-status button{border-color:var(--lumi-border);color:var(--lumi-ink-soft)}
+.l3-app.l3-app:is(.skin-refined,.skin-stationery) .l3-voice-wave i{background:var(--lumi-accent)}
+
+/* The small chat box beside the desktop pet: the same box as before, with Live at the end of its message bar. */
+.l3-app.l3-app.is-pet:is(.skin-refined,.skin-stationery) .l3-quick-pet{
+  .lv-row{position:relative}
+  .lv-row>.l3-chat-form{width:100%;box-sizing:border-box;padding-right:44px}
+  .lv-row.typed>.l3-chat-form{padding-right:4px}
+  :is(.lv-live,.lv-end){display:grid;place-items:center;flex:none;width:31px;height:31px;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:var(--lh-live);color:#fff;cursor:pointer}
+  :is(.lv-live,.lv-end):hover{background:color-mix(in srgb,var(--lh-live) 88%,#1d2b45)}
+  .lv-live{position:absolute;right:6px;top:6px}
+  .lv-live:disabled{opacity:.55}
+  .lv-note{display:block;padding:5px 4px 0;color:var(--lumi-muted);font-size:11px;line-height:1.4}
+  .lv-note button{margin-left:6px;padding:0;border:0;background:none;color:var(--lumi-accent-ink);font:inherit;font-weight:700}
+  .lv-row.calling{display:flex;align-items:center;gap:8px;min-height:43px;box-sizing:border-box;padding:4px 5px 4px 4px;border:1.4px solid var(--skin-line);border-radius:14px;background:#fff}
+  .lv-mute{display:grid;place-items:center;flex:none;width:31px;height:31px;box-sizing:border-box;padding:0;border:1.2px solid var(--skin-line);border-radius:10px;background:var(--skin-wash);color:var(--skin-accent);cursor:pointer}
+  .lv-mute svg{width:18px;height:18px}
+  .lv-mute[aria-pressed=true]{border-color:var(--lumi-danger-line);background:var(--lumi-urgent-bg);color:var(--lumi-urgent-ink)}
+  .lv-state{flex:1;min-width:0;overflow:hidden;color:var(--lumi-ink-soft);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+  .lv-time{color:var(--lumi-muted);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+  .lo-stage{display:grid;flex:1;justify-items:center;align-content:center;gap:4px;min-height:0;overflow:hidden}
+  .lo-ball{width:138px;height:138px;margin:-10px 0 -6px}
+  .lo-words{display:grid;justify-items:center;align-content:start;gap:2px;height:60px;text-align:center}
+  .lo-words p{display:flex;align-items:flex-end;max-width:310px;margin:0;overflow:hidden;text-wrap:balance}
+  .lo-words span{color:inherit;font:inherit}
+  .lo-you{color:var(--lumi-muted);font-size:12px;font-weight:600;line-height:1.4;max-height:1.4em}
+  .lo-lumi{max-height:2.84em;color:var(--skin-ink);font-size:14px;font-weight:650;line-height:1.42}
+  .l3-chat-analysis{border-color:var(--lumi-border);background:var(--lumi-surface);color:var(--lumi-ink)}
+  .l3-chat-analysis dd{color:var(--lumi-ink)}
+  :is(.l3-chat-analysis :is(dt,small),.l3-quick-composer>small){color:var(--lumi-muted)}
+  .l3-chat-analysis summary{color:var(--lumi-accent-ink)}
+  .l3-chat-analysis details{border-color:var(--lumi-line)}
+  .l3-conflict-warning{border-color:#f0dfb2;background:#fff8e6;color:var(--lumi-ink)}
+  .l3-voice-status{border-color:var(--lumi-border);background:var(--lumi-soft);color:var(--lumi-ink-soft)}
+  .l3-voice-status button{border-color:var(--lumi-border);color:var(--lumi-ink-soft);font-weight:700}
+  .l3-voice-wave i{background:var(--lumi-accent)}
+  .l3-chat-form .l3-mic-button.recording{border-color:var(--lumi-danger-line);background:var(--lumi-urgent-bg);color:var(--lumi-urgent-ink)}
+  .l3-message.user{max-width:calc(100% - 28px)}.l3-message.user .l3-message-content{max-width:100%}
+  .l3-chat-actions button:is(.yes,.no):not(#a){display:inline-flex;align-items:center;gap:5px;min-height:29px;padding:4px 10px;border:1px solid transparent;border-radius:10px;background:none;color:var(--lumi-ink-soft);font-size:12px;font-weight:700}
+  .l3-chat-actions button.yes:not(#a){border-color:var(--lumi-accent);background:#fff;color:var(--lumi-accent-ink)}
+}

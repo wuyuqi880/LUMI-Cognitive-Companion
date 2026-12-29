@@ -16,5 +16,11 @@ const shortDay: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short',
 /** “Mon, Dec 28”. Takes a date, a moment or a calendar key such as 2026-12-28. */
 export const prettyDay = (value: Date | number | string, options: Intl.DateTimeFormatOptions = shortDay): string =>
   write(typeof value === 'string' && value.length === 10 ? new Date(value + 'T12:00') : new Date(value), JSON.stringify(options), options)
+/** “Today” and “Tomorrow” are easier to read than a date; later days keep theirs. */
+export const nearDay = (value: Date | number | string, now = Date.now()): string => {
+  const next = new Date(now), day = prettyDay(value)
+  next.setDate(next.getDate() + 1)
+  return day === prettyDay(now) ? 'Today' : day === prettyDay(next) ? 'Tomorrow' : day
+}
 /** “6:00 PM”. */
 export const prettyTime = (value: Date | number | string): string => write(new Date(value), 'time', { hour: 'numeric', minute: '2-digit' })

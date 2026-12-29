@@ -9,9 +9,10 @@ function useSharpCanvas(ref: RefObject<HTMLCanvasElement | null>, width: number,
     const canvas = ref.current
     if (!canvas) return
     const fit = (): void => {
-      const box = canvas.getBoundingClientRect()
-      if (!box.width || !box.height) return
-      const scale = Math.min(box.width / width, box.height / height) * Math.min(3, window.devicePixelRatio || 1)
+      // The size in the layout, not on screen: a portrait that glides to another place keeps its pixels.
+      const { clientWidth, clientHeight } = canvas
+      if (!clientWidth || !clientHeight) return
+      const scale = Math.min(clientWidth / width, clientHeight / height) * Math.min(3, window.devicePixelRatio || 1)
       const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale))
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       onSize()
@@ -29,14 +30,17 @@ function useSharpCanvas(ref: RefObject<HTMLCanvasElement | null>, width: number,
  * look around; the others are a single still frame. A live portrait stops drawing while the window
  * is hidden, while it is scrolled out of view, and whenever reduced motion is on.
  */
-export function CompanionArt({ character, mood = 'idle', live = false, signal = 0, fallback }: {
-  character: CompanionId; mood?: CompanionMood; live?: boolean; signal?: number; fallback: React.ReactNode
+export function CompanionArt({ character, mood = 'idle', live = false, signal = 0, letter = false, fallback }: {
+  character: CompanionId; mood?: CompanionMood; live?: boolean; signal?: number; letter?: boolean; fallback: React.ReactNode
 }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   const [motion] = useState(() => new CompanionMotion())
   const wake = useRef<() => void>(() => undefined)
+  const redraw = useRef<() => void>(() => undefined)
+  const held = useRef(stillPose(mood))
   const [ready, setReady] = useState(false)
-  useSharpCanvas(ref, 300, 240, () => wake.current(), [])
+  // A canvas is blank after every size change, so the last pose is drawn again before anyone can see that.
+  useSharpCanvas(ref, 300, 240, () => { redraw.current(); wake.current() }, [])
 
   useEffect(() => {
     const canvas = ref.current
@@ -44,7 +48,8 @@ export function CompanionArt({ character, mood = 'idle', live = false, signal = 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0, rest = 0, last = 0, onScreen = true, shown = false
     const paint = (pose: ReturnType<typeof stillPose>): void => {
-      window.LumiPetArt!.drawCompanion(canvas, character, pose)
+      held.current = pose
+      window.LumiPetArt!.drawCompanion(canvas, character, letter ? { ...pose, letter: 1 } : pose)
       if (!shown) { shown = true; setReady(true) }
     }
     const tick = (now: number): void => {
@@ -61,6 +66,7 @@ export function CompanionArt({ character, mood = 'idle', live = false, signal = 
       else rest = window.setTimeout(() => { rest = 0; frame = requestAnimationFrame(tick) }, 30)
     }
     wake.current = () => { if (frame || rest) return; last = 0; frame = requestAnimationFrame(tick) }
+    redraw.current = () => { if (window.LumiPetArt) paint(held.current) }
     const start = (): void => wake.current()
     const seen = new IntersectionObserver(entries => { onScreen = entries.at(-1)?.isIntersecting ?? true; if (onScreen) start() })
     const look = (event: PointerEvent): void => {
@@ -82,9 +88,9 @@ export function CompanionArt({ character, mood = 'idle', live = false, signal = 
       document.removeEventListener('visibilitychange', start)
       window.removeEventListener('pointermove', look)
       reduced.removeEventListener('change', start)
-      wake.current = () => undefined
+      wake.current = redraw.current = () => undefined
     }
-  }, [character, mood, live, motion])
+  }, [character, mood, live, letter, motion])
   useEffect(() => { if (signal) { motion.react(); wake.current() } }, [signal, motion])
 
   return <div className="lumi-art-preview">

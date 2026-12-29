@@ -143,7 +143,9 @@ try{
  await wait('JSON.parse(localStorage.getItem("lumi-pet-window")).edgeDock===false','Dock toggle persisted')
  await run('window.api.petSize(100)');await wait('innerWidth<=300','Restore size')
  await click('.l3-pet-open');await wait('!!document.querySelector(".l3-window")','Return')
- await wait('!!document.querySelector(".l3-keyboard-choices button[aria-pressed=true]")','Companion panel after the window has grown back')
+ await wait('innerWidth>800&&!!document.querySelector(".lh-who button")','Home after the window has grown back')
+ await run('Array.from(document.querySelectorAll(".lh-who>button")).find(b=>b.textContent==="Switch").click()')
+ await wait('!!document.querySelector(".lh-picker .l3-keyboard-choices button[aria-pressed=true]")','The picker knows the keyboard')
  assert.equal(await run('document.querySelector(".l3-keyboard-choices button[aria-pressed=true]").getAttribute("aria-label")'),'Choose Matcha Milk')
  await click('.l3-nav-btn[title="Chat"]');await wait('Array.from(document.querySelectorAll(".l3-message.user")).some(x=>x.innerText.includes("Show my tasks for today"))','Quick chat history shared with main')
  await click('.l3-nav-btn[title="Calendar"]')
@@ -158,10 +160,13 @@ try{
  for(let i=0;i<12;i++){if(await run('document.querySelectorAll(".l3-day-cell").length===42'))break;await click('[aria-label="Next month"]');await pause(80)}
  assert.equal(await run('document.querySelectorAll(".l3-day-cell").length'),42)
  await checkCalendar('calendar-small-six-rows')
- assert.ok(await run('!document.querySelector(".l3-companion,.l3-companion-rail")'),'Calendar has no companion rail')
- await click('.l3-nav-btn[title="Home"]');await wait('!!document.querySelector("[aria-label=\\"Show companion\\"]")','Home collapsed companion')
- await click('[aria-label="Show companion"]');await pause(200);assert.ok(await run('document.querySelector(".l3-companion").getBoundingClientRect().width>100'),'Home companion can expand')
- await click('[aria-label="Hide companion pane"]');await click('.l3-nav-btn[title="Settings"]');await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("Use automatic layout")).click()')
+ assert.ok(await run('!document.querySelector(".lh-pet")'),'Calendar has no companion')
+ // The companion fits a small window. Settings can take it off Home, and Home keeps its height.
+ const companion=async on=>{await click('.l3-nav-btn[title="Settings"]');await wait('!!document.querySelector(".l3-preferences")','Settings');await run('Array.from(document.querySelectorAll(".l3-pref-toggle")).find(e=>e.textContent.includes("Companion on Home")).querySelector("input").click()');await click('.l3-nav-btn[title="Home"]');await wait((on?'!!':'!')+'document.querySelector(".lh-hero .lh-pet")','Companion on Home: '+on);return run('Math.round(document.querySelector(".lh-hero").getBoundingClientRect().height)')}
+ await click('.l3-nav-btn[title="Home"]');await wait('document.querySelector(".lh-hero .lh-pet")?.getBoundingClientRect().width>100','Companion on Home')
+ const withPet=await run('Math.round(document.querySelector(".lh-hero").getBoundingClientRect().height)')
+ assert.equal(await companion(false),withPet,'Home keeps its height without the companion');await shot('home-small-calm')
+ assert.equal(await companion(true),withPet)
  await click('.l3-nav-btn[title="Calendar"]')
  await cdp('Emulation.clearDeviceMetricsOverride');await pause(250)
  await click('[aria-label="Maximize window"]');await wait('!!document.querySelector(".is-maximized")','Maximization');await checkCalendar('calendar-max')

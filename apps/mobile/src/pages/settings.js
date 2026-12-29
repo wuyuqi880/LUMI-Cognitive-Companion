@@ -3,6 +3,8 @@
 import {encryptBackup,decryptBackup,planBackupRestore} from '../../../desktop/src/shared/life-sync.ts'
 import {applySync,localDay} from '../store.js'
 import {disconnect,push,submitSync,syncState} from '../sync.js'
+import {chooseVoice,dailyTalks,hasKey,removeKey,saveKey,talksToday,voice,voices} from '../cloud-key.js'
+import {canDictate,chooseLanguage,language,languages} from '../dictation.js'
 import {skins} from '../../../desktop/src/shared/design/catalog.ts'
 import {passphraseHint,syncAdvice,syncIntro,syncSteps} from '../../../desktop/src/shared/sync-text.ts'
 import {ask,errorText,esc,icon,plural,prettyDay,prettyTime,toast} from '../ui.js'
@@ -58,6 +60,15 @@ function syncCard(){
     '<label class="tick"><input name="remember" type="checkbox"'+(s.remembered?' checked':'')+'>Remember the project and email on this device (never passwords)</label>'+
     '<div class="inline"><button type="submit" class="btn primary"'+(busy?' disabled':'')+'>'+(s.running?'Syncing…':'Connect & sync')+'</button><button type="button" class="btn" id="disconnect"'+(!s.enabled&&!s.running?' disabled':'')+'>Disconnect</button></div><small id="sync-session">'+(s.enabled?'Automatic sync on (this session only)':'Automatic sync off')+'</small></form></section>'
 }
+/** Live needs the person's own key. It is kept here and nowhere else, and never shown again. */
+function liveCard(){
+  const on=hasKey(),pick=(name,label,list,now)=>'<label class="field">'+label+'<select data-live-choice="'+name+'">'+list.map(([id,text])=>'<option value="'+id+'"'+(id===now?' selected':'')+'>'+text+'</option>').join('')+'</select></label>'
+  return '<section class="card" id="section-live" data-key="set-live"><header class="card-head">'+icon('live',22,2)+'<h2>Live talk</h2><span class="tag'+(on?' on':'')+'">'+(on?'Ready':'Needs a key')+'</span></header>'+
+    '<p class="muted">Talk with LUMI out loud, in real time. During a talk your voice goes to Google with your own key. LUMI asks before every talk and ends it after 3 minutes. What you write in Chat stays on this device.</p>'+
+    (on?'<div class="setting" data-key="key-kept"><div><h3>Your key is saved in this browser</h3><p class="muted">'+talksToday()+' of '+dailyTalks+' talks used today. The limits and prices of your own Google account apply too.</p></div><button type="button" class="btn" data-live-key="remove">Remove</button></div>'
+      :'<form id="live-key-form" data-key="key-form"><label class="field">Gemini API key<input type="password" name="key" required minlength="20" maxlength="250" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"><small>It stays in this browser: not synced, not in backups, not shown again.</small></label><div class="inline"><button type="submit" class="btn primary">Save key</button><a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a key from Google</a></div></form>')+
+    '<div class="two">'+pick('voice','LUMI’s voice in Live',voices.map(v=>[v,v]),voice())+(canDictate()?pick('language','Voice typing language',languages,language()):'')+'</div></section>'
+}
 function pushCard(){
   const on=!!push.device
   return '<section class="card" id="section-background" data-key="set-push"><header class="card-head">'+icon('bell',21,1.8)+'<h2>Background reminders</h2><span class="tag'+(on?' on':'')+'">'+(on?'On':'Off')+'</span></header>'+
@@ -79,10 +90,10 @@ function deviceCard(){
 function platformCard(){
   const row=(name,web,windows)=>'<tr><th scope="row">'+name+'</th><td>'+web+'</td><td>'+windows+'</td></tr>',yes='<span class="yes">'+icon('tick',15,2.6)+'<b class="sr">Yes</b></span>',no='<span class="no">–<b class="sr">No</b></span>'
   return '<section class="card" data-key="set-platform"><header class="card-head">'+icon('monitor',21,1.8)+'<h2>What works where</h2></header><table class="platforms"><thead><tr><th scope="col">Feature</th><th scope="col">Web &amp; phone</th><th scope="col">Windows</th></tr></thead><tbody>'+
-    row('Tasks, calendar, focus, habits',yes,yes)+row('Life photos and letters',yes,yes)+row('Priority reasoning',yes,yes)+row('Phone camera and closed-app reminders',yes,no)+row('Chat and voice',no,yes)+row('Pet beside you, with keyboards',yes,yes)+row('Pet above other programs','<small>Chrome, Edge</small>',yes)+row('Pet follows typing in other programs',no,yes)+row('ESP32 sensors',no,yes)+'</tbody></table></section>'
+    row('Tasks, calendar, focus, habits',yes,yes)+row('Life photos and letters',yes,yes)+row('Priority reasoning',yes,yes)+row('Phone camera and closed-app reminders',yes,no)+row('Chat with LUMI',yes,yes)+row('Live talk','<small>your own key</small>','<small>your own key</small>')+row('Voice typing','<small>Chrome, Safari</small>',yes)+row('Pet beside you, with keyboards',yes,yes)+row('Pet above other programs','<small>Chrome, Edge</small>',yes)+row('Pet follows typing in other programs',no,yes)+row('ESP32 sensors',no,yes)+'</tbody></table></section>'
 }
 export function settingsPage(ctx){
-  return '<div class="settings-grid"><div>'+startCard(ctx)+'<section class="card" data-key="set-look"><header class="card-head">'+icon('palette',21,1.8)+'<h2>Appearance</h2></header><div class="skin-picker" role="group" aria-label="LUMI skin">'+skins.map(s=>'<button type="button" data-skin-choice="'+s.id+'" aria-pressed="'+(skin()===s.id)+'">'+preview(s.id)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.about)+'</small></button>').join('')+'</div></section>'+dataCard(ctx)+deviceCard()+platformCard()+'</div><div>'+syncCard()+pushCard()+keepCard()+'</div></div>'
+  return '<div class="settings-grid"><div>'+startCard(ctx)+'<section class="card" data-key="set-look"><header class="card-head">'+icon('palette',21,1.8)+'<h2>Appearance</h2></header><div class="skin-picker" role="group" aria-label="LUMI skin">'+skins.map(s=>'<button type="button" data-skin-choice="'+s.id+'" aria-pressed="'+(skin()===s.id)+'">'+preview(s.id)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.about)+'</small></button>').join('')+'</div></section>'+dataCard(ctx)+deviceCard()+platformCard()+'</div><div>'+liveCard()+syncCard()+pushCard()+keepCard()+'</div></div>'
 }
 
 export async function readStorage(ctx){
@@ -99,6 +110,10 @@ export async function settingsClick(b,ctx){
   if(b.dataset.step){
     const step=b.dataset.step;localStorage.setItem('lumi-seen-'+step,'1')
     if(step==='sync')document.getElementById('section-sync')?.scrollIntoView({block:'start',behavior:'smooth'});else ctx.go(step)
+    return true
+  }
+  if(b.dataset.liveKey==='remove'){
+    if(await ask({title:'Remove your key?',text:'Live stops working on this device until you save a key again. Nothing else changes.',confirm:'Remove key',danger:true})){await removeKey();ctx.render();toast('Key removed from this browser.')}
     return true
   }
   if(b.id==='disconnect'){disconnect();toast('Disconnected. Everything on this device is kept.');return true}
@@ -133,7 +148,17 @@ async function backup(form,submitter,f,ctx){
   if(!await ask({title:'Restore '+plural(plan.add.length,'record')+'?',text:'They are added to this device. '+(plan.skipped?plural(plan.skipped,'record')+' that differ from the backup stay as they are now.':'Nothing you have now is changed.'),confirm:'Restore'}))return
   await applySync(before,[...before,...plan.add]);await ctx.reload();form.reset();toast(plural(plan.add.length,'record')+' restored.')
 }
+export function settingsChange(target){
+  const choice=target.dataset?.liveChoice;if(!choice)return false
+  if(choice==='voice')chooseVoice(target.value);else chooseLanguage(target.value)
+  toast(choice==='voice'?'LUMI speaks as '+target.value+' from the next talk on.':'Voice typing language saved.');return true
+}
 export async function settingsSubmit(form,submitter,ctx){
+  if(form.id==='live-key-form'){
+    // The key leaves the page before anything else happens, also when it is refused.
+    const field=form.elements.key,key=field.value;field.value=''
+    await saveKey(key);ctx.render();toast('Live is ready. Press the round button in the message bar.');return true
+  }
   if(form.id==='backup-form'){
     if(ctx.photoWork()||syncState().running)return true
     await backup(form,submitter,Object.fromEntries(new FormData(form)),ctx);return true

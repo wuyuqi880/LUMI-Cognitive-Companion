@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict'
 import {openLumi,pause} from './ui/harness.mjs'
 import {dayKey,daysFromNow,drawnPhotos,everydayRecords} from './ui/records.mjs'
+import {liveServer,spoken} from '../../desktop/tests/cognitive/live-server.mjs'
 
-const tabs=['today','calendar','tasks','focus','life','journal','reminders','reasoning','characters','settings','more']
+const tabs=['today','calendar','tasks','focus','life','journal','reminders','reasoning','characters','settings','chat']
 const today=dayKey(new Date()),fill=async l=>{await l.put('Promise.resolve('+JSON.stringify(everydayRecords())+')');await l.put(drawnPhotos(today,dayKey(daysFromNow(-2))))}
 const phone=l=>l.screen(390,844),computer=l=>l.screen(1440,900)
 
@@ -14,12 +15,35 @@ const phone=l=>l.screen(390,844),computer=l=>l.screen(1440,900)
 async function fits(l,where){
   const seen=await l.run(`(()=>{
     const main=document.querySelector('.main'),touch=matchMedia('(pointer:coarse)').matches,box=e=>(e.closest('.search')??e).getBoundingClientRect(),name=e=>[e.className||e.localName,e.name||e.dataset?.book||'',(e.textContent||e.placeholder||'').trim().slice(0,24),Math.round(box(e).width)+'x'+Math.round(box(e).height)].join(' ')
-    const scrolls='.board,.segments,.beam,.day-chips,.stack-photos,.wheel,.paper-tools,.paper-frame'
+    const scrolls='.board,.segments,.beam,.day-chips,.stack-photos,.wheel,.paper-tools,.paper-frame,.suggest,.lh-sky'
     return {sideways:Math.max(document.documentElement.scrollWidth-innerWidth,main.scrollWidth-main.clientWidth),
       outside:[...main.querySelectorAll('*')].filter(e=>box(e).width&&box(e).right>box(main).right+1.5&&!e.closest(scrolls)&&getComputedStyle(e).position!=='absolute').slice(0,4).map(name),
       small:touch?[...main.querySelectorAll('button,select,a,input:not([type=checkbox],[type=radio],[type=range])')].filter(e=>box(e).width&&box(e).height<36&&!e.matches('.check,.task-name')).slice(0,4).map(name):[]}
   })()`)
   assert.ok(seen.sideways<=0&&!seen.outside.length&&!seen.small.length,where+': '+JSON.stringify(seen))
+}
+
+/** Says something in the chat the way a person does, and waits for the answer. */
+async function say(l,words){
+  const answers='document.querySelectorAll(".talk-feed>.say-group").length',before=await l.run(answers)
+  await l.run('document.querySelector("#chat-form [name=text]").focus()');await l.type(words);await l.press('Enter');await l.until(answers+'>'+before+'&&!document.querySelector(".thinking")','an answer to '+words)
+}
+/** Two taps within a third of a second count as one double tap, at the place of the first. People are slower. */
+const tap=async(l,selector)=>{await l.tap(selector);await pause(250)}
+const titled=(l,title)=>l.run('new Promise(ok=>{const open=indexedDB.open("lumi-life-mobile",1);open.onsuccess=()=>{const all=open.result.transaction("records").objectStore("records").getAll();all.onsuccess=()=>{ok(all.result.filter(r=>r.type==="task"&&!r.deleted&&r.data.title.toLowerCase()==='+JSON.stringify(title)+'));open.result.close()}}})')
+/** Runs in the page: a microphone that hums, falls silent, can be blocked or pulled out. */
+const microphone=()=>{
+  navigator.mediaDevices.getUserMedia=async()=>{
+    if(window.micBlocked)throw new DOMException('Denied','NotAllowedError')
+    const audio=new AudioContext(),tone=audio.createOscillator(),low=audio.createGain(),out=audio.createMediaStreamDestination()
+    window.hum=low.gain;low.gain.value=.3;tone.connect(low).connect(out);tone.start();await audio.resume();return window.mic=out.stream
+  }
+}
+
+/** Runs in the page: voice typing that hears only what the test says. */
+const recogniser=()=>{
+  window.SpeechRecognition=class{start(){window.ear=this}stop(){}abort(){}}
+  window.hear=text=>window.ear.onresult?.({results:[[{transcript:text}]]})
 }
 
 const steps={
@@ -40,6 +64,13 @@ const steps={
   },
   async empty(l){
     for(const size of [phone,computer]){await size(l);await l.reload();for(const tab of tabs){await l.go(tab);await fits(l,'empty '+tab);assert.ok((await l.text('.main')).trim().length>20,'an empty '+tab+' page explains itself')}}
+    // Every page has its own way from Home on a phone, and every tool opens there.
+    await phone(l);for(const [entry,page] of [['.quick [data-tab=calendar]','calendar'],['.quick [data-tab=focus]','focus'],['.quick [data-tab=reasoning]','reasoning'],['.area-focus [data-tab=tasks]','tasks'],['.lh-who [data-tab=characters]','characters'],['.topbar [data-tab=settings]','settings'],...['life','chat','journal','reminders'].map(id=>['.tabs [data-tab='+id+']',id])]){
+      await l.go('today');await l.tap(entry);await l.until('document.querySelector(".main").dataset.key==="main-'+page+'"',entry)
+    }
+    await l.go('today');for(const tool of ['plan','insights','growth']){await l.click('[data-daily-tool='+tool+']');await l.until('!!document.querySelector("[data-key=tool-'+tool+']")',tool);await fits(l,tool)}
+    // Growth that was turned off can be turned on again.
+    const growth='document.querySelector(".lh-who [data-daily-tool=growth]").textContent';await l.click('[data-growth-toggle]');await l.until(growth+'==="Growth"');await l.click('[data-growth-toggle]');await l.until('/^Level \\d/.test('+growth+')')
   },
   async letter(l){
     await fill(l);await phone(l);await l.go('journal');await l.reload();await l.until('!!document.querySelector(".journal-photo img")')
@@ -166,6 +197,71 @@ const steps={
     await l.rest();b=await box();near(b.x+b.w/2,230,'under the finger, heard only by the picture');near(b.y+b.h*.55,360,'under the finger, heard only by the picture')
     await l.fingers('touchEnd',[]);await pause(150);assert.ok(!await l.run(pet+'.classList.contains("carried")'),'let go');after=await box();near(after.x,b.x,'stays where it was let go');assert.equal((await kept()).out,true);await l.run('window.quiet=false')
     await l.rest();grip=await l.centre(handle);await l.swipe([grip[0],grip[1]],[388,842]);await l.rest();await inside(390,await l.run('document.querySelector("nav.tabs").getBoundingClientRect().top'),'above the phone tabs')
+  },
+  async chat(l){
+    await l.cdp('Page.addScriptToEvaluateOnNewDocument',{source:'('+recogniser+')()'});await fill(l);await phone(l);await l.go('today');await l.reload()
+    const last='.talk-feed>.say-group:last-child ',words=()=>l.text(last+'.say'),rows=()=>l.run('[...document.querySelectorAll('+JSON.stringify(last+'.tasks strong')+')].map(e=>e.textContent)')
+    const free='(()=>{const bar=document.querySelector("#chat-form").getBoundingClientRect(),end=document.querySelector(".talk-feed").lastElementChild.getBoundingClientRect();return end.bottom<=bar.top&&bar.bottom<=innerHeight})()'
+    // Words from Home go on in Chat. Nothing is saved before the yes, and Undo takes it back.
+    await say(l,'Remind me to call grandma tomorrow at 9 AM');assert.equal(await l.run('document.querySelector(".main").dataset.key'),'main-chat');assert.equal(await l.text('.slip-actions'),'Save taskNot now');assert.equal((await titled(l,'call grandma')).length,0);await fits(l,'a draft')
+    await l.until(free,'the draft above the message bar');await tap(l,'.slip-actions .yes');await l.until('document.querySelector(".slip-actions")?.textContent==="Undo"')
+    const [saved]=await titled(l,'call grandma'),due=new Date(saved.data.task.due_at);assert.equal(dayKey(due)+' '+due.getHours(),dayKey(daysFromNow(1))+' 9');assert.equal(saved.data.task.remind_minutes,-1);assert.equal(await words(),'Saved “Call grandma”.');await l.picture('chat-saved')
+    await tap(l,'.slip-actions .no');await l.until('!document.querySelector(".slip-actions")');assert.equal((await titled(l,'call grandma')).length,0)
+    // “Not now” leaves nothing behind, and two tasks in one sentence share one button.
+    await say(l,'Remind me to call grandma tomorrow at 9 AM; remind me to buy milk tomorrow at 6 PM');assert.equal(await l.text('.slip-actions .yes'),'Save tasks');await tap(l,'.slip-actions .no');await l.until('!document.querySelector(".slip-actions")');assert.equal((await titled(l,'buy milk')).length,0)
+    // An answer about tasks is a list: a row opens its task, or its reasoning when the question was why.
+    await say(l,'Show my tasks');const listed=await rows();assert.ok(listed.length>1);await fits(l,'a list of tasks');await l.until(free,'the list above the message bar');await l.picture('chat-list')
+    await tap(l,last+'.tasks button');await l.until('document.querySelector("dialog[open] #task-form [name=title]")?.value==='+JSON.stringify(listed[0]));await l.press('Escape');await l.until('!document.querySelector("dialog[open]")')
+    await say(l,'Why is this my priority?');const [top]=await rows();assert.ok((await words()).startsWith(top+' comes first.'));assert.doesNotMatch(await l.text(last),/FZ-|activation/)
+    await tap(l,last+'.tasks button');await l.until('document.querySelector(".main").dataset.key==="main-reasoning"&&document.querySelector(".main").textContent.includes('+JSON.stringify(top)+')')
+    // The conversation is still there afterwards. What cannot be stored is not called saved.
+    await l.go('chat');assert.ok((await words()).startsWith(top));await say(l,'Remind me to post the letter tomorrow at 10 AM')
+    await l.run('window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){this.transaction.abort()}');await tap(l,'.slip-actions .yes');await l.until('document.querySelector('+JSON.stringify(last+'.say')+')?.textContent.includes("could not be stored")');await l.run('IDBObjectStore.prototype.put=window.__put');assert.equal((await titled(l,'post the letter')).length,0)
+    // Focus from the chat is the same session as on the Focus page.
+    await say(l,'Start focus for 25 minutes');assert.ok(await l.run('Date.parse(JSON.parse(localStorage.getItem("lumi-focus-v1")).until)>Date.now()+24*60000'));await say(l,'End focus');assert.ok(!await l.run('JSON.parse(localStorage.getItem("lumi-focus-v1")).until'))
+    // The keyboard of a phone lies over the page: the bar stands on top of it. This one is pretended.
+    await l.run('(()=>{const seen=window.visualViewport;for(const [k,v] of Object.entries({height:innerHeight-330,offsetTop:0,scale:1}))Object.defineProperty(seen,k,{value:v,configurable:true});seen.dispatchEvent(new Event("resize"))})()')
+    await l.until('(()=>{const bar=document.querySelector("#chat-form").getBoundingClientRect(),end=document.querySelector(".talk-feed").lastElementChild.getBoundingClientRect(),keys=innerHeight-330;return bar.bottom<=keys&&bar.bottom>keys-30&&end.bottom<=bar.top})()','the bar on top of the keyboard');await l.picture('chat-keyboard')
+    await l.run('(()=>{const seen=window.visualViewport;for(const k of ["height","offsetTop","scale"])delete seen[k];seen.dispatchEvent(new Event("resize"))})()');await l.until(free,'the bar back in its place')
+    // Voice typing asks once, then writes into the bar. Words that come after Send belong to nothing.
+    const field='document.querySelector("#chat-form [name=text]").value',listening='document.querySelector("[data-speak]").getAttribute("aria-pressed")'
+    await tap(l,'[data-speak]');await tap(l,'dialog[open] [data-start]');await l.until(listening+'==="true"');await l.run('hear("Show my")');await l.run('hear("Show my tasks")');assert.equal(await l.run(field),'Show my tasks');await l.picture('chat-voice')
+    const asked=await l.run('document.querySelectorAll(".say.me").length');await tap(l,'.lv-send');await l.until('document.querySelectorAll(".say.me").length>'+asked+'&&!document.querySelector(".thinking")');await l.run('hear("Show my tasks please")');assert.equal(await l.run(field)+await l.run(listening),'false')
+    await tap(l,'[data-speak]');await l.until(listening+'==="true"');await l.run('hear("Buy milk");ear.onend()');await l.until(listening+'==="false"');assert.equal(await l.run(field),'Buy milk');await l.run('(()=>{const f=document.querySelector("#chat-form [name=text]");f.value="";f.dispatchEvent(new Event("input",{bubbles:true}))})()')
+    // On a computer the words scroll by themselves and the bar stays where it is.
+    await computer(l);await l.go('today');await l.go('chat');await l.until(free,'the newest message on a computer');assert.ok(await l.run('(()=>{const f=document.querySelector(".talk-feed"),m=document.querySelector(".main");return f.scrollHeight>f.clientHeight&&m.scrollHeight<=m.clientHeight+1&&document.documentElement.scrollHeight<=innerHeight+1})()'));await fits(l,'a long talk on a computer');await l.picture('chat-computer')
+    await l.click('[data-new-chat]');await l.until('!!document.querySelector(".talk-rest canvas")&&!document.querySelector(".say")')
+  },
+  async live(l){
+    await l.cdp('Page.addScriptToEvaluateOnNewDocument',{source:'('+liveServer+')();('+microphone+')()'});await fill(l);await phone(l);await l.go('chat');await l.reload()
+    const secret='fictional-live-test-key-00000000',talks=()=>l.run('liveServer.talks'),talk=async()=>(await talks()).at(-1),said=message=>l.run('liveServer.now.say('+JSON.stringify(message)+')'),state=text=>l.until('document.querySelector(".lv-state")?.textContent==='+JSON.stringify(text),text)
+    const over=what=>l.until('!!document.querySelector("#chat-form")&&liveServer.talks.at(-1).closed&&window.mic.getTracks().every(t=>t.readyState==="ended")',what)
+    const ask=async()=>{await tap(l,'[data-call]');await l.until('document.querySelector("dialog[open]")?.textContent.includes("sent to Google")')},start=async()=>{await ask();await tap(l,'dialog[open] [data-start]');await state('Listening…')}
+    // Without a key it says what is missing and leads there. What is not a key is refused.
+    await tap(l,'[data-call]');await l.until('document.querySelector(".lh-note")?.textContent.includes("needs your cloud key")');await tap(l,'.lh-note button');await l.until('!!document.querySelector("#live-key-form")');assert.ok(await l.run('document.querySelector("#section-live").getBoundingClientRect().top>=document.querySelector(".topbar").getBoundingClientRect().bottom'),'the card stands below the header')
+    const enter=async key=>{await l.run('(()=>{const f=document.querySelector("#live-key-form");f.elements.key.value='+JSON.stringify(key)+';f.requestSubmit()})()')};await enter('two words');await l.until('document.body.textContent.includes("Enter a valid Gemini API key")');await enter(secret);await l.until('!!document.querySelector("[data-live-key=remove]")');await fits(l,'the Live settings')
+    // It is stored locked away: not in the settings, not in the records, and not readable where it is kept.
+    const kept=await l.run('Promise.all(["lumi-life-mobile","lumi-cloud-key"].map(name=>new Promise(ok=>{const open=indexedDB.open(name);open.onsuccess=()=>{const db=open.result,out=[];const stores=[...db.objectStoreNames];if(!stores.length)return ok("");let left=stores.length;for(const s of stores){const all=db.transaction(s).objectStore(s).getAll();all.onsuccess=()=>{for(const v of all.result)for(const x of [v,...Object.values(v??{})])out.push(x instanceof CryptoKey?"key "+x.extractable:x instanceof ArrayBuffer||ArrayBuffer.isView(x)?new TextDecoder().decode(x):JSON.stringify(x));if(!--left){db.close();ok(out.join("|"))}}}}}))).then(a=>JSON.stringify({...localStorage})+a.join("|"))');assert.ok(!kept.includes(secret),'the key cannot be read anywhere');assert.ok(kept.includes('key false'),'its lock cannot be taken out')
+    // It asks before every talk, and Cancel opens nothing.
+    await l.go('chat');await ask();await tap(l,'dialog[open] [data-close]');await pause(200);assert.equal((await talks()).length,0)
+    await start();await fits(l,'Live');const first=await talk();assert.equal(first.host,'generativelanguage.googleapis.com');await l.until('liveServer.talks[0].sound>0','the microphone reaches the server');await l.until('document.querySelector(".lv-time").textContent!=="0:00"','the clock runs')
+    await l.run('hum.value=0');await said({serverContent:{inputTranscription:{text:'What should I do first?'}}});await state('Thinking…');await said({serverContent:{outputTranscription:{text:'Start with the report.'}}});await said(spoken(1.4));await state('LUMI is speaking');assert.equal(await l.text('.lo-you')+' '+await l.text('.lo-lumi'),'What should I do first? Start with the report.');await l.picture('live');await said({serverContent:{turnComplete:true}});await state('Listening…')
+    // Muted, it only sends silence.
+    await l.run('hum.value=.3');await tap(l,'[data-mute]');await state('You are muted');await pause(300);const muted=await talk();await pause(900);const later=await talk();assert.equal(later.sound,muted.sound);assert.ok(later.silence>muted.silence);await tap(l,'[data-mute]')
+    // The words stay in the conversation, never the sound.
+    await tap(l,'[data-hang-up]');await over('End');assert.match(await l.text('.talk-feed'),/What should I do first\?Start with the report\./)
+    // Every way out closes the microphone: another page, another app, a pulled plug, three minutes.
+    await start();await l.go('life');await l.until('liveServer.talks.at(-1).closed','another page ends it');await l.go('chat')
+    await start();await l.run('Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"))');await over('another app');assert.match(await l.text('.lh-note'),/ended when you left/);await l.run('delete document.hidden')
+    await start();await l.run('mic.getTracks()[0].dispatchEvent(new Event("ended"))');await l.until('document.querySelector(".lh-note")?.textContent.includes("microphone was disconnected")')
+    await start();await l.run('(()=>{const now=Date.now;Date.now=()=>now()+178500;liveServer.now.close();window.__now=()=>{Date.now=now}})()');await l.until('document.querySelector(".lh-note")?.textContent.includes("3 minutes")');await l.run('__now()')
+    // A blocked microphone or a server that is away: one plain sentence. The cloud is not called for nothing.
+    const before=(await talks()).length;await l.run('window.micBlocked=true');await ask();await tap(l,'dialog[open] [data-start]');await l.until('document.querySelector(".lh-note")?.textContent.includes("microphone is blocked")');assert.equal((await talks()).length,before);await l.run('window.micBlocked=false;liveServer.refuse=true')
+    await ask();await tap(l,'dialog[open] [data-start]');await l.until('/failed|unavailable/i.test(document.querySelector(".lh-note")?.textContent??"")');await l.run('liveServer.refuse=false');await start();await tap(l,'[data-hang-up]');await over('a new start works')
+    // On a computer it goes on while another window is in front.
+    await computer(l);await start();await l.run('Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));delete document.hidden');await pause(300);assert.equal((await talk()).closed,false);await fits(l,'Live on a computer');await l.picture('live-computer');await tap(l,'[data-hang-up]');await over('End on a computer')
+    // Removed is removed.
+    await l.go('settings');await l.click('[data-live-key=remove]');await l.until('!!document.querySelector("#live-key-form")||!!document.querySelector("dialog[open]")');if(await l.run('!!document.querySelector("dialog[open]")'))await l.click('dialog[open] .btn:last-child');await l.until('!!document.querySelector("#live-key-form")');await l.go('chat');await tap(l,'[data-call]');await l.until('document.querySelector(".lh-note")?.textContent.includes("needs your cloud key")')
   },
   async calm(l){
     await l.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await fill(l);await computer(l);await l.go('today');await l.reload();await pause(500)

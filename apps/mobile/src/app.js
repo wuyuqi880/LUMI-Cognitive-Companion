@@ -3,14 +3,14 @@ import {walkDays} from '../../desktop/src/shared/design/walk-days.ts'
 import './style.css'
 import {all,putMany,localDay,make,tombstone} from './store.js'
 import {activityRecord,focusRemaining,readFocus,stepFocus,tasksOf} from './task-records.mjs'
-import {drawPortraits,setMood} from './companion.js'
+import {drawPortraits,livingPortrait,setMood} from './companion.js'
 import {dailyMobileChange,dailyMobileClick,dailyMobileGenerate,showTool} from './daily-tools.js'
 import {exchangeClick,exchangeSubmit} from './exchange-mobile.js'
 import {dueMobileReminders} from './reminder-schedule.mjs'
 import {openTaskDialog} from './task-dialog.js'
 import {connectSync,push,stopSync,syncState,wakeSync} from './sync.js'
 import {ask,dialogHead,errorText,esc,icon,openDialog,patch,prettyDay,prettyTime,toast} from './ui.js'
-import {companionPanel,homeClick,homePage,homeSubmit} from './pages/home.js'
+import {homeClick,homePage,homeSubmit} from './pages/home.js'
 import {calendarClick,calendarPage,viewSwitch} from './pages/calendar.js'
 import {lifeClick,lifePage,lifeSubmit} from './pages/life.js'
 import {tasksClick,tasksDrag,tasksInput,tasksPage,tasksSubmit,showsTasks} from './pages/tasks.js'
@@ -19,26 +19,29 @@ import {journalClick,journalInput,journalMounted,journalPage,journalSubmit,writi
 import {remindersClick,remindersPage,remindersSubmit} from './pages/reminders.js'
 import {reasoningClick,reasoningInput,reasoningPage} from './pages/reasoning.js'
 import {charactersChange,charactersClick,charactersPage} from './pages/characters.js'
+import {chatClick,chatInput,chatMounted,chatPage,chatSubmit,connectChat,doily,inLive,leaveChat,warmUp} from './pages/chat.js'
+import {findKey} from './cloud-key.js'
 import {canLeaveBrowser,connectPet,petClick,petPlace,petSays,refreshPet,showPet} from './float-pet.js'
-import {applySkin,offerInstall,readStorage,settingsClick,settingsPage,settingsSubmit,whenSynced} from './pages/settings.js'
+import {applySkin,offerInstall,readStorage,settingsChange,settingsClick,settingsPage,settingsSubmit,whenSynced} from './pages/settings.js'
 
 const pages={
   today:{label:'Home',icon:'home',title:'Today',draw:homePage},
+  chat:{label:'Chat',icon:'chat',title:'Chat with LUMI',draw:chatPage},
   calendar:{label:'Calendar',icon:'calendar',title:'My Schedule',draw:calendarPage},
   tasks:{label:'Tasks',icon:'check',title:'My Tasks',draw:tasksPage},
   focus:{label:'Focus',icon:'clock',title:'Focus',draw:focusPage},
   life:{label:'Life',icon:'image',title:'Life album',draw:lifePage},
   journal:{label:'Journal',icon:'letter',title:'My Journal',draw:journalPage},
-  reminders:{label:'Reminders',icon:'bell',title:'Reminders',draw:remindersPage},
+  reminders:{label:'Reminders',icon:'bell',title:'Reminders',draw:remindersPage,ownHead:true},
   reasoning:{label:'Reasoning',icon:'sparkle',title:'Reasoning',draw:reasoningPage},
   characters:{label:'Characters',icon:'bunny',title:'Companion Collection',draw:charactersPage},
-  settings:{label:'Settings',icon:'settings',title:'Settings',draw:settingsPage},
-  more:{label:'More',icon:'ellipsis',title:'All of LUMI',draw:morePage}
+  settings:{label:'Settings',icon:'settings',title:'Settings',draw:settingsPage}
 }
-const phoneTabs=[['today','Today'],['life','Life'],['journal','Journal'],['reminders','Remind'],['more','More']]
-const inMore=['calendar','tasks','focus','reasoning','characters','settings']
+// Five real places on a phone. Everything else has its own entry on Home; settings sit in the header.
+const phoneTabs=['today','life','chat','journal','reminders']
+const fromHome=['calendar','tasks','focus','reasoning','characters','settings']
 // The floating button stays off pages that already have their own add button in reach.
-const withQuickAdd=['today','life','more']
+const withQuickAdd=['life']
 
 const app=document.getElementById('app'),wideQuery=matchMedia('(min-width: 1000px)')
 const routeTab=()=>{const name=location.hash.replace(/^#\/?/,'');return pages[name]?name:null}
@@ -64,9 +67,11 @@ const ctx={
   go(name,section){
     if(name!==tab){
       if(tab==='focus')leaveFocus()
+      leaveChat()
       if(name==='today')day=localDay()
-      tab=name;history.pushState(null,'','#/'+name);setMood('idle');render()
-      document.querySelector('.main')?.scrollTo(0,0);scrollTo(0,0)
+      tab=name;history.pushState(null,'','#/'+name);setMood('idle')
+      // Up first, then draw: Chat goes down to its newest message by itself.
+      document.querySelector('.main')?.scrollTo(0,0);scrollTo(0,0);render()
     }else render()
     if(section)document.getElementById('section-'+section)?.scrollIntoView({block:'start'})
     if(name==='settings')void readStorage(ctx)
@@ -90,22 +95,19 @@ function statusChip(){
   const s=syncState(),state=!navigator.onLine?['offline','Offline']:s.running?['busy','Syncing…']:s.conflict?['warn','Needs a choice']:s.enabled?['ok','Synced']:['','On this device']
   return '<button type="button" class="chip-status '+state[0]+'" data-tab="settings" data-section="sync" title="'+esc(s.last?'Last synced '+whenSynced(s.last):'Not synced yet')+'"><i></i>'+state[1]+'</button>'
 }
-function morePage(){
-  return '<div class="more-grid">'+inMore.map(id=>'<button type="button" class="card" data-tab="'+id+'">'+icon(pages[id].icon,26,1.7)+'<strong>'+pages[id].label+'</strong></button>').join('')+'</div>'
-}
 function render(){
   const page=pages[tab],home=tab==='today'
-  const nav=Object.entries(pages).filter(([id])=>id!=='more').map(([id,p])=>'<button type="button" data-tab="'+id+'" data-key="nav-'+id+'"'+(id===tab?' class="active" aria-current="page"':'')+'>'+icon(p.icon,20,1.8)+'<span>'+p.label+'</span></button>').join('')
+  const nav=Object.entries(pages).map(([id,p])=>'<button type="button" data-tab="'+id+'" data-key="nav-'+id+'"'+(id===tab?' class="active" aria-current="page"':'')+'>'+icon(p.icon,20,1.8)+'<span>'+p.label+'</span></button>').join('')
   const side=tab==='tasks'&&showsTasks()?'<button type="button" class="btn primary" data-new-task="">'+icon('plus',17)+'New task</button>':tab==='reasoning'?'<span class="tag">Rule-Based + Fuzzy Logic</span>':''
-  patch(app,'<div class="shell page-'+tab+'"><header class="topbar"><div class="brand"><span class="brand-mark">'+icon('sparkle',24,1.9)+'</span><b>LUMI</b><small>cognitive companion</small><i aria-hidden="true">✦</i></div><div class="top-actions"><button type="button" class="chip-status pet-button" data-pet-desk aria-pressed="'+(petPlace()!=='home')+'">'+icon('monitor',16)+(petPlace()==='window'||(petPlace()==='page'&&!canLeaveBrowser())?'Call LUMI back':'Desktop pet')+'</button>'+statusChip()+'</div></header>'+
+  patch(app,'<div class="shell page-'+tab+(tab==='chat'&&inLive()?' on-live':'')+'"><header class="topbar"><div class="brand"><span class="brand-mark">'+icon('sparkle',24,1.9)+'</span><b>LUMI</b><small>cognitive companion</small><i aria-hidden="true">✦</i></div><div class="top-actions"><button type="button" class="chip-status pet-button" data-pet-desk aria-pressed="'+(petPlace()!=='home')+'">'+icon('monitor',16)+(petPlace()==='window'||(petPlace()==='page'&&!canLeaveBrowser())?'Call LUMI back':'Desktop pet')+'</button>'+statusChip()+'<button type="button" class="icon-btn to-settings" data-tab="settings" aria-label="Settings">'+icon('settings',21,1.7)+'</button></div></header>'+
     '<div class="body"><nav class="sidebar" aria-label="Main navigation"><div>'+nav+'</div><div class="side-art" aria-hidden="true"></div></nav>'+
-    '<main class="main" data-key="main-'+tab+'"><div class="page">'+(tab==='focus'?'<h1 class="sr">Focus</h1>':'<div class="page-head'+(home?' home-head':'')+'"><span class="page-icon">'+icon(page.icon,22,1.8)+'</span><div><h1>'+page.title+'</h1>'+(['today','life','journal','calendar'].includes(tab)?'<small>'+esc(prettyDay(home?localDay():day,{weekday:'long',month:'long',day:'numeric'}))+'</small>':'')+'</div>'+side+'</div>')+page.draw(ctx)+'</div></main>'+
-    (home?companionPanel(records,localDay()):'')+'</div>'+
-    '<nav class="tabs" aria-label="Navigation">'+phoneTabs.map(([id,label])=>{const on=id===tab||(id==='more'&&inMore.includes(tab));return '<button type="button" data-tab="'+id+'"'+(on?' class="active" aria-current="page"':'')+'>'+icon(pages[id].icon,22,1.8)+'<span>'+label+'</span></button>'}).join('')+'</nav>'+
+    '<main class="main" data-key="main-'+tab+'"><div class="page">'+(page.ownHead?'':tab==='focus'||tab==='chat'?'<h1 class="sr">'+page.title+'</h1>':'<div class="page-head'+(home?' home-head':'')+'"><span class="page-icon">'+icon(page.icon,22,1.8)+'</span><div><h1>'+page.title+'</h1>'+(['today','life','journal','calendar'].includes(tab)?'<small>'+esc(prettyDay(home?localDay():day,{weekday:'long',month:'long',day:'numeric'}))+'</small>':'')+'</div>'+side+'</div>')+page.draw(ctx)+'</div></main>'+
+    '</div>'+
+    '<nav class="tabs" aria-label="Navigation">'+phoneTabs.map(id=>{const on=id===tab||(id==='today'&&fromHome.includes(tab));return '<button type="button" data-tab="'+id+'" class="tab-'+id+(on?' active':'')+'"'+(on?' aria-current="page"':'')+'>'+(id==='chat'?'<i>'+doily+livingPortrait('face')+'</i>':icon(pages[id].icon,22,1.8))+'<span>'+pages[id].label+'</span></button>'}).join('')+'</nav>'+
     (withQuickAdd.includes(tab)?'<button type="button" class="fab" data-quick aria-label="Add something">'+icon('plus',26,2.2)+'</button>':'')+
     '<input hidden id="photo-file" type="file" accept="image/*" multiple><input hidden id="camera-file" type="file" accept="image/*" capture="environment"></div>')
   document.title=(home?'':page.title+' · ')+'LUMI'
-  drawPortraits(app);journalMounted(ctx);refreshPet()
+  drawPortraits(app);chatMounted(app);journalMounted(ctx);refreshPet()
 }
 function openQuickAdd(){
   const target=['life','journal','calendar'].includes(tab)?day:localDay()
@@ -165,7 +167,7 @@ app.addEventListener('click',async event=>{
     if(b.id==='upload'){document.querySelector('#photo-file').click();return}
     if(d.exchange){await exchangeClick(b,{records,day,all,reload,render});return}
     if(Object.keys(d).some(k=>/^(daily|growth|insight)/.test(k))&&await dailyMobileClick(b,ctx))return
-    for(const handle of [homeClick,lifeClick,tasksClick,focusClick,remindersClick,reasoningClick,charactersClick,settingsClick,journalClick,calendarClick])if(await handle(b,ctx,event))return
+    for(const handle of [chatClick,homeClick,lifeClick,tasksClick,focusClick,remindersClick,reasoningClick,charactersClick,settingsClick,journalClick,calendarClick])if(await handle(b,ctx,event))return
   }catch(err){report(err)}
 })
 app.addEventListener('submit',async event=>{
@@ -174,21 +176,21 @@ app.addEventListener('submit',async event=>{
   try{
     if(['letter-export-form','ics-form'].includes(form.id)){await exchangeSubmit(form,event.submitter,{records,all,render});return}
     if(form.id==='smart-plan-form'){dailyMobileGenerate(form,records,localDay());render();return}
-    for(const handle of [homeSubmit,lifeSubmit,tasksSubmit,journalSubmit,remindersSubmit,settingsSubmit])if(await handle(form,event.submitter,ctx))return
+    for(const handle of [chatSubmit,homeSubmit,lifeSubmit,tasksSubmit,journalSubmit,remindersSubmit,settingsSubmit])if(await handle(form,event.submitter,ctx))return
   }catch(err){report(err);render()}
 })
 app.addEventListener('keydown',event=>{const grid=event.target.closest?.('.daygrid');if(grid)walkDays(event,grid.querySelectorAll('.day'))})
-const input=event=>{const target=event.target;if(reasoningInput(target,ctx)||journalInput(target,ctx,event))return;void tasksInput(target,ctx,event).catch(report)}
+const input=event=>{const target=event.target;if(chatInput(target)||reasoningInput(target,ctx)||journalInput(target,ctx,event))return;void tasksInput(target,ctx,event).catch(report)}
 app.addEventListener('input',input)
 app.addEventListener('change',event=>{
   const target=event.target
   if(dailyMobileChange(target,records)){render();return}
-  if(charactersChange(target,ctx))return
+  if(charactersChange(target,ctx)||settingsChange(target))return
   if(target.id==='photo-file'||target.id==='camera-file'){const files=[...target.files];target.value='';void addPhotos(files);return}
   if(target.localName==='select'||target.type==='date')input(event)
 })
 for(const type of ['dragstart','dragover','drop','dragend'])app.addEventListener(type,event=>tasksDrag(event,ctx))
-addEventListener('popstate',()=>{if(tab==='focus')leaveFocus();tab=routeTab()??'today';render()})
+addEventListener('popstate',()=>{if(tab==='focus')leaveFocus();leaveChat();tab=routeTab()??'today';render()})
 addEventListener('lumi-render',render)
 wideQuery.addEventListener('change',render)
 addEventListener('beforeinstallprompt',event=>{event.preventDefault();offerInstall(event)})
@@ -218,6 +220,7 @@ function petLine(){
   return due?prettyTime(due.dueAt)+' · '+due.title:'Nothing more due today'
 }
 connectPet({render,line:petLine});showPet()
+connectChat(ctx)
 addEventListener('online',()=>{render();void tick();wakeSync()})
 addEventListener('offline',render)
 // Dates, "today" labels and overdue marks follow the clock even if LUMI stays open overnight.
@@ -236,4 +239,5 @@ addEventListener('pagehide',stopSync)
 
 applySkin()
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(r=>{registration=r;void tick()}).catch(()=>{})
-reload().then(()=>{if(tab==='settings')void readStorage(ctx)}).catch(()=>{render();toast('This browser is not letting LUMI store data. Check private browsing or site settings.',{error:true,time:8000})})
+void findKey().then(found=>{if(found)render()}).catch(()=>{/* No storage: the message below says so. */})
+reload().then(()=>{if(tab==='settings')void readStorage(ctx);warmUp()}).catch(()=>{render();toast('This browser is not letting LUMI store data. Check private browsing or site settings.',{error:true,time:8000})})

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { prettyDay, prettyTime } from '../../src/shared/design/dates.ts'
+import { nearDay, prettyDay, prettyTime } from '../../src/shared/design/dates.ts'
 
 test('kept formatters write exactly what the browser writes', () => {
   for (let i = 0; i < 400; i++) {
@@ -14,4 +14,12 @@ test('calendar keys stay on their own day and bad dates do not break a page', ()
   assert.equal(prettyDay('2026-12-28'), 'Mon, Dec 28')
   assert.equal(prettyDay('not a date'), 'Invalid Date')
   assert.equal(prettyTime(NaN), 'Invalid Date')
+})
+test('today and tomorrow are named, also over midnight and into a new year', () => {
+  const night = new Date(2026, 11, 31, 23, 59).getTime()
+  assert.equal(nearDay(new Date(2026, 11, 31, 8), night), 'Today')
+  assert.equal(nearDay('2027-01-01', night), 'Tomorrow')
+  assert.equal(nearDay(new Date(2027, 0, 1, 0, 5), night + 6 * 60_000), 'Today')
+  assert.equal(nearDay(new Date(2026, 11, 30, 8), night), 'Wed, Dec 30')
+  assert.equal(nearDay(new Date(2027, 0, 2, 9), night), 'Sat, Jan 2')
 })

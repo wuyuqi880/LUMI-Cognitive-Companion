@@ -9,6 +9,8 @@ export type CompanionPose = {
   time: number; headYaw: number; headPitch: number; headTilt: number; headOffsetY: number
   eyeGazeX: number; eyeGazeY: number; blinkProgress: number; sleepiness: number; petHead: number
   tailPhase: number; breath: number; hop: number; lean: number
+  /** 1 while the companion holds an envelope, as on the Reminders page. */
+  letter?: number
 }
 type Spring = 'headYaw' | 'headPitch' | 'headTilt' | 'headOffsetY' | 'eyeGazeX' | 'eyeGazeY' | 'petHead' | 'sleepiness' | 'lean'
 

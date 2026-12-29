@@ -32,7 +32,7 @@ try {
    const doc=await cdp('DOM.getDocument')
    const button=await cdp('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'.l3-portrait-action'})
    await cdp('CSS.forcePseudoState',{nodeId:button.nodeId,forcedPseudoClasses:['hover']})
-   assert.equal((await styles('.l3-portrait-action')).bg,'rgba(112, 123, 139, 0.09)')
+   assert.equal((await styles('.l3-portrait-action')).bg,'rgba(0, 0, 0, 0)','No box behind the companion')
    assert.equal(await run('getComputedStyle(document.querySelector(".l3-portrait-action")).cursor'),'grab')
    await cdp('CSS.forcePseudoState',{nodeId:button.nodeId,forcedPseudoClasses:[]})
    await nav('Calendar')
