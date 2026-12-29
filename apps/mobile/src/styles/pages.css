@@ -1,9 +1,4 @@
 /* ---- Home ---- */
-.home{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:'focus' 'water' 'habits' 'memos' 'tools' 'upcoming' 'photos' 'timeline'}
-.home>.area-focus{grid-area:focus}.home>.area-upcoming{grid-area:upcoming}.home>.area-water{grid-area:water}.home>.area-habits{grid-area:habits}.home>.area-memos{grid-area:memos}.home>.area-tools{grid-area:tools}.home>.area-photos{grid-area:photos}.home>.area-timeline{grid-area:timeline}
-@media(min-width:760px){
-  .home{grid-template-columns:repeat(20,minmax(0,1fr));grid-template-areas:'habits habits habits habits habits habits habits habits habits habits habits memos memos memos memos memos memos memos memos memos' 'tools tools tools tools tools tools tools tools tools tools tools tools tools tools tools tools tools tools tools tools' 'focus focus focus focus focus focus focus focus focus focus focus focus upcoming upcoming upcoming upcoming upcoming upcoming upcoming upcoming' 'water water water water water water water water water water photos photos photos photos photos photos photos photos photos photos' 'timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline timeline'}
-}
 .shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .shortcuts .btn{padding-inline:6px;font-size:12.5px;min-width:0}
 .shortcuts .btn .l3-icon{color:var(--lumi-icon)}
@@ -25,32 +20,12 @@
 .cup{width:clamp(62px,21vw,84px);flex:none}.cup-fill{transition:transform .65s cubic-bezier(.26,.9,.4,1.15)}
 .water-buttons{display:flex;gap:6px;width:100%;margin-top:3px}.water-buttons .btn{flex:1;min-width:0;padding-inline:2px;font-size:12.5px;white-space:nowrap;background:var(--lumi-water-bg);color:var(--lumi-water-ink)}
 
-.companion{display:flex;align-items:center;gap:12px;min-width:0}
 .art{display:block;width:100%;aspect-ratio:5/4}
 .stage{position:relative;display:grid;place-items:center;padding:0;border:0;background:var(--lumi-portrait);cursor:pointer}
 .stage .art{transition:scale var(--lumi-base) var(--lumi-ease)}.stage:active .art{scale:.97}
 .spark{position:absolute;color:var(--lumi-gold);font-size:20px;line-height:1}.spark.a{left:12%;top:20%}.spark.b{right:11%;top:32%;color:var(--lumi-accent)}
 .charm{position:absolute;right:20%;top:11%;font-size:clamp(17px,2vw,30px);line-height:1}
-@media(max-width:999px){
-  .companion{order:-1;padding:4px 2px}
-  .companion .stage{width:112px;flex:none;border-radius:20px}.companion .spark{display:none}
-  .companion .switcher{display:none}
-  .companion-text{display:grid;gap:2px}.companion-text strong{font:var(--lumi-heading-weight) 19px/1.25 var(--lumi-font-heading)}.companion-text small{font-size:13.5px}
-}
-@media(max-width:699px){.page-today .body{display:flex;flex-direction:column}.page-today .companion{padding:14px 16px 0}.page-today .main{padding-top:12px}}
-@media(min-width:700px) and (max-width:999px){.companion{display:none}}
-@media(min-width:1000px){
-  .companion{flex-direction:column;align-items:stretch;gap:10px;margin:14px 14px 14px 0;padding:10px;border:1px solid var(--lumi-border);border-radius:var(--lumi-radius-card);background:var(--lumi-surface) var(--lumi-surface-image) center/var(--lumi-surface-size);box-shadow:var(--lumi-shadow);overflow:auto;scrollbar-width:none}
-  .companion .stage{flex:1;min-height:200px;padding:12px 4px 62px;border:1px solid var(--lumi-line);border-radius:calc(var(--lumi-radius-card) - 4px)}
-  .companion .stage .art{max-width:290px}
-  .companion-text{display:grid;justify-items:center;gap:1px;margin-top:-66px;padding-bottom:13px;pointer-events:none;position:relative}
-  .companion-text strong{font-size:20px;color:var(--lumi-heading)}.companion-text .on-phone{display:none}
-}
-.switcher{flex:none;padding:10px;border:1px solid var(--lumi-line);border-radius:var(--lumi-radius)}
-.switcher header{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}.switcher>small{display:block;margin-top:6px}
 .board-art{display:block;width:100%;aspect-ratio:225/94}
-.switcher-row{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-.switcher-row button{padding:7px 3px;border:1px solid var(--lumi-line);border-radius:var(--lumi-radius);background:var(--lumi-surface);transition:background-color var(--lumi-fast)}
 [data-choose-companion][aria-pressed=true],[data-choose-keyboard][aria-pressed=true]{background:var(--lumi-selected);border-color:var(--lumi-selected-line)}
 
 /* ---- Calendar, Life and Journal ---- */
@@ -275,7 +250,6 @@ progress::-webkit-progress-bar{background:var(--lumi-sunken)}progress::-webkit-p
 @media(max-width:560px){.collection .card{padding:9px 5px}.collection small{display:none}.collection strong{font-size:12.5px}}
 .collection-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;margin-top:4px}.collection-head>div{flex:1 1 300px}.collection-head h2{font-size:17px}
 .growth-card{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}.growth-card p{flex:1 1 240px}
-.more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.more-grid .card{align-items:flex-start;gap:12px;min-height:104px;padding:16px;text-align:left;justify-content:space-between}.more-grid .card>:first-child{margin:0;color:var(--lumi-icon-active)}
 .two-columns,.settings-grid,.two-columns>div,.settings-grid>div{display:grid;gap:12px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.two-columns,.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* In one column, connecting and reminders come before the cards about this browser. */
@@ -297,7 +271,7 @@ progress::-webkit-progress-bar{background:var(--lumi-sunken)}progress::-webkit-p
 
 /* ---- LUMI outside its panel ---- */
 .stage[data-pet-home]{cursor:grab;user-select:none;-webkit-touch-callout:none}
-.stage.empty{background:none;border-style:dashed!important;border-color:var(--lumi-border)!important}.companion .stage.empty{border:1px dashed}
+.stage.empty{background:none;border-style:dashed!important;border-color:var(--lumi-border)!important}
 .stage.empty>span{display:inline-flex;flex-direction:column;align-items:center;gap:5px;color:var(--lumi-muted);font-size:13px;font-weight:650}
 .float-pet{position:fixed;left:0;top:0;z-index:40;width:var(--size);user-select:none;-webkit-touch-callout:none;animation:pet-in var(--lumi-enter) var(--lumi-spring)}
 @keyframes pet-in{from{opacity:0;scale:.8}}

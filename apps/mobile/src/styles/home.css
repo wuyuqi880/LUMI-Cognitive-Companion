@@ -1,0 +1,258 @@
+/* Live and the pale sky behind the companion. */
+[data-skin=stationery]{--lh-sheet:var(--lumi-surface-image) center/270px 270px,#e3effb;--lh-cloud:#e6f1fc;--lh-star:#9dbde0;--lh-live:#4a82c3}
+[data-skin=refined]{--lh-sheet:var(--lumi-surface);--lh-cloud:#ece5f7;--lh-star:#b9a5d6;--lh-live:#806b96}
+/* Navigation: every icon is a line, the page you are on lights up. */
+:is(.tabs,.sidebar) button .l3-icon :is(path,rect,circle):not(#a){fill:none}
+:is(.tabs,.sidebar) .active :is(.l3-icon-home path:first-child,.l3-icon-chat path:first-child,.l3-icon-calendar rect,.l3-icon-check rect,.l3-icon-clock circle,.l3-icon-image rect,.l3-icon-letter rect,.l3-icon-bell path,.l3-icon-sparkle path,.l3-icon-bunny path:first-child,.l3-icon-settings circle):not(#a#a){fill:#ffe5ad}
+
+/* Home. Chat with the companion, the functions themselves, then the day.
+   Lace marks the header and Today's Focus; everything else is plain paper. */
+.home{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.home>.card,.area-pair>.card,.area-tools>.card{--lumi-band:transparent;--lumi-band-image:none;--lumi-band-line:transparent;--lumi-band-space:4px}
+.home .card .card-head{min-height:46px;padding-top:11px}
+.home .card-head .tag{background:none;padding-inline:0;color:var(--lumi-muted);font-size:12.5px}
+.home .rows{display:grid}
+.home .task-row{padding:9px 2px;border:0;border-radius:0;background:none;box-shadow:none}
+.home .task-row+.task-row{border-top:1px solid var(--lumi-line)}
+[data-skin=stationery] .home .lace-small.card{--lumi-band:#dcebf8;--lumi-band-image:url('../../../desktop/src/renderer/src/assets/lumi-lace-trim.png');--lumi-band-size:34px 13.85px;--lumi-band-repeat:repeat-x;--lumi-band-position:left bottom -4px;--lumi-band-line:transparent;--lumi-band-space:13px}
+[data-skin=stationery] .home .card{background-image:linear-gradient(#fcfdff8c,#fcfdff8c),var(--lumi-surface-image);background-size:auto,250px 250px}
+.earlier{border:1px dashed var(--lumi-border);border-radius:var(--lumi-radius)}
+.earlier>summary{display:flex;width:100%;align-items:center;gap:8px;min-height:44px;padding:8px 12px;color:var(--lumi-ink-soft);font-size:13px;font-weight:650;list-style:none;cursor:pointer}
+.earlier summary::-webkit-details-marker{display:none}.earlier summary span{flex:1}
+.earlier summary b{color:var(--lumi-accent-ink)}.earlier summary b::before{content:'Show'}.earlier[open] summary b::before{content:'Hide'}
+.earlier .rows{padding:0 10px 4px;border-top:1px solid var(--lumi-line)}
+
+/* Upcoming: a dot in the middle of each entry, one line from the first dot to the last, nothing crosses it. */
+.home .rail-list::before{display:none}
+.home .rail-list li{position:relative}
+.home .rail-list li+li{border-top:0}
+.home .rail-list li::before{content:'';position:absolute;left:5px;top:0;bottom:0;border-left:1px solid var(--lumi-border)}
+.home .rail-list li:first-child::before{top:50%}.home .rail-list li:last-child::before{bottom:50%}.home .rail-list li:only-child::before{display:none}
+.home .rail-list li+li::after{content:'';position:absolute;left:26px;right:0;top:0;border-top:1px solid var(--lumi-line)}
+.home .rail-list button{grid-template-columns:minmax(0,1fr);gap:1px;align-content:center;min-height:58px;padding:6px 4px 6px 26px}
+.home .rail-list button::before{top:50%;translate:0 -50%}
+.home .rail-list strong{-webkit-line-clamp:2;font-size:14px}.home .rail-list small{font-size:12.5px}
+
+/* ---- Speech ---- */
+.say{position:relative;margin:0;padding:10px 14px;border:1px solid var(--lumi-bubble-line);border-radius:15px;border-bottom-left-radius:4px;background:var(--lumi-bubble);color:var(--lumi-ink);font-size:14.5px;font-weight:600;line-height:1.45}
+.say small{display:block;margin-top:3px;color:var(--lumi-muted);font-size:12px;font-weight:650}
+.say.me{justify-self:end;border-color:var(--lumi-bubble-me-line);border-radius:15px;border-bottom-right-radius:4px;background:var(--lumi-bubble-me);color:var(--lumi-bubble-me-ink)}
+/* The message bar. Its round button is Live while the bar is empty and Send once there are words. */
+.lv-row{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:50px;padding:4px;border:1px solid var(--lumi-accent);border-radius:25px;background:#fff;box-shadow:0 1px 3px #46618b14}
+.lv-row:focus-within{border-color:var(--lumi-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--lumi-accent) 20%,transparent)}
+.lv-row input{flex:1;min-width:0;height:40px;padding:0 2px;border:0;background:none;outline:0;font-size:16px}
+.lv-row button{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--lumi-soft);color:var(--lumi-icon-active)}
+.lv-row :is(.lv-live,.lv-send,.lv-end){background:var(--lh-live);color:#fff}
+.lv-row input:placeholder-shown~.lv-send,.lv-row input:not(:placeholder-shown)~.lv-live{display:none}
+.lv-row.calling{box-shadow:0 0 0 3px color-mix(in srgb,var(--lumi-accent) 14%,transparent)}
+.lv-state{flex:1;min-width:0;overflow:hidden;color:var(--lumi-ink-soft);font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.lv-time{color:var(--lumi-muted);font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.lv-mute[aria-pressed=true]{background:var(--lumi-urgent-bg)!important;color:var(--lumi-urgent-ink)!important}
+.suggest{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none}.suggest::-webkit-scrollbar{display:none}
+.suggest button{flex:none;min-height:36px;padding:5px 13px;border:1px solid var(--lumi-border);border-radius:18px;background:var(--lumi-surface);color:var(--lumi-ink-soft);font-size:13px;font-weight:680;white-space:nowrap}
+
+/* ---- Live: the glass ball in the middle, the words under it ---- */
+.lo-stage{position:relative;display:grid;justify-items:center;align-content:center;gap:14px;min-width:0}
+.lo-ball{display:block;width:min(276px,74vw,42vh);height:min(276px,74vw,42vh)}
+.lo-words{display:grid;justify-items:center;align-content:start;gap:7px;height:146px;text-align:center}
+.lo-words p{display:flex;align-items:flex-end;max-width:520px;margin:0;overflow:hidden;text-wrap:balance}
+.lo-you{max-height:1.45em;color:var(--lumi-muted);font-size:15px;font-weight:620;line-height:1.45}
+.lo-lumi{max-height:5.8em;color:var(--lumi-heading);font-size:20px;font-weight:680;line-height:1.45}
+.lo-pet{display:none}
+.lh-note{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;color:var(--lumi-muted);font-size:12.5px}
+
+/* ---- Chat with the companion: no box around it, everything on one middle line ---- */
+.lh-hero{position:relative;display:grid;justify-items:center;min-width:0}
+.lh-hero>*{position:relative}
+.lh-sky.lh-sky{position:absolute;inset:0;display:flex;justify-content:space-between;overflow:hidden;pointer-events:none;mix-blend-mode:multiply}
+.lh-sky svg{flex:none}.sky-cloud{fill:var(--lh-cloud)}.sky-star{fill:#f0cf8c}.sky-star.quiet{fill:var(--lh-star)}
+.lh-day{margin:0;color:var(--lumi-muted);font-size:12.5px;font-weight:680}
+.lh-pet .stage{padding:0;background:none}
+.lh-who{display:flex;align-items:center;justify-content:center;gap:2px 14px}
+.lh-who strong{color:var(--lumi-heading);font-size:14.5px;font-weight:780;white-space:nowrap}
+.lh-who button{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0;border:0;background:none;color:var(--lumi-accent-ink);font-size:12.5px;font-weight:700}
+.lh-who .l3-icon-palette circle{fill:currentColor;stroke:none}
+.lh-ask{margin:0;color:var(--lumi-heading);font:var(--lumi-heading-weight) 25px/1.28 var(--lumi-font-heading);letter-spacing:var(--lumi-heading-spacing);text-align:center;text-wrap:balance}
+.lh-talk{display:grid;gap:11px;width:100%;min-width:0}
+
+/* ---- Quick entries ---- */
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.quick button{display:grid;justify-items:center;align-content:start;gap:6px;padding:12px 2px 10px;border:0;background:none;font-size:12.5px;font-weight:700;line-height:1.25}
+.quick i{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--lumi-selected);color:var(--lumi-icon-active);transition:scale var(--lumi-base) var(--lumi-spring)}
+.quick button:active i{scale:.93}
+@media(hover:hover){.quick button:hover{border-radius:var(--lumi-radius-card);background:var(--lumi-soft)}}
+.quick .q-pink i{background:var(--lumi-high-bg);color:var(--lumi-high-ink)}
+.quick .q-green i{background:var(--lumi-ok-bg);color:var(--lumi-ok-ink)}
+.quick .q-gold i{background:var(--lumi-gold-bg);color:var(--lumi-icon-active)}
+.quick .q-water i{background:var(--lumi-water-bg);color:var(--lumi-water-ink)}
+.quick .q-water i::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(var(--lumi-water-fill) var(--done),transparent 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
+
+/* ---- Phone ---- */
+@media(max-width:699px){
+  /* Their own lace under the header, without the empty strip below it. */
+  [data-skin=stationery] :is(.page-today,.page-chat) .topbar{padding-bottom:18px;border-bottom:0;background-color:var(--lumi-band);background-image:var(--lumi-band-image);background-size:var(--lumi-band-size);background-repeat:var(--lumi-band-repeat);background-position:left bottom -6.2px,center}
+  .page-today .main{padding-top:10px}
+  /* A jump to a card stops below the header, not under it. */
+  [id^=section-],.area-tools{scroll-margin-top:calc(78px + env(safe-area-inset-top))}
+  .to-settings{margin-right:-8px}
+  .page-today .home{gap:16px}
+  .lh-hero{margin:0 -14px;padding:0 14px}
+  .lh-sky.lh-sky{inset:-10px 0 0}.lh-sky svg{width:158px;height:140px}.lh-sky svg:first-child{margin-left:-46px}.lh-sky svg:last-child{margin-right:-24px;margin-top:4px}
+  .lh-pet{margin-top:-2px}.lh-pet .art{width:176px}
+  .lh-hero .lh-ask{max-width:310px;margin:6px 0 15px}
+  .suggest button{flex:1 1 auto;padding-inline:8px;text-align:center}
+  .area-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+
+/* ---- LUMI's place in the tab bar ---- */
+.doily{display:block;width:100%;height:100%}.doily path{fill:var(--lumi-surface);stroke:var(--lumi-selected-line);stroke-width:1.1}.doily g{fill:var(--lumi-selected-line)}.doily .mat{fill:var(--lumi-selected)}
+.tabs .tab-chat{position:relative;padding-top:0}
+.tabs .tab-chat i{position:relative;display:block;width:62px;height:62px;margin-top:-30px;filter:drop-shadow(0 3px 6px #46618b2e)}
+.tabs .tab-chat .face{position:absolute;left:5px;top:9px;width:52px}
+.tabs .tab-chat{background:none}
+.tabs .tab-chat span{margin-top:-3px}
+.tabs .tab-chat.active{background:none}.tabs .tab-chat.active .mat{fill:var(--lumi-hover)}
+/* ---- The day on a phone: tighter cards and two small notes side by side ---- */
+@media(max-width:699px){
+  .home .card{gap:7px}
+  .home .area-focus{gap:2px}.home .area-focus .earlier{margin-top:8px}
+  .page-today .main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .area-pair{align-items:stretch}
+  .area-pair .card{padding-inline:12px}
+  .area-pair .card .card-head{gap:7px;margin-inline:-12px;padding-inline:12px 8px;min-height:44px}
+  .area-pair .card-head h2{font-size:16px;white-space:nowrap}
+  .area-pair .card-head>.l3-icon{width:19px;height:19px}
+  .area-pair .card-head .link{gap:1px;padding-inline:4px;color:var(--lumi-muted);font-size:12.5px}
+  .area-pair .habit-list{grid-template-columns:minmax(0,1fr);gap:7px}
+  .area-pair .stack{gap:0}
+  .area-pair .note{padding:7px 0;border-radius:0;background:none;font-size:13.5px;line-height:1.35}
+  .area-pair .note+.note{border-top:1px solid var(--lumi-line)}
+  .area-pair .note.reminder{gap:8px;align-items:flex-start}.area-pair .note.reminder .check{width:22px;height:22px}
+  .area-pair .note small{font-size:11.5px}
+}
+
+/* ---- Chat page ---- */
+.talk-page{position:relative;display:grid;gap:12px;min-width:0}
+.talk-new{justify-self:end;gap:5px;font-size:13px}
+.talk-rest{position:relative;display:grid;justify-items:center;align-content:center;gap:16px}
+.talk-feed{display:grid;gap:12px;align-content:start;justify-items:start}
+.talk-feed .say{max-width:84%;white-space:pre-line;overflow-wrap:anywhere}.say-group{display:grid;gap:7px;justify-items:start;width:100%}
+.slip{display:grid;gap:5px;width:min(100%,330px);padding:12px 14px;border:1px solid var(--lumi-border);border-radius:15px;border-top-left-radius:4px;background:var(--lumi-surface)}
+.slip>div:first-child:not(.slip-actions){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.slip strong{display:block;min-width:0;font-size:15.5px;line-height:1.35;overflow-wrap:anywhere}.slip strong::first-letter{text-transform:uppercase}
+.slip>p{display:flex;align-items:flex-start;gap:7px;color:var(--lumi-ink-soft);font-size:13.5px;line-height:1.45}.slip>p .l3-icon{margin-top:3px}.slip .l3-icon{color:var(--lumi-icon)}
+.slip>.why{color:var(--lumi-muted);font-size:13px}
+.slip details{color:var(--lumi-muted);font-size:13px;line-height:1.5}.slip summary{font-size:12.5px}
+.slip.tasks{gap:0;padding-block:3px}
+.slip.tasks button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 0;border:0;background:none;text-align:left}
+.slip.tasks button+button{border-top:1px solid var(--lumi-line)}.slip.tasks button:disabled{opacity:.6}.slip.tasks button>span:first-child{display:grid;gap:1px;min-width:0}
+.slip.tasks strong{font-size:14.5px}.slip.tasks small{font-size:12.5px}
+@media(hover:hover){.slip.tasks button:hover strong{text-decoration:underline;text-underline-offset:3px}}
+.slip-actions{display:flex;align-items:center;gap:4px;margin-top:7px}
+.slip-actions button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 15px;border:1px solid transparent;border-radius:21px;background:none;color:var(--lumi-ink-soft);font-size:14px;font-weight:700}
+.slip-actions .yes{padding-left:12px;border-color:var(--lumi-accent);background:#fff;color:var(--lumi-accent-ink)}.slip-actions .yes .l3-icon{color:inherit}
+.say.thinking{display:flex;gap:5px;padding:15px;animation:think-in 0s .25s both}
+.say.thinking i{width:6px;height:6px;border-radius:50%;background:var(--lumi-accent);animation:think 1.1s ease-in-out infinite alternate}.say.thinking i+i{animation-delay:.22s}.say.thinking i+i+i{animation-delay:.44s}
+@keyframes think-in{from{visibility:hidden}}@keyframes think{from{opacity:.25}}
+.talk-dock{display:grid;gap:10px}
+@media(max-width:699px){
+  .page-chat .main{display:grid;padding:0 0 calc(176px + env(safe-area-inset-bottom))}
+  .page-chat .page{align-content:stretch}
+  .talk-page{gap:10px;align-content:start}.talk-page:has(.talk-rest){min-height:calc(100dvh - 292px);align-content:center}
+  .talk-new{margin:6px 14px -4px}
+  .talk-feed{padding:0 14px}.talk-rest{padding:0 14px 20px}.talk-rest .art{width:232px}.talk-rest .lh-ask{max-width:320px;font-size:27px}
+  .talk-dock{position:fixed;inset:auto 0 calc(66px + env(safe-area-inset-bottom));z-index:18;padding:12px 14px 34px;background:linear-gradient(transparent,var(--lumi-canvas) 14px)}
+  .page-chat:has(.talk-dock .lh-note) .main{padding-bottom:calc(206px + env(safe-area-inset-bottom))}
+  .keys-up .tabs{visibility:hidden}
+  .keys-up .talk-dock{bottom:var(--keys);padding-bottom:12px}
+  .keys-up .page-chat .main{padding-bottom:calc(92px + var(--keys))}
+  .keys-up .talk-page:has(.talk-rest){min-height:calc(100dvh - 190px - var(--keys))}.keys-up .talk-rest .art{width:150px}
+  /* Live fills the screen: nothing to press but Mute and End. */
+  .on-live :is(.topbar,.tabs){display:none}
+  .on-live .main{padding:0}.lo-pet{display:block}
+  .on-live .talk-page{min-height:100dvh;grid-template-rows:1fr auto;align-content:stretch}
+  .on-live .lo-stage{padding:calc(30px + env(safe-area-inset-top)) 22px 0}
+  .on-live .talk-dock{position:static;gap:12px;padding:8px 14px calc(26px + env(safe-area-inset-bottom));background:none}
+  .on-live .lh-sky svg{width:190px;height:168px}
+  .lo-pet{width:112px;margin:0 0 -16px 10px}
+}
+
+/* A short message from LUMI stands above the message bar, not on it. */
+body:has(.page-chat)>.toast{bottom:96px}
+@media(max-width:699px){body:has(.page-chat)>.toast{bottom:calc(160px + env(safe-area-inset-bottom))}body:has(.page-chat .talk-dock .lh-note)>.toast{bottom:calc(208px + env(safe-area-inset-bottom))}}
+
+/* ---- Reminders: write one on top; below, everything that will ring, day by day ---- */
+.rings-page{display:grid;gap:14px}
+.new-ring .card-head h1{flex:1;font-size:22px}
+.new-ring.card{background:var(--lh-sheet)}[data-skin=refined] .new-ring.card{background:var(--lumi-surface)}
+.new-ring form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:3px 0 2px}
+.new-ring input{min-height:46px;background:#fff}.new-ring form>input:first-child{grid-column:1/-1;border-color:var(--lumi-accent)}.new-ring .btn{min-height:46px;padding-inline:20px}
+.ring-columns{display:grid;gap:18px}
+.ring-days.card{display:block;padding:2px 16px 8px}
+[data-skin=stationery] .ring-days.card{background-image:linear-gradient(#fcfdff8c,#fcfdff8c),var(--lumi-surface-image);background-size:auto,250px 250px}
+.ring-day{padding:13px 0 3px}.ring-day:first-child{margin:0}
+.rings-page h2{font-size:18px}.rings-page h2 span{margin-left:9px;color:var(--lumi-muted);font:600 13px var(--lumi-font);letter-spacing:0}
+.ring{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:6px 7px;min-height:58px;padding:9px 0}
+.ring+.ring{border-top:1px solid var(--lumi-line)}
+.ring time{flex:none;width:80px;color:var(--lumi-muted);font-size:12px;font-weight:700}
+.ring time b{margin-right:4px;color:var(--lumi-accent-ink);font-size:18px;font-weight:760;font-variant-numeric:tabular-nums}
+.ring>div:first-of-type{display:grid;flex:1 1 0;gap:1px;min-width:0}
+.ring strong{overflow:hidden;font-size:14.5px;font-weight:730;text-overflow:ellipsis;white-space:nowrap}.ring small{color:var(--lumi-muted);font-size:12.5px}
+.ring-keys{display:flex;align-items:center;gap:7px;margin-left:auto}
+.ring.is-done{opacity:.72}.ring.is-done strong{text-decoration:line-through}
+.ring-side{display:grid;gap:11px;justify-items:start}
+.post{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:6px;width:100%}.post .art{width:140px}
+@media(max-width:699px){
+  /* On a phone the whole row of a task opens it; your own reminders keep their keys on a second line. */
+  .ring .open-task{padding:0 2px}.ring .open-task::before{content:'';position:absolute;inset:0}
+  .ring:not(:has([data-edit-task]))>div:first-of-type{flex-basis:calc(100% - 100px)}
+}
+
+/* Text no longer shines through the tab bar while the page scrolls under it. */
+.tabs{background:var(--lumi-surface);backdrop-filter:none}
+
+/* ---- Wide screens: the same Home as in the Windows app ---- */
+@media(max-width:699px){.wide-only.wide-only{display:none}}
+@media(min-width:700px){
+  :is(.home .card-head,.suggest,.open-task) .wide-only{display:inline}
+  .phone-only{display:none!important}.to-settings{display:none}
+  .page-today .body{grid-template-columns:clamp(150px,13.5vw,190px) minmax(0,1fr)}
+  .home{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .home>:is(.lh-hero,.area-quick,.area-tools){grid-column:1/-1}
+  .area-pair{display:contents}
+  .home .area-focus{grid-column:span 5}.home .area-upcoming{grid-column:span 4}.home .area-habits{grid-column:span 3}
+  .home :is(.area-memos,.area-water,.area-photos){grid-column:span 4}.home .area-timeline{grid-column:1/-1}
+  .home .card{gap:7px}.home .card .card-head h2{white-space:nowrap}
+  .lh-hero{padding:2px 0 4px}
+  .lh-sky.lh-sky{inset:-14px 0 0}.lh-sky svg{width:260px;height:230px;margin:-4px -14px 0 -34px}
+  .lh-open.lh-open{position:absolute;z-index:2;top:2px;right:0;display:inline-flex}
+  .lh-pet .stage{width:250px}.lh-pet .stage .art{width:auto;height:166px;max-width:100%}.lh-pet .spark{font-size:18px}
+  .lh-ask{margin:2px 0 13px;font-size:28px}
+  .lh-talk{max-width:540px}.suggest{justify-content:center;gap:8px;margin-top:1px}
+  /* Their own lace, right under the header. */
+  [data-skin=stationery] .body{position:relative}
+  [data-skin=stationery] .body::before{content:'';position:absolute;z-index:3;top:0;left:0;right:0;height:12px;background:url('../../../desktop/src/renderer/src/assets/lumi-lace-trim.png') left bottom -3px/34px 13.85px repeat-x,#cfe1f3;pointer-events:none}
+  [data-skin=stationery] :is(.sidebar>div:first-child,.main){padding-top:24px}
+  .new-ring form{grid-template-columns:minmax(0,1fr) 232px auto}.new-ring form>input:first-child{grid-column:auto}
+  .ring-columns{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:14px 22px;align-items:start}
+  .ring-days.card{padding:4px 18px 10px}.ring time{width:88px}
+  .ring-side{padding:8px 0 0 20px;border-left:1px dashed var(--lumi-border)}
+  .quick{grid-template-columns:repeat(8,minmax(0,1fr))}.quick button{position:relative;padding:10px 4px 9px}.quick i{width:38px;height:38px}
+  .quick button+button::before{content:'';position:absolute;left:0;top:18%;height:64%;border-left:1px dashed var(--lumi-border)}
+  .slip.tasks{width:min(100%,420px)}
+  .talk-page{min-height:calc(100dvh - var(--top) - 50px);grid-template-rows:1fr auto;width:min(100%,760px);margin-inline:auto}
+  .page-chat .lh-sky{display:none}.talk-rest .art{width:auto;height:min(196px,32vh)}.talk-rest .suggest{margin:0}
+  /* The words scroll by themselves, so the message bar stays in its place. */
+  .talk-page:has(.talk-feed){height:calc(100dvh - var(--top) - 50px);min-height:0;grid-template-rows:auto minmax(0,1fr) auto;gap:6px}
+  .talk-feed{margin-inline:-12px;padding:14px 12px;overflow:auto;overscroll-behavior:contain;mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 12px),transparent)}
+}
+/* With a mouse the bar is as flat as on Windows; a finger keeps the larger targets. */
+@media(min-width:700px) and (pointer:fine){
+  .suggest button{min-height:30px;padding:4px 12px;font-size:12.5px}.lh-who button{min-height:32px}
+  .lv-row{height:44px}.lv-row :is(button,input){height:34px;font-size:15px}.lv-row button{width:34px}
+}
+@media(min-width:700px) and (max-width:999px){
+  .page-today .body{grid-template-columns:84px minmax(0,1fr)}
+  .home .area-focus{grid-column:span 7}.home .area-upcoming{grid-column:span 5}.home :is(.area-habits,.area-memos){grid-column:span 6}.home :is(.area-water,.area-photos){grid-column:span 6}
+  .quick button{font-size:12px}
+}

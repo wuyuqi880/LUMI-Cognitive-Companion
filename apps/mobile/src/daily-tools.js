@@ -57,10 +57,10 @@ function insightPanel(data){
     '<details><summary>Daily breakdown</summary><div class="breakdown">'+s.days.map(d=>'<div><span>'+esc(prettyDay(d.day))+'</span><small>'+d.completed+' done · '+minutesText(d.focusMinutes)+' · '+d.habits+' habits · '+d.water+' mL</small></div>').join('')+'</div></details>'+
     '<h3>Recorded moods</h3><div class="chips">'+(Object.entries(s.moods).map(([m,n])=>'<span class="chip">'+esc(m)+' '+n+'</span>').join('')||'<small>No mood entries in this period.</small>')+'</div><button type="button" class="btn" data-insight-export>'+icon('download',15)+'Export totals (CSV)</button><small>From the records on this device. Not a medical assessment.</small></section>'
 }
-export function dailyMobileMarkup(records,day){
-  const data=mobileHistory(records),score=mobileGrowth(records)
-  return '<div class="shortcuts">'+[['plan','list','Smart plan'],['growth','star',growth.enabled?'Companion · Lv '+score.level:'Companion growth'],['insights','chart','My insights']].map(([key,name,label])=>'<button type="button" class="btn" data-daily-tool="'+key+'" aria-expanded="'+(tool===key)+'">'+icon(name,17,1.8)+'<span>'+label+'</span></button>').join('')+'</div>'+
-    (tool==='plan'?planPanel(data,day):tool==='growth'?growthPanel(records,day):tool==='insights'?insightPanel(data):'')
+export const shownTool=()=>tool
+export function dailyPanel(records,day){
+  const data=mobileHistory(records)
+  return tool==='plan'?planPanel(data,day):tool==='growth'?growthPanel(records,day):tool==='insights'?insightPanel(data):''
 }
 const field=(name,i,fallback)=>document.querySelector('[data-block-'+name+'="'+i+'"]')?.value||clock(fallback)
 const readBlocks=day=>blocks.map((b,i)=>({...b,start:Date.parse(day+'T'+field('start',i,b.start)),end:Date.parse(day+'T'+field('end',i,b.end))}))
