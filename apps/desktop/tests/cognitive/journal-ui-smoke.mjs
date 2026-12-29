@@ -102,7 +102,8 @@ try {
  // The page may still be gliding closer to the text; measure only once it rests.
  await run('Promise.all(document.querySelector(".lumi-journal").getAnimations({subtree:true}).map(a=>a.finished.catch(()=>0))).then(()=>true)')
  await run('document.querySelector(".journal-photo").scrollIntoView({block:"center"})')
- await pause(100)
+ // The page hears of the scroll with its next picture, however long a slow computer takes for one.
+ await run('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))');await pause(100)
  assert.equal(await run('document.querySelector(".paper-frame").scrollTop'),0,'A scroll by the browser becomes a pan of the page')
  const pos=await run('(()=>{const p=document.querySelector(".journal-paper").getBoundingClientRect(),i=document.querySelector(".journal-photo"),r=i.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,tx:p.x+p.width*.72,ty:p.y+p.height*.40,before:i.style.left}})()')
  console.log('drag',pos,await run('(()=>{const i=document.querySelector(".journal-photo"),r=i.getBoundingClientRect(),el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {hit:el?.outerHTML.slice(0,130),style:getComputedStyle(i).pointerEvents,rect:[r.x,r.y,r.width,r.height],viewport:[innerWidth,innerHeight]}})()'))
