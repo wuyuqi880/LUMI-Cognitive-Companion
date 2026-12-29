@@ -40,7 +40,7 @@
 /* The message bar. Its round button is Live while the bar is empty and Send once there are words. */
 .lv-row{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:50px;padding:4px;border:1px solid var(--lumi-accent);border-radius:25px;background:#fff;box-shadow:0 1px 3px #46618b14}
 .lv-row:focus-within{border-color:var(--lumi-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--lumi-accent) 20%,transparent)}
-.lv-row input{flex:1;min-width:0;height:40px;padding:0 2px;border:0;background:none;outline:0;font-size:16px}
+.lv-row input{flex:1;min-width:0;height:40px;padding:0 2px;border:0;background:none;outline:0;font-size:16px}.lv-row input:first-child{padding-left:14px}
 .lv-row button{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--lumi-soft);color:var(--lumi-icon-active)}
 .lv-row :is(.lv-live,.lv-send,.lv-end){background:var(--lh-live);color:#fff}
 .lv-row input:placeholder-shown~.lv-send,.lv-row input:not(:placeholder-shown)~.lv-live{display:none}
@@ -162,7 +162,7 @@
   .talk-new{margin:6px 14px -4px}
   .talk-feed{padding:0 14px}.talk-rest{padding:0 14px 20px}.talk-rest .art{width:232px}.talk-rest .lh-ask{max-width:320px;font-size:27px}
   .talk-dock{position:fixed;inset:auto 0 calc(66px + env(safe-area-inset-bottom));z-index:18;padding:12px 14px 34px;background:linear-gradient(transparent,var(--lumi-canvas) 14px)}
-  .page-chat:has(.talk-dock .lh-note) .main{padding-bottom:calc(206px + env(safe-area-inset-bottom))}
+  .page-chat:not(.on-live):has(.talk-dock .lh-note) .main{padding-bottom:calc(206px + env(safe-area-inset-bottom))}
   .keys-up .tabs{visibility:hidden}
   .keys-up .talk-dock{bottom:var(--keys);padding-bottom:12px}
   .keys-up .page-chat .main{padding-bottom:calc(92px + var(--keys))}
@@ -172,6 +172,8 @@
   .on-live .main{padding:0}.lo-pet{display:block}
   .on-live .talk-page{min-height:100dvh;grid-template-rows:1fr auto;align-content:stretch}
   .on-live .lo-stage{padding:calc(30px + env(safe-area-inset-top)) 22px 0}
+  /* On a short phone the ball gives way, so End never leaves the screen. */
+  .lo-ball{--ball:min(276px,74vw,100dvh - 402px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:var(--ball);height:var(--ball)}
   .on-live .talk-dock{position:static;gap:12px;padding:8px 14px calc(26px + env(safe-area-inset-bottom));background:none}
   .on-live .lh-sky svg{width:190px;height:168px}
   .lo-pet{width:112px;margin:0 0 -16px 10px}
@@ -250,6 +252,12 @@ body:has(.page-chat)>.toast{bottom:96px}
 @media(min-width:700px) and (pointer:fine){
   .suggest button{min-height:30px;padding:4px 12px;font-size:12.5px}.lh-who button{min-height:32px}
   .lv-row{height:44px}.lv-row :is(button,input){height:34px;font-size:15px}.lv-row button{width:34px}
+}
+/* A phone on its side: the words stand beside the ball. */
+@media(min-width:700px) and (max-height:540px){
+  .lo-stage{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:24px}
+  .lo-ball{--ball:min(230px,100dvh - var(--top) - 150px);width:var(--ball);height:var(--ball)}
+  .lo-words{align-content:center;justify-items:start;text-align:left}
 }
 @media(min-width:700px) and (max-width:999px){
   .page-today .body{grid-template-columns:84px minmax(0,1fr)}

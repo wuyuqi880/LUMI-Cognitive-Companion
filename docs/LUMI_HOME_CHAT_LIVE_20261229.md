@@ -110,14 +110,17 @@
 2. With companion growth turned off, its button on the web Home was gone, and with it the way to turn it on again.
 3. On a phone, a jump to a card in Settings stopped with its title under the header.
 4. The Journal test on Windows measured before a slow computer had drawn the scrolled page. It now waits for the next picture instead of a fixed time. The app was right.
+5. On a phone, the Live screen could be pushed up over an empty strip, and on a short phone or one lying on its side End was below the edge. The ball now gives way, beside the words when the phone lies on its side, and nothing scrolls.
+6. In a browser without voice typing, the text in the message bar stood too close to its round end.
 
 ### Checks, on Linux
 
 - Phone and web: build, 38 of 38 unit tests (11 new, for the chat engine over records), and all 11 interface steps. `layout` looks at every page at eight sizes in both skins, 363 views. New are `chat` and `live`; `empty` now also walks from Home to every page and through its tools.
 - `chat` saves, undoes and refuses a task, opens tasks from a list, asks why, fails to store on purpose, starts and ends a focus session, types on a pretend phone keyboard and with a pretend voice.
-- `live` talks to a stand-in for the Gemini server: no key, a wrong key, consent, words, voice, thinking, mute, every way a talk ends, a blocked microphone, a server that is away. It also reads what the browser stored and finds the key nowhere in plain text.
+- `live` talks to a stand-in for the Gemini server: no key, a wrong key, consent, words, voice, thinking, mute, every way a talk ends, a blocked microphone, a server that is away, and End in sight at four phone sizes. It also reads what the browser stored and finds the key nowhere in plain text.
 - Windows: type check of both halves, build, 146 of 146 logic tests, 19 of 22 interface tests (one new, `chat-ui-smoke`). `pet-art`, `advanced` and `design` stop at the same places as in Part 1, for the same reasons. Copies of the last two without that one point pass to the end; on this machine without a graphics card the resting pet needs a longer wait before it is measured.
 - The pages were compared side by side with the pictures approved on 2026-12-29, in both skins.
+- The built pages were also opened in WebKit 2.52, the engine of Safari, at phone and computer size in both skins: all eleven pages, a talk that saves a task, the locked key and a pretend Live talk, without an error.
 
 ### Limits
 
