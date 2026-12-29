@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { OrbSkin } from '../../../shared/design/live-orb'
-import { LIVE_LIMIT, type Live } from '../live-talk'
+import { LIVE_LIMIT } from '../../../shared/live-talk'
+import type { Live } from '../use-live'
 import { ChatConsent } from './ChatConsent'
 import { Icon } from './Icon'
 import { LiveOrb } from './LiveOrb'

@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import type { LiveEvent } from '../../shared/ai-types'
-import { encodeWav } from './voice-capture'
+import type { LiveEvent } from './ai-types.ts'
+import { encodeWav } from './sound.ts'
 
-/** The main process ends every Live talk after three minutes. */
+/** Every Live talk ends after three minutes. */
 export const LIVE_LIMIT = 180
 export type TalkState = 'idle' | 'connecting' | 'open'
 export type TalkActivity = 'Idle' | 'Listening' | 'Thinking' | 'Speaking'
 export type TalkWords =
   | Extract<LiveEvent, { type: 'transcript' }>
   | { type: 'ready' | 'closed' | 'interrupted' | 'turn-complete' }
+/** The way to the cloud: the main process on Windows, the browser itself on a phone. */
+export type LiveLine = {
+  open: () => Promise<unknown>
+  /** 16-bit samples, 16 000 a second. */
+  send: (pcm: Uint8Array) => void
+  close: () => Promise<unknown>
+}
 type Listener = {
   onState: (state: TalkState) => void
   onActivity: (activity: TalkActivity) => void
@@ -22,15 +28,43 @@ const loudness = (samples: Float32Array): number => {
   return Math.sqrt(energy / samples.length)
 }
 
+async function openMicrophone(): Promise<MediaStream> {
+  // Browsers hide the microphone from pages without a secure address.
+  if (!navigator.mediaDevices?.getUserMedia)
+    throw new Error('This browser gives LUMI no microphone here.')
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      },
+      video: false
+    })
+  } catch (error) {
+    const why = error instanceof Error ? error.name : ''
+    throw new Error(
+      why === 'NotAllowedError'
+        ? 'The microphone is blocked. Allow it for LUMI, then press Live again.'
+        : why === 'NotFoundError'
+          ? 'No microphone was found.'
+          : 'The microphone could not be opened. Another program may be using it.',
+      { cause: error }
+    )
+  }
+}
+
 /**
  * One real-time talk: your microphone goes out, LUMI's voice comes in. It belongs to the window and
- * not to a page, so it goes on while you move between Home and Chat.
+ * not to a page, so it goes on while you move between Home and Chat. Windows, web and phone share it.
  */
 export class LiveTalk {
   state: TalkState = 'idle'
   /** 0 to 1. LUMI's voice while it speaks, yours otherwise. The ball reads it before every picture. */
   level = 0
   muted = false
+  private readonly line: LiveLine
   private listener: Listener | null = null
   private audio: AudioContext | null = null
   private microphone: MediaStream | null = null
@@ -41,8 +75,12 @@ export class LiveTalk {
   private playUntil = 0
   private attempt = 0
   private openedAt = 0
-  private pause = 0
+  private pause: ReturnType<typeof setTimeout> | undefined
   private stopping: Promise<unknown> = Promise.resolve()
+
+  constructor(line: LiveLine) {
+    this.line = line
+  }
 
   listen(listener: Listener): void {
     this.listener = listener
@@ -56,27 +94,29 @@ export class LiveTalk {
     this.listener?.onWords({ type: 'ready' })
     this.change('connecting')
     try {
+      // Both belong to the press of the button: a phone lets no page make a sound later on its own.
+      const audio = (this.audio = new AudioContext())
+      const running = audio.resume()
       // The goodbye of an earlier talk has to arrive first, or it would end this one.
       await this.stopping
+      await running
       if (!current()) return
-      const audio = (this.audio = new AudioContext())
-      await audio.resume()
-      await window.api.liveStart(true)
-      if (!current()) return
-      const microphone = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
-        video: false
-      })
+      // The microphone comes first. If it is blocked, the cloud never hears of this talk.
+      const microphone = await openMicrophone()
       if (!current()) {
         microphone.getTracks().forEach((track) => track.stop())
         return
       }
       this.microphone = microphone
+      // Unplugged, or the permission was taken back. When LUMI itself stops the track this stays silent.
+      for (const track of microphone.getAudioTracks())
+        track.onended = () => {
+          if (!current()) return
+          this.stop()
+          this.listener?.onNotice('The microphone was disconnected, so Live has ended.')
+        }
+      await this.line.open()
+      if (!current()) return
       this.connect(audio, microphone)
       this.openedAt = Date.now()
       this.change('open')
@@ -92,7 +132,7 @@ export class LiveTalk {
   stop(): void {
     if (this.state === 'idle') return
     this.finish()
-    this.stopping = window.api.liveStop().catch(() => undefined)
+    this.stopping = this.line.close().catch(() => undefined)
   }
 
   mute(): void {
@@ -131,7 +171,7 @@ export class LiveTalk {
   }
 
   private act(activity: TalkActivity): void {
-    window.clearTimeout(this.pause)
+    clearTimeout(this.pause)
     this.listener?.onActivity(activity)
   }
 
@@ -140,10 +180,10 @@ export class LiveTalk {
     if (this.playing.size) return
     this.act('Listening')
     const wait = (): void => {
-      this.pause = window.setTimeout(() => {
+      this.pause = setTimeout(() => {
         if (this.level > 0.15) return wait()
         this.act('Thinking')
-        this.pause = window.setTimeout(() => this.act('Listening'), 6000)
+        this.pause = setTimeout(() => this.act('Listening'), 6000)
       }, 700)
     }
     wait()
@@ -162,7 +202,7 @@ export class LiveTalk {
       const spoken = event.inputBuffer.getChannelData(0)
       speaker.getFloatTimeDomainData(heard)
       this.level = Math.min(1, this.playing.size ? loudness(heard) * 6 : loudness(spoken) * 10)
-      window.api.liveAudio(encodeWav([new Float32Array(spoken)], audio.sampleRate).slice(44))
+      this.line.send(encodeWav([new Float32Array(spoken)], audio.sampleRate).slice(44))
     }
     input.connect(processor)
     processor.connect(silent)
@@ -206,7 +246,7 @@ export class LiveTalk {
 
   private finish(): void {
     this.attempt++
-    window.clearTimeout(this.pause)
+    clearTimeout(this.pause)
     this.silence()
     if (this.processor) this.processor.onaudioprocess = null
     this.nodes.forEach((node) => node.disconnect())
@@ -219,76 +259,4 @@ export class LiveTalk {
     this.listener?.onWords({ type: 'closed' })
     this.change('idle')
   }
-}
-
-export type Live = {
-  talk: LiveTalk
-  state: TalkState
-  seconds: number
-  muted: boolean
-  notice: string
-  mute: () => void
-}
-
-/** The one Live talk of this window. It ends by itself when it is no longer allowed. */
-export function useLive(options: {
-  /** Smart Mode is on and there is a cloud key. */
-  allowed: boolean
-  onWords: (event: TalkWords) => void
-  onActivity: (activity: TalkActivity) => void
-  onChange: (active: boolean) => void
-}): Live {
-  const { allowed } = options
-  const [talk] = useState(() => new LiveTalk())
-  const [state, setState] = useState<TalkState>('idle')
-  const [seconds, setSeconds] = useState(0)
-  const [muted, setMuted] = useState(false)
-  const [notice, setNotice] = useState('')
-  const latest = useRef(options)
-  useEffect(() => {
-    latest.current = options
-  })
-  useEffect(() => {
-    talk.listen({
-      onState: (next) => {
-        setState(next)
-        if (next === 'connecting') latest.current.onChange(true)
-        if (next === 'idle') {
-          setSeconds(0)
-          setMuted(false)
-          latest.current.onChange(false)
-        }
-      },
-      onActivity: (activity) => latest.current.onActivity(activity),
-      onWords: (event) => latest.current.onWords(event),
-      onNotice: setNotice
-    })
-    const off = window.api.onLiveEvent((event) => talk.receive(event))
-    return () => {
-      off()
-      talk.stop()
-    }
-  }, [talk])
-  useEffect(() => {
-    if (!allowed) talk.stop()
-  }, [allowed, talk])
-  useEffect(() => {
-    if (state !== 'open') return
-    const from = Date.now()
-    const clock = window.setInterval(
-      () => setSeconds(Math.min(LIVE_LIMIT, Math.floor((Date.now() - from) / 1000))),
-      250
-    )
-    return () => window.clearInterval(clock)
-  }, [state])
-  useEffect(() => {
-    if (!notice) return
-    const timer = window.setTimeout(() => setNotice(''), 12_000)
-    return () => window.clearTimeout(timer)
-  }, [notice])
-  const mute = (): void => {
-    talk.mute()
-    setMuted(talk.muted)
-  }
-  return { talk, state, seconds, muted, notice, mute }
 }
