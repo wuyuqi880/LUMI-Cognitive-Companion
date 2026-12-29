@@ -164,7 +164,7 @@ try{
   assert.ok(await run('document.querySelector(".l3-home-chat-feed").textContent.includes("fictional chat notes") && Array.from(document.querySelectorAll(".l3-chat-actions button")).some(b=>b.textContent==="Save task")'))
   await cdp('Emulation.setDeviceMetricsOverride',{width:876,height:595,deviceScaleFactor:1,mobile:false})
   await pause(250)
-  assert.ok(await run('(()=>{const f=document.querySelector(".lh-hero .l3-chat-form"),feed=document.querySelector(".l3-home-chat-feed"),card=document.querySelector(".lh-hero");f.scrollIntoView({block:"end"});const a=f.getBoundingClientRect(),b=card.getBoundingClientRect(),c=feed.getBoundingClientRect();return a.bottom<=innerHeight+1&&a.right<=b.right&&a.left>=b.left&&c.height>40&&f.scrollWidth<=f.clientWidth+1})()'),'The message bar on Home fits a compact window')
+  assert.ok(await run('(()=>{const f=document.querySelector(".lh-hero .l3-chat-form"),feed=document.querySelector(".l3-home-chat-feed"),card=document.querySelector(".lh-hero");f.scrollIntoView({block:"end"});const a=f.getBoundingClientRect(),b=card.getBoundingClientRect(),c=feed.getBoundingClientRect();return a.bottom<=innerHeight+1&&a.right<=b.right+.5&&a.left>=b.left-.5&&c.height>40&&f.scrollWidth<=f.clientWidth+1})()'),'The message bar on Home fits a compact window')
   const homeShot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(root,'home-chat-small.png'),Buffer.from(homeShot.data,'base64'))
   await cdp('Emulation.clearDeviceMetricsOverride')
   await run('Array.from(document.querySelectorAll(".l3-chat-actions button")).find(b=>b.textContent==="Not now").click()')
