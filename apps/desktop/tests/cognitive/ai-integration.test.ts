@@ -249,7 +249,7 @@ test('late Live user transcription is placed before the existing assistant bubbl
 test('smart routing is positive, bilingual and conservative about ambiguous personal text',async()=>{
  const {publicTextEligible}=await import('../../src/shared/chat-routing.ts')
  for(const text of ['Hello.','How are you?','Explain gravity','Why is the sky blue?','Can you please explain machine learning?','Give a fictional example task','Can you help me to study something or what?','什么是机器学习？','请帮我解释模糊逻辑','讲个笑话'])assert.equal(publicTextEligible(text),true,text)
- for(const text of ['Remind me to study tomorrow at 5 PM','My name is Alex','Explain my personal schedule','How can I deal with my friend?','Explain why I missed class','This is my private diary','Move it two hours earlier','What does it mean?','John at 5pm','Not sure','提醒我明天下午五点开会','为什么我的朋友这样','帮我解释刚才的内容','今天真的很累'])assert.equal(publicTextEligible(text),false,text)
+ for(const text of ['Remind me to study tomorrow at 5 PM','My name is Alex','Explain my personal schedule','How can I deal with my friend?','Explain why I missed class','This is my private diary','Move it two hours earlier','What does it mean?','John at 5pm','Not sure','提醒我明天下午五点开会','为什么我的朋友这样','帮我解释刚才的内容','为什么先做这个','今天真的很累'])assert.equal(publicTextEligible(text),false,text)
 })
 test('smart-approved conversations keep uncertain and personal text off cloud',async()=>{
  const cog=new CognitiveService(':memory:');let sent:string[]=[]

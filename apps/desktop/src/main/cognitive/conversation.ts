@@ -16,6 +16,9 @@ const EN_CREATE = /^(?:please\s+)?(?:remind me(?: to| about)?|(?:create|add|make
 const ZH_CREATE = /^(?:请|帮我|麻烦)?(?:提醒我|添加|创建|安排|我需要|我要|我有)/
 const CANCEL = /^(?:cancel|never mind|no|not now|do not|don't save|取消|不用了|不要保存)[.!。！ ]*$/i
 const CONFIRM = /^(?:yes(?:[, ]+confirm)?|confirm(?: it)?|save(?: it| all| (?:the |this )?(?:task|change))?|go ahead|okay|ok|确认|保存|好的|可以)[.!。！ ]*$/i
+// Short words that are an answer only while something waits for one. At any other time they are just talk.
+const SHORT_NO = /^(?:先?不要?|不用|算了)[.!。！ ]*$/
+const SHORT_YES = /^(?:好|行|是的?|对的?)[.!。！ ]*$/
 const numberValue = (s: string): number => ({a:1, an:1, one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,half:0.5, 一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10,半:0.5})[s.toLowerCase()] ?? Number(s)
 const duration = /(?:remind(?: me)?\s+)?(\d+(?:\.\d+)?|one|two|three|four|five|six|ten|half|an?)\s*(minutes?|mins?|hours?|hrs?|days?)\s*(?:before(?:hand)?|early|in advance)(?:\s+(?:the )?(?:deadline|due time))?/i
 const zhDuration = /(?:提前|截止前)\s*(\d+|[一二两三四五六七八九十半])\s*(分钟|小时|天)(?:提醒我?)?/
@@ -47,6 +50,13 @@ function parseDateParts(input: string, now: Date): {day?: string; clock?: string
   if (/\b(?:after class|later sometime|next time|sometime)\b|下课后|有空时/.test(input)) ambiguous = true
   if (/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/.test(input)) ambiguous = true // ambiguous day/month order
   return {day, clock, ambiguous, fragments}
+}
+/** “明天下午三点提醒我写报告”: people name the time first. Turned round only when nothing but a time stands before 提醒我. */
+function timeFirst(text: string, now: Date): string {
+  const [, when, rest] = text.match(/^(.{2,24}?)[，, ]*(?:请|麻烦|帮我|记得)*提醒我(.+)$/u) ?? []
+  if (!when) return text
+  const {fragments} = parseDateParts(when, now)
+  return fragments.length && !fragments.reduce((left, part) => left.replace(part, ''), when).replace(/[\s，,在的]/gu, '') ? '提醒我'+when+rest : text
 }
 export function extractCandidate(input: string, now: Date): Candidate {
   let text = normalizeChineseCommandVocabulary(input.trim()).replace(/[~～]+$/u,'').trim()
@@ -175,14 +185,16 @@ export class ConversationService {
     let text=normalizeChineseCommandVocabulary(input.trim()).replace(/[~～]+$/u,'').trim()
     // Normalize explicit natural requests without treating casual plans as commands.
     text=text.replace(/^(?:could|can|would|will) you (?:please )?(?:remind me|set (?:a )?reminder(?: for me)?)(?: to| about| for)?\b/i,'Remind me to').replace(/^(?:please )?(?:do not|don't) let me forget to\b/i,'Remind me to')
+    text=timeFirst(text,now)
     if(this.memory){
       const remember=text.match(/^(?:please )?remember (?:that |this: *)(.+)$/i)??text.match(/^(?:请)?记住[：: ]?(.+)$/u)
       if(remember){try{this.memory.remember(remember[1].trim());return {text:'Saved that preference to your private memory on this device.',analysis:[{intent:'memory'}],model:'local-rules'}}catch(e){return {text:e instanceof Error?e.message:'Memory was not saved.',model:'local-rules'}}}
       if(/^(?:what do you remember(?: about me)?|show (?:my |your )?memor(?:y|ies)|list memories|你记得我什么|查看记忆)[?？.!。 ]*$/i.test(text)){const items=this.memory.list();return {text:items.length?'Your locally saved memories:\n'+items.map((m,i)=>(i+1)+'. '+m).join('\n'):'There are no saved long-term memories.',analysis:[{intent:'memory'}],model:'local-rules'}}
       const forget=text.match(/^(?:please )?forget (?:that |this: *)(.+)$/i)??text.match(/^(?:请)?忘记[：: ]?(.+)$/u);if(forget){return {text:this.memory.forget(forget[1].trim())?'Removed that exact memory from this device.':'No exact matching memory was removed. Use Settings to review the memory list.',analysis:[{intent:'memory'}],model:'local-rules'}}
     }
-    if(CANCEL.test(text)) { this.clearPending();return {text:'Cancelled. No pending changes were saved.',model:'local-rules'} }
-    if(CONFIRM.test(text)) {
+    const waits=!!(this.mutation||this.ready.length||this.editReady||this.completion)
+    if(CANCEL.test(text)||(waits||this.candidates.length)&&SHORT_NO.test(text)) { this.clearPending();return {text:'Cancelled. No pending changes were saved.',model:'local-rules'} }
+    if(CONFIRM.test(text)||waits&&SHORT_YES.test(text)) {
       if(this.mutation){
         const pending=this.mutation;this.clearPending()
         try{
@@ -264,8 +276,8 @@ export class ConversationService {
       this.editReady=ready
       return {text:'Here is the new deadline. Status and reminder stay as they are. Shall I save it?',analysis:[{intent:'edit',title:task.title,dueAt:draft.dueAt,importance:task.importance,workloadHours:task.workloadHours,remindMinutes:task.remindMinutes,priority:ready.preview.decision.priority,score:ready.preview.decision.score,reason:ready.preview.decision.explanation}],pending:true,confirmable:true,model:'local-rules'}
     }
-    const focus=text.match(/^(?:start|begin)\s+(?:a\s+)?focus(?: mode| session)?(?:\s+for)?\s+(\d+)\s*(?:minutes?|mins?)$/i)
-    if(focus || /^(?:stop|end|cancel)\s+focus(?: mode| session)?$/i.test(text)) {
+    const focus=text.match(/^(?:start|begin)\s+(?:a\s+)?focus(?: mode| session)?(?:\s+for)?\s+(\d+)\s*(?:minutes?|mins?)[.! ]*$/i)??text.match(/^(?:请|帮我|我要|我想)*(?:开始)?[专專]注\s*(\d+)\s*分[钟鐘]?[.!。！ ]*$/u)
+    if(focus || /^(?:(?:stop|end|cancel)\s+focus(?: mode| session)?|(?:结束|停止|取消)[专專]注)[.!。！ ]*$/i.test(text)) {
       const minutes=focus?Number(focus[1]):0
       if(minutes<0||minutes>180||focus&&minutes<1) return {text:'Choose a focus session between 1 and 180 minutes.',model:'local-rules'}
       this.cognitive.store.savePreferences({...this.cognitive.store.getPreferences(),focusUntil:minutes?new Date(now.getTime()+minutes*60_000).toISOString():null,focusSeconds:minutes&&minutes<=180?minutes*60:undefined,focusPausedSeconds:null},now)
@@ -280,7 +292,7 @@ export class ConversationService {
     }
     const queryText=text.replace(/^(?:can|could|would|will) you (?:please )?/i,'')
     const educationalTask=/^(?:what (?:is|are) (?:a |an )?(?:task|schedule|reminder|deadline|calendar) (?:in|for)\b|what is an? (?:task|deadline|reminder)\s*[?!. ]*$)/i.test(queryText)
-    const taskQuery=!educationalTask&&(/^(?:what(?:'s| is| are)?|show|list|tell me|do i have|which|how many|when|why)\b.*\b(?:tasks?|schedule|deadlines?|reminders?|priority|due|calendar)\b/i.test(queryText)||/^(?:任务|我的任务|查看任务|(?:今天|明天)?有什么(?:任务|提醒)|(?:我)?(?:今天|明天)?的?日程是什么|(?:帮我)?(?:看看|查看)(?:今天|明天)?的?(?:任务|日程|提醒)|(?:我)?有哪些(?:待办事项|任务|截止日期|提醒))/u.test(queryText))
+    const taskQuery=!educationalTask&&(/^what should i (?:do|start with|work on)(?: first| next| now)?[?!. ]*$/i.test(queryText)||/^(?:what(?:'s| is| are)?|show|list|tell me|do i have|which|how many|when|why)\b.*\b(?:tasks?|schedule|deadlines?|reminders?|priority|due|calendar)\b/i.test(queryText)||/^(?:任务|我的任务|查看任务|(?:我)?(?:今天|明天)?(?:有什么(?:任务|提醒|安排|事)|(?:应该|该|要)做(?:什么|哪些))|(?:我)?(?:今天|明天)?(?:应该|该|要)?先做(?:什么|哪个)|为什么(?:要)?先做(?:这个|它)|(?:我)?(?:今天|明天)?的?日程是什么|(?:帮我)?(?:看看|查看)(?:今天|明天)?的?(?:任务|日程|提醒)|(?:我)?有哪些(?:待办事项|任务|截止日期|提醒))/u.test(queryText))
     if(taskQuery) {
       const tasks=this.cognitive.store.listTasks().filter(t=>t.status==='pending')
       const today=/\btoday\b|今天/.test(text)
@@ -288,7 +300,7 @@ export class ConversationService {
       const filtered=today||tomorrow?tasks.filter(t=>dateKey(new Date(t.dueAt))===dateKey(today?now:next)):tasks
       const prefs=this.cognitive.store.getPreferences()
       // A question about priority puts the most urgent task first, also for “the first one” afterwards.
-      const why=/\b(?:why|priority|prioritise|prioritize)\b/i.test(text),scoreOf=(t:TaskRecord):number=>this.decisionOf(t)?.score??0
+      const why=/\b(?:why|priority|prioritise|prioritize|what should i)\b|先做/i.test(text),scoreOf=(t:TaskRecord):number=>this.decisionOf(t)?.score??0
       const results=(why?[...filtered].sort((a,b)=>scoreOf(b)-scoreOf(a)):filtered).slice(0,8);this.lastQuery=results;this.selectedTask=results.length===1?results[0]:null
       if(why&&results.length){return {...this.reasons(results),text:results.map(t=>t.title+': '+(this.decisionOf(t)?.explanation??'No decision trace yet.')).join('\n'),analysis:[{intent:'query'}],model:'local-rules'}}
       const day=today?' due today':tomorrow?' due tomorrow':' open',more=filtered.length>results.length?' These are the next '+results.length+'.':''

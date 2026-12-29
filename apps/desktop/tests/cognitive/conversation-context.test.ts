@@ -174,6 +174,22 @@ test('basic Mandarin explicit task with a clear clock is parsed',async()=>{
     assert.equal(cognitive.store.listTasks()[0].title,'完成课程报告')
   }finally{cognitive.close()}
 })
+test('everyday Mandarin: the time first, plain questions about the day, short answers and focus',async()=>{
+  const {cognitive,chat}=context()
+  try{
+    const a=await chat.turn('明天下午三点提醒我写报告','text',now);assert.equal(a.confirmable,true);assert.equal(a.analysis?.[0].title,'写报告');assert.equal(new Date(a.analysis![0].dueAt!).getHours(),15)
+    await chat.turn('好','text',now);assert.equal(cognitive.store.listTasks().length,1)
+    assert.deepEqual((await chat.turn('我明天有什么安排','text',now)).tasks?.map(t=>t.title),['写报告'])
+    for(const text of ['为什么先做这个','我应该先做什么','今天先做什么'])assert.match((await chat.turn(text,'text',now)).summary??'',text.includes('今天')?/^Nothing is due today/:/^写报告/,text)
+    assert.equal((await chat.turn('明天要做什么','text',now)).tasks?.length,1)
+    assert.equal((await chat.turn('明天晚上八点提醒我洗衣服','text',now)).confirmable,true);await chat.turn('不要','text',now);assert.equal(cognitive.store.listTasks().length,1)
+    // The same short words are only talk while nothing waits for an answer.
+    for(const text of ['好','对','不要','算了'])assert.doesNotMatch((await chat.turn(text,'text',now)).text,/^(?:Cancelled|There is no prepared)/,text)
+    // What stands before 提醒我 has to be a time. A story about a reminder is no command.
+    assert.notEqual((await chat.turn('他昨天提醒我写报告','text',now)).analysis?.[0]?.intent,'create')
+    await chat.turn('开始专注25分钟','text',now);assert.ok(cognitive.store.getPreferences().focusUntil);await chat.turn('结束专注','text',now);assert.equal(cognitive.store.getPreferences().focusUntil,null)
+  }finally{cognitive.close()}
+})
 test('casual conversation is not misclassified as task creation',async()=>{
   const {cognitive,chat}=context()
   try{
