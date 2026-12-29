@@ -18,20 +18,27 @@ try{
  const click=selector=>run('document.querySelector('+JSON.stringify(selector)+').click()')
  const shot=async name=>{try{const s=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false},5000);await writeFile(join(root,name+'.png'),Buffer.from(s.data,'base64'))}catch(e){console.log('Screenshot unavailable:',name,e.message)}}
  await wait('!!document.querySelector(".l3-home-environment")','Home ready')
- await run('document.querySelector(".l3-home-chat-controls button[aria-label=\\"Start voice input\\"]").scrollIntoView()')
+ await run('document.querySelector(".lh-hero button[aria-label=\\"Start voice input\\"]").scrollIntoView()')
  const height=()=>run('document.querySelector(".l3-home-environment").getBoundingClientRect().height')
  const initial=await height();assert.ok(initial<180,'Compact initial environment card '+initial)
- await click('.l3-home-chat-controls button[aria-label="Start voice input"]')
- await wait('!!document.querySelector(".l3-home-chat-controls .l3-voice-status") || !!document.querySelector(".l3-home-chat-controls .l3-voice-error")','Voice feedback visible')
+ await click('.lh-hero button[aria-label="Start voice input"]')
+ await wait('!!document.querySelector(".lh-hero .l3-voice-status") || !!document.querySelector(".lh-hero .l3-voice-error")','Voice feedback visible')
  const active=await height();assert.ok(active<180 && Math.abs(active-initial)<20,'Environment height after voice: '+active)
- const state=await run('document.querySelector(".l3-home-chat-controls .l3-voice-status")?.innerText ?? document.querySelector(".l3-home-chat-controls .l3-voice-error")?.innerText')
+ const state=await run('document.querySelector(".lh-hero .l3-voice-status")?.innerText ?? document.querySelector(".lh-hero .l3-voice-error")?.innerText')
  await shot('home-voice')
  await run('document.querySelector(".l3-voice-status button")?.click()');await wait('!document.querySelector(".l3-voice-status")','Voice cancelled')
  console.log('Home voice feedback layout', {initial,active,state})
  const panelSize=await run('[innerWidth,innerHeight]')
+ const choose=async char=>{
+   await run('Array.from(document.querySelectorAll(".lh-who>button")).find(b=>b.textContent==="Switch").click()')
+   await wait('!!document.querySelector(".lh-picker")','Companion picker')
+   await run('document.querySelectorAll(".lh-picker .l3-character-choice")['+char+'].click()')
+   await run('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))')
+   await wait('!document.querySelector(".lh-picker")','Escape closes the picker')
+ }
  for(const [i,selector] of ['#livePetCanvas','#livePetCanvas','#livePetCanvas'].entries()){
    const char=[2,0,1][i]
-   await run('document.querySelectorAll(".l3-character-choice")['+char+'].click()')
+   await choose(char)
    await run('Array.from(document.querySelectorAll(".l3-header-actions button")).find(b=>b.textContent.includes("Desktop pet")).click()')
    await wait('!!document.querySelector(".l3-app.is-pet") && innerWidth<=300','Entered pet mode')
    await run('document.querySelector('+JSON.stringify(selector)+').dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2}))')
@@ -42,8 +49,12 @@ try{
    await pause(350); const restored=await run('[innerWidth,innerHeight]'); assert.ok(restored.every((v,i)=>Math.abs(v-panelSize[i])<=12),'Previous panel geometry restored within Windows DPI rounding: '+restored)
    await run('Array.from(document.querySelectorAll(".l3-header-actions button")).find(b=>b.textContent.includes("Desktop pet")).click()')
    await wait('!!document.querySelector(".l3-app.is-pet") && innerWidth<=300','Entered pet mode again')
+   // One click opens the small chat box, two clicks open the whole window.
    await pause(450); await click(selector)
-   await wait('!!document.querySelector(".l3-window")&&innerWidth>800','Returned via pet click')
+   await wait('!!document.querySelector(".l3-quick-pet.quick-chat")','Small chat box via pet click')
+   await click('.l3-quick-pet [aria-label="Close quick panel"]');await wait('!!document.querySelector(".l3-pet-viewport")&&innerWidth<=300','Back to the pet')
+   await pause(300); await click(selector); await click(selector)
+   await wait('!!document.querySelector(".l3-window")&&innerWidth>800','Returned via two clicks on the pet')
  }
  await cdp('Emulation.setDeviceMetricsOverride',{width:876,height:595,deviceScaleFactor:1,mobile:false})
  await pause(300)

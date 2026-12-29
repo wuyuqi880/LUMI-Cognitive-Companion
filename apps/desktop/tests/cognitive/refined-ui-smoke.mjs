@@ -22,7 +22,7 @@ try {
  const pages=['Home','Calendar','Tasks','Focus','Reasoning','Chat','Characters','Settings']
  const check=async (name,size)=>{
    await click('.l3-nav-btn[title='+JSON.stringify(name)+']');await pause(200)
-   const state=await run('(()=>{const a=document.querySelector(".l3-app"),m=document.querySelector(".l3-main"),h=document.querySelector(".l3-cloud-title"),nav=document.querySelector(".l3-nav-btn.active");const r=m.getBoundingClientRect();return {width:innerWidth,height:innerHeight,mainWidth:r.width,mainRight:r.right,mainScroll:m.scrollWidth,mainClient:m.clientWidth,heading:h?getComputedStyle(h).backgroundImage:null,selected:nav.title,companion:!!document.querySelector(".l3-companion,.l3-companion-rail")}})()')
+   const state=await run('(()=>{const a=document.querySelector(".l3-app"),m=document.querySelector(".l3-main"),h=document.querySelector(".l3-cloud-title"),nav=document.querySelector(".l3-nav-btn.active");const r=m.getBoundingClientRect();return {width:innerWidth,height:innerHeight,mainWidth:r.width,mainRight:r.right,mainScroll:m.scrollWidth,mainClient:m.clientWidth,heading:h?getComputedStyle(h).backgroundImage:null,selected:nav.title,companion:!!document.querySelector(".lh-hero .lh-pet")}})()')
    assert.equal(state.selected,name);assert.equal(state.companion,name==='Home');assert.ok(state.mainScroll<=state.mainClient+3,JSON.stringify(state));assert.ok(state.mainRight<=state.width+1,JSON.stringify(state))
    if(state.heading!==null)assert.equal(state.heading,'none')
    await shot(size+'-'+name.toLowerCase());console.log(size,name,state.mainWidth)
@@ -35,7 +35,7 @@ try {
  const characters=await run('Array.from(document.querySelectorAll(".l3-character-card strong")).map(e=>e.textContent)')
  assert.equal(characters.length,3);assert.equal(await run('document.querySelectorAll(".lumi-keyboard-card").length'),3)
  await click('.l3-character-card:nth-child(2)');assert.ok(await run('document.querySelector(".l3-character-card:nth-child(2)").classList.contains("selected")'))
- await click('.l3-nav-btn[title=Home]');await wait('!!document.querySelector(".l3-companion")','Home companion')
+ await click('.l3-nav-btn[title=Home]');await wait('!!document.querySelector(".lh-hero .lh-pet")','Home companion')
  await click('[aria-label="Maximize window"]');await wait('!!document.querySelector(".is-maximized")','Maximized')
  await check('Calendar','maximized');await check('Home','maximized')
  await click('.l3-nav-btn[title=Focus]');await label('Immersive');await wait('!!document.querySelector(".lp-focus-wrap.immersive")','Focus immersive')

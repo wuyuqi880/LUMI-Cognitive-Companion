@@ -436,7 +436,13 @@ else app.whenReady().then(() => {
   ipcMain.handle('lumi:data:delete-tasks',async event=>{const win=BrowserWindow.fromWebContents(event.sender);if(!win||chatting)return false;const answer=await dialog.showMessageBox(win,{type:'warning',message:'Delete all local task records?',detail:'Task records, goals, habits, memos, water and activity logs, associated decisions and reminder history will be removed from the active database. This is not a secure disk erase. Saved conversations, memory and API settings are unchanged.',buttons:['Cancel','Delete all tasks'],cancelId:0,defaultId:0});if(answer.response!==1||chatting)return false;cognitive.clearTasks();chat.reset();ai.resetHistory();return true})
   ipcMain.handle('lumi:ai:reset-chat',()=>{if(chatting)throw new Error('Wait for the current response.');chat.reset();ai.resetHistory()})
   ipcMain.handle('lumi:ai:cancel',()=>ai.cancel())
-  ipcMain.handle('lumi:live:start',(event,approved:unknown)=>ai.startLive(approved,value=>{if(!event.sender.isDestroyed())event.sender.send('lumi:live:event',value)}))
+  ipcMain.handle('lumi:live:start',async(event,approved:unknown)=>{
+    // LUMI can stay in the tray for reminders. Closing the window still ends the talk.
+    const contents=event.sender,ended=():void=>ai.stopLive()
+    contents.once('destroyed',ended)
+    try{await ai.startLive(approved,value=>{if(value.type==='closed')contents.off('destroyed',ended);if(!contents.isDestroyed())contents.send('lumi:live:event',value)})}
+    catch(error){contents.off('destroyed',ended);throw error}
+  })
   ipcMain.on('lumi:live:audio',(_e,data:unknown)=>ai.liveAudio(data))
   ipcMain.handle('lumi:live:stop',()=>ai.stopLive())
   ipcMain.handle('lumi:models:status', () => models.status())

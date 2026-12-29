@@ -47,7 +47,7 @@ export function KuroCat({
   movieMode,
   reactionSignal, accessory,
   character = 'kurocat', keyboard = 'lavender', followTyping = true, showKeyboard = true, showMouse = true,
-  onOpenPanel
+  onClick, onOpenPanel
 }: {
   mode: PetMode
   enabled: boolean
@@ -59,6 +59,8 @@ export function KuroCat({
   followTyping?: boolean
   showKeyboard?: boolean
   showMouse?: boolean
+  /** A click or Enter. Without it, a click opens the panel. */
+  onClick?: () => void
   onOpenPanel: () => void
 }): React.JSX.Element {
   const openPanelRef = useRef(onOpenPanel)
@@ -145,9 +147,9 @@ export function KuroCat({
             height="640"
             role="button"
             tabIndex={enabled && mode==='pet' ? 0 : -1}
-            aria-label="Interactive typing companion; click or press Enter to open LUMI"
-            onClickCapture={event=>{if(enabled&&mode==='pet'&&event.button===0)openPanel()}}
-            onKeyDown={event=>{if(enabled&&mode==='pet'&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openPanel()}}}
+            aria-label="Interactive typing companion; click or press Enter to chat, double-click to open LUMI"
+            onClickCapture={event=>{if(enabled&&mode==='pet'&&event.button===0)(onClick??openPanel)()}}
+            onKeyDown={event=>{if(enabled&&mode==='pet'&&(event.key==='Enter'||event.key===' ')){event.preventDefault();if(!event.repeat)(onClick??openPanel)()}}}
           />{enabled&&mode==='pet'&&accessory&&<span className="daily-pet-charm" aria-label="Companion accessory">{accessory}</span>}
 
         </div>

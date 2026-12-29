@@ -4,7 +4,7 @@ import type { SyncRecord } from '../../../shared/life-sync'
 import type { PlanItem } from '../../../shared/planner'
 import { Icon } from './Icon'
 import { Card } from './Card'
-import { prettyDay, prettyTime } from '../../../shared/design/dates'
+import { nearDay, prettyDay, prettyTime } from '../../../shared/design/dates'
 import './planner.css'
 
 export type PlanView = 'Goals' | 'Habits' | 'Memos'
@@ -71,12 +71,12 @@ export function Planner({today,view,open,remind}:Props): React.JSX.Element {
   const alert = error && <small role="alert">{error}</small>
   const reminders=shared.filter(r=>!r.deleted&&r.type==='reminder'&&!r.data?.done)
   if(!view)return <div className="u2 u2-home">
-    <Card icon="repeat" title="Daily habits" className="u2-strip" side={<>{!!habits.length&&<span className="u2-count">{habits.filter(done).length}/{habits.length}</span>}<button type="button" className="u2-link" onClick={()=>open?.('Habits')}>{habits.length?'Manage':'Add habit'}<Icon name="chevron-right" size={14}/></button></>}>
+    <Card icon="repeat" title="Daily habits" className="u2-strip" side={<>{!!habits.length&&<span className="u2-count">{habits.filter(done).length}/{habits.length}</span>}<button type="button" className="u2-link" title="Manage habits" aria-label="Manage habits" onClick={()=>open?.('Habits')}>{habits.length?'':'Add habit'}<Icon name="chevron-right" size={14}/></button></>}>
       <div className="u2-scroll">{habits.map(i=><span className="u2-chip" key={i.id}>{check(i)}<span title={i.title} className={done(i)?'u2-done':''}>{i.title}</span></span>)}{!habits.length&&<p className="lc-empty">Small things you want to do each day live here.</p>}</div>
     </Card>
     <Card icon="flag" title="Remember" className="u2-strip u2-memo-home" side={<button type="button" onClick={()=>open?.('Memos')}>Memos<Icon name="chevron-right" size={14}/></button>}>
       <div className="lc-stack u2-memo-list">
-        {reminders.map(r=><div key={r.id} className="lc-note lc-check-note"><button className="task-check" aria-label={'Complete '+String(r.data?.title)} onClick={()=>void window.api.lifeSyncDone(r.id).then(()=>window.api.lifeSyncExtras()).then(setShared)}/><button type="button" className="lc-name" onClick={remind}><span>{String(r.data?.title)}</span><small>{prettyDay(Number(r.data?.dueAt))} · {prettyTime(Number(r.data?.dueAt))}</small></button></div>)}
+        {reminders.map(r=><div key={r.id} className="lc-note lc-check-note"><button className="task-check" aria-label={'Complete '+String(r.data?.title)} onClick={()=>void window.api.lifeSyncDone(r.id).then(()=>window.api.lifeSyncExtras()).then(setShared)}/><button type="button" className="lc-name" onClick={remind}><span>{String(r.data?.title)}</span><small>{nearDay(Number(r.data?.dueAt))} · {prettyTime(Number(r.data?.dueAt))}</small></button></div>)}
         {memos.map(i=><button type="button" className="lc-note u2-note" title={i.title} key={i.id} onClick={()=>open?.('Memos')}>{i.title}</button>)}
         {!memos.length&&!reminders.length&&<p className="lc-empty">Pinned memos and shared reminders appear here.</p>}
       </div>

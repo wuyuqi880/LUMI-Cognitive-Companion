@@ -25,7 +25,7 @@ try {
  assert.equal(await run('window.api.backgroundSet(false)'),false)
  await click('.l3-nav-btn[title=Focus]');await wait('!!document.querySelector(".lp-clock")','Focus ready')
  assert.equal(await run('document.querySelector(".lp-clock").textContent'),'25:00')
- assert.ok(await run('!document.querySelector(".l3-companion,.l3-companion-rail")'))
+ assert.ok(await run('!document.querySelector(".lh-pet")'))
  await click('.lp-custom');await wait('!!document.querySelector(".lp-wheel")','Wheel opens')
  await run('document.querySelector(".lp-wheel").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}))')
  await wait('document.querySelector(".lp-wheel").getAttribute("aria-valuenow")==="26"','Wheel snaps')

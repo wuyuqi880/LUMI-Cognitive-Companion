@@ -44,6 +44,8 @@ export const iconPaths = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   repeat: '<path d="M4 11V9a3 3 0 0 1 3-3h11m-3-3 3 3-3 3M20 13v2a3 3 0 0 1-3 3H6m3 3-3-3 3-3"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  live: '<path d="M4 10.2v3.6M9.3 6v12M14.7 8.6v6.8M20 10.2v3.6"/>',
+  'mic-off': '<path d="M9 9.5V5a3 3 0 0 1 6 0v6M14.5 13.3A3 3 0 0 1 9 11.5"/><path d="M5 10v2a7 7 0 0 0 11.5 5.4M19 10v2c0 .8-.1 1.5-.4 2.2M12 19v3m-4 0h8M4 3l16 17"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
   cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-8.960A6 6 0 0 1 18 10.5 3.8 3.8 0 0 1 17.5 18Z"/>',
   phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.500h2"/>',
