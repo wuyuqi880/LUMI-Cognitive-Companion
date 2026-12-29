@@ -67,6 +67,14 @@ export function moveTask(record,workflow,now=Date.now()){
     completed_at:done?(t.status==='completed'&&t.completed_at?t.completed_at:new Date(now).toISOString()):null}}}
 }
 
+/** Only the reminders change: deadline, priority and history stay, and so does what has already rung. */
+export function remindTask(record,minutes,now=Date.now()){
+  const t=record.data.task,offsets=reminderOffsets(minutes)
+  return {...record,updatedAt:bump(record,now),data:{...record.data,task:{...t,
+    remind_minutes:offsets[0]??0,reminder_offsets:JSON.stringify(offsets),
+    sent_offsets:JSON.stringify(sentOf(t).filter(n=>offsets.includes(n))),reminded_at:null}}}
+}
+
 export function planRecord(records,item,now=Date.now()){
   const clean=readPlanItem(item),id='plan:'+clean.id
   return {id,type:'plan',updatedAt:bump(records.find(r=>r.id===id),now),data:{day:clean.target||'1970-01-01',item:clean}}
