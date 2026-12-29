@@ -192,3 +192,17 @@ test('opt-in clear voice commands auto-create; missing information still asks',a
   assert.equal(missing.pending,true);assert.equal(cognitive.store.listTasks().length,0)
  }finally{cognitive.close()}
 })
+test('the words on the buttons work when you type or say them, and the question matches the buttons',async()=>{
+  const {cognitive,chat}=context()
+  try{
+    const asked=await chat.turn('Remind me to study tomorrow at 5 PM','text',now)
+    assert.match(asked.text,/Shall I save it\?$/);assert.doesNotMatch(asked.text,/Confirm/)
+    const left=await chat.turn('Not now','text',now)
+    assert.ok(!left.pending);assert.equal(cognitive.store.listTasks().length,0)
+    await chat.turn('Remind me to study tomorrow at 5 PM','voice',now)
+    assert.equal((await chat.turn('Save task','voice',now)).created?.length,1)
+    const change=await chat.turn('Set reminder for study to 30 minutes before','text',now)
+    assert.equal(change.confirmable,true);assert.doesNotMatch(change.text,/Confirm/)
+    await chat.turn('Save change','text',now);assert.equal(cognitive.store.listTasks()[0].remindMinutes,30)
+  }finally{cognitive.close()}
+})
