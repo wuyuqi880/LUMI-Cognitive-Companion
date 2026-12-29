@@ -7,8 +7,8 @@ export const skins: { id: SkinId; name: string; about: string }[] = [
   { id: 'stationery', name: 'Paper & Lavender', about: 'Blue stationery with lace and pressed paper' }
 ]
 export const companions: { id: CompanionId; name: string; about: string }[] = [
-  { id: 'rabbit', name: 'Bunny Bot', about: 'A pearl-shelled robot who likes tidy lists.' },
-  { id: 'kurocat', name: 'Star Cat', about: 'A quiet charcoal cat who keeps you company at night.' },
+  { id: 'rabbit', name: 'Moon Bunny', about: 'A soft bunny with a moon clip under one folded ear.' },
+  { id: 'kurocat', name: 'Star Cat', about: 'A quiet grey cat with white paws and a star on its collar.' },
   { id: 'cloud', name: 'Mochi Cloud', about: 'A soft little cloud with a star tucked in one side.' }
 ]
 export const keyboards: { id: KeyboardId; name: string; about: string }[] = [

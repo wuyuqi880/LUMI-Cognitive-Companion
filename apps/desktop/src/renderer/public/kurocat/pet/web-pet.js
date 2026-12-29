@@ -639,6 +639,7 @@
       spring('eyeGazeY', (gazeActive ? live.gazeY : tPitch) * 0.85, dt, 210 + hunt * 80, 21);
       if (lumiDesktopHost) {
         // The same idle life as the portraits inside LUMI: breathing, a pleased hop, and leaning into a drag.
+        state.still = quietPet;
         state.breath = quietPet ? 0 : Math.sin(state.time * (isAsleep ? 1.15 : 1.85));
         live.cheer = Math.max(0, live.cheer - dt);
         var cheered = 1 - live.cheer / CHEER_SECONDS;
